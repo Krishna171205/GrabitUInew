@@ -52,3 +52,32 @@ You are helping a developer integrate Cashfree Payments.
 - Production base URL: `https://api.cashfree.com`
 - Always use env vars for `CASHFREE_APP_ID` and `CASHFREE_SECRET_KEY`
 - Latest PG API version: `2025-01-01`
+
+## Deploys are on AWS, not Vercel (migrated 2026-08-20)
+
+`.vercel/` in this repo is a stale leftover from before the migration — grabit365.com and
+letsgrabbit.com serve from `grabitui-prod-1` (`i-0e598231ef2b348c8`, ap-south-1), a dedicated
+EC2 box separate from `grabit-prod-1` (which runs the Spring Boot API at `api.grabit365.com`).
+
+Deploy is the `Jenkinsfile` pipeline: checkout → `npm run build` → package `.next/standalone`
++ `.next/static` + `public` → upload to
+`s3://gradient-deploy-676591241313/grabitui/grabitui-<short-sha>.tar.gz` → SSM-run
+`/opt/grabitui/deploy.sh <that s3 path>` on `grabitui-prod-1` → on success, tag
+`v<package.json version>-<jenkins build number>` and push it back to the repo (the `v0.1.0-N`
+tags in `git tag`). `NEXT_PUBLIC_*` vars are baked into the client bundle at the Jenkinsfile's
+build step, not at deploy.sh's runtime env file — change one there, not just in SSM Parameter
+Store, or the old value ships in the browser bundle regardless.
+
+Blue/green on the box, same shape as `grabit-jvm`: `grabitui@blue` (:3004) / `grabitui@green`
+(:3005) systemd services, nginx upstream at `/etc/nginx/conf.d/grabitui-upstream.conf`.
+`deploy.sh` builds the idle slot and only flips nginx once that slot answers `/api/health` —
+a build that won't boot leaves the other slot serving. `rollback.sh` flips back to whichever
+slot isn't active.
+
+To check what's actually live without SSH/SSM, use the release tags rather than assuming HEAD
+is deployed:
+```bash
+git fetch --tags
+git log -1 --format='%H %ci %s' "$(git tag --sort=-v:refname | head -1)"
+```
+The highest `v0.1.0-N` tag is the last commit Jenkins actually shipped.

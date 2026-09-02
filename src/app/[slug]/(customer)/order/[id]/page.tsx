@@ -167,8 +167,13 @@ export default function OrderPage() {
   // A delivery order has no pickup slot, and formatting null through Date() printed
   // "Invalid Date" in the header. The delivery block is the flag for the whole screen.
   const delivery = order.delivery ?? null;
-  const pickupTime = order.pickup_slot
-    ? new Date(order.pickup_slot).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
+  // pickup_slot is what the customer asked for; the cafe can promise a different
+  // time on accept (prep_ready_at = accept time + their own prep minutes), same as
+  // the "Counter promised" time on the ops board and the WhatsApp confirmation.
+  // Show the cafe's promise once there is one, not the stale ask.
+  const pickupBasis = order.prep_ready_at ?? order.pickup_slot;
+  const pickupTime = pickupBasis
+    ? new Date(pickupBasis).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
     : null;
   const idx = stepIndex(order.status);
   const nodeState = (threshold: number): NodeState => idx > threshold ? 'done' : idx === threshold ? 'current' : 'upcoming';

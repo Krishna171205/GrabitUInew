@@ -131,14 +131,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`scroll-smooth ${baloo.variable} ${satoshi.variable} ${mukta.variable} ${anton.variable} ${caveat.variable}`}>
       <head>
-        {/* Material Symbols Rounded, icon font used across the consumer app */}
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400,0..1,0"
-        />
         {/* Preconnect to Google Fonts for faster font loading */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* Material Symbols Rounded, icon font used across the consumer app.
+            display=block: the default swap painted the raw ligature text ("add",
+            "arrow_forward"...) the instant the font hadn't arrived yet - readable
+            garbage, not a normal fallback-font flash, since .gb-ms has no visual
+            fallback for these names. block hides that text instead of painting it
+            until the font loads (or a few seconds pass). */}
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400,0..1,0&display=block"
+        />
         {/* JSON-LD structured data: Organization + Website */}
         <SeoScripts names={['organization', 'website']} />
       </head>

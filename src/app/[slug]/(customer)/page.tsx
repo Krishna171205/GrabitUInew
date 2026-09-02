@@ -34,9 +34,15 @@ async function getCafeStatus(slug: string): Promise<boolean | undefined> {
 
 // Public, and fresh rather than cached with the menu: an offer that just ended must
 // stop being advertised on the next load, not five minutes later.
-async function getOffers(slug: string) {
+// Still pass the token when there is one: FIRST_ORDER eligibility is decided
+// server-side off the caller's identity (see cart/page.tsx's discountFor comment),
+// so an anonymous call always gets that offer dropped even for an eligible customer.
+async function getOffers(slug: string, token: string | null) {
   try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/offers/${slug}`, { cache: 'no-store' });
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/offers/${slug}`, {
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+      cache: 'no-store',
+    });
     if (!res.ok) return [];
     return res.json();
   } catch { return []; }
@@ -147,7 +153,7 @@ export default async function HomePage(
     token
       ? Promise.all([getCustomerProfile(token), getTopItems(cafe.id, token), getFavorites(cafe.id, token), getCafeStatus(slug)])
       : Promise.all([{ name: null, isProfileComplete: false }, [], [], getCafeStatus(slug)]),
-    getOffers(slug),
+    getOffers(slug, token),
   ]);
 
   const jsonLd = [
