@@ -122,7 +122,16 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
     else sessionStorage.removeItem('grabbit_table');
   }, [table]);
   const [activeCat, setActiveCat] = useState<GrabbitMenuCategory | 'all'>('all');
-  const [activeSub, setActiveSub] = useState<string>('all');
+  // Subcategory chips are multi-select (Zomato-style: pick Paneer AND Wheat Crust at
+  // once) - category above stays single-select, it's the coarse top-level tab.
+  const [activeSubs, setActiveSubs] = useState<Set<string>>(new Set());
+  function toggleSub(s: string) {
+    setActiveSubs(prev => {
+      const next = new Set(prev);
+      if (next.has(s)) next.delete(s); else next.add(s);
+      return next;
+    });
+  }
   // Which menu sections are collapsed (Zomato-style), keyed by section key (see
   // `sections` below) - a set of the collapsed ones, not the open ones, so every section
   // starts expanded without having to know the full list up front.
@@ -266,6 +275,10 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
       .map(i => i.subcategory_name)
       .filter((s): s is string => !!s)
   ));
+  // Selected subs first (stable sort keeps each group's own relative order), so an
+  // active filter never scrolls out of view behind "+more" just because it wasn't
+  // among the first few in the cafe's own list order.
+  const orderedSubs = [...subsPresent].sort((a, b) => Number(activeSubs.has(b)) - Number(activeSubs.has(a)));
   // Sections group by the cafe's own subcategory ("Chaap", "Starters", "Cold Coffee"),
   // which is the granularity a real menu is actually organized at - the 5-value category
   // enum is too coarse to make a useful collapsible section on its own (most cafes would
@@ -275,7 +288,7 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
   const sections = (() => {
     const filtered = available.filter(i =>
       (activeCat === 'all' || i.category === activeCat) &&
-      (activeSub === 'all' || i.subcategory_name === activeSub));
+      (activeSubs.size === 0 || (i.subcategory_name != null && activeSubs.has(i.subcategory_name))));
     const order: string[] = [];
     const byKey = new Map<string, MenuItemWithRating[]>();
     for (const item of filtered) {
@@ -591,21 +604,21 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
       <aside className="gb-cat-rail">
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--gb-muted-2)', padding: '0 12px 10px' }}>Menu</div>
         <nav style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <button style={railItem(activeCat === 'all')} onClick={() => { setActiveCat('all'); setActiveSub('all'); }}>
+          <button style={railItem(activeCat === 'all')} onClick={() => { setActiveCat('all'); setActiveSubs(new Set()); }}>
             All items<span style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted-2)' }}>{available.length}</span>
           </button>
           {categoriesPresent.map(c => (
             <div key={c}>
-              <button style={railItem(activeCat === c)} onClick={() => { setActiveCat(c); setActiveSub('all'); }}>
+              <button style={railItem(activeCat === c)} onClick={() => { setActiveCat(c); setActiveSubs(new Set()); }}>
                 {CATEGORY_LABELS[c]}
                 <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted-2)' }}>{available.filter(i => i.category === c).length}</span>
               </button>
               {/* Subcategories belong to the open category, so they only show under it. */}
               {activeCat === c && subsPresent.length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2, margin: '3px 0 8px 14px', paddingLeft: 8, borderLeft: '1px solid var(--gb-line-3)' }}>
-                  <button style={railSub(activeSub === 'all')} onClick={() => setActiveSub('all')}>Everything</button>
+                  <button style={railSub(activeSubs.size === 0)} onClick={() => setActiveSubs(new Set())}>Everything</button>
                   {subsPresent.map(sc => (
-                    <button key={sc} style={railSub(activeSub === sc)} onClick={() => setActiveSub(sc)}>{sc}</button>
+                    <button key={sc} style={railSub(activeSubs.has(sc))} onClick={() => toggleSub(sc)}>{sc}</button>
                   ))}
                 </div>
               )}
@@ -643,22 +656,24 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
           <MS name="tune" size={17} color={sortMode !== 'recommended' ? '#fff' : 'var(--gb-primary)'} />Filters
         </button>
         <div className="gb-cat-chips">
-        <button style={chip(activeCat === 'all')} onClick={() => { setActiveCat('all'); setActiveSub('all'); }}>All</button>
+        <button style={chip(activeCat === 'all')} onClick={() => { setActiveCat('all'); setActiveSubs(new Set()); }}>All</button>
         {categoriesPresent.map(c => (
-          <button key={c} style={chip(activeCat === c)} onClick={() => { setActiveCat(c); setActiveSub('all'); }}>{CATEGORY_LABELS[c]}</button>
+          <button key={c} style={chip(activeCat === c)} onClick={() => { setActiveCat(c); setActiveSubs(new Set()); }}>{CATEGORY_LABELS[c]}</button>
         ))}
         {subsPresent.length > 0 && (
           <>
             <span style={{ width: 1, height: 22, background: 'var(--gb-line-3)', flex: 'none' }} />
-            {activeSub !== 'all' && (
-              <button style={chip(true)} onClick={() => setActiveSub('all')}>{activeSub}<MS name="close" size={15} /></button>
-            )}
-            {subsPresent.filter(s => s !== activeSub).slice(0, VISIBLE_SUBS).map(s => (
-              <button key={s} style={chip(false)} onClick={() => setActiveSub(s)}>{s}</button>
+            {/* Pick any number at once (Zomato-style) - selected ones sort to the front
+                (orderedSubs) so picking a 4th+ filter never bumps an already-active one
+                out of view behind "+more". */}
+            {orderedSubs.slice(0, VISIBLE_SUBS).map(s => (
+              <button key={s} style={chip(activeSubs.has(s))} onClick={() => toggleSub(s)}>
+                {s}{activeSubs.has(s) && <MS name="close" size={15} />}
+              </button>
             ))}
-            {subsPresent.filter(s => s !== activeSub).length > VISIBLE_SUBS && (
+            {orderedSubs.length > VISIBLE_SUBS && (
               <button style={chip(false)} onClick={() => setShowSubSheet(true)}>
-                +{subsPresent.filter(s => s !== activeSub).length - VISIBLE_SUBS} more<MS name="expand_more" size={16} />
+                +{orderedSubs.length - VISIBLE_SUBS} more<MS name="expand_more" size={16} />
               </button>
             )}
           </>
@@ -867,10 +882,12 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
           <div className="gb-glass-sheet gb-sheet-in" style={{ borderRadius: '22px 22px 0 0', padding: '14px 20px calc(20px + env(safe-area-inset-bottom))', width: '100%', maxHeight: '70vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
             <div className="gb-sheet-handle" />
             <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--gb-text)', marginBottom: 14 }}>Filter by</div>
+            {/* Pick any number - the sheet stays open across taps (unlike a single-select
+                list, there's no one answer that settles it) and closes on backdrop tap. */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 9 }}>
-              <button style={chip(activeSub === 'all')} onClick={() => { setActiveSub('all'); setShowSubSheet(false); }}>All</button>
+              <button style={chip(activeSubs.size === 0)} onClick={() => { setActiveSubs(new Set()); setShowSubSheet(false); }}>All</button>
               {subsPresent.map(s => (
-                <button key={s} style={chip(activeSub === s)} onClick={() => { setActiveSub(s); setShowSubSheet(false); }}>{s}</button>
+                <button key={s} style={chip(activeSubs.has(s))} onClick={() => toggleSub(s)}>{s}</button>
               ))}
             </div>
           </div>
