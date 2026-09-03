@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { MS, Veg } from '@/components/gb/kit';
 import { inr } from '@/components/gb/format';
@@ -79,6 +79,17 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
   ));
   const [addonIds, setAddonIds] = useState<Set<number>>(new Set());
   const [quantity, setQuantity] = useState(1);
+
+  const [reviews, setReviews] = useState<ItemReview[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setReviews(null);
+    fetch(`/api/proxy/grabit/menu/item/${item.id}/reviews`)
+      .then(r => (r.ok ? r.json() : []))
+      .then((data: ItemReview[]) => { if (!cancelled) setReviews(data); })
+      .catch(() => { if (!cancelled) setReviews([]); });
+    return () => { cancelled = true; };
+  }, [item.id]);
 
   const priceByName = useMemo(
     () => new Map(items.filter(i => i.id !== item.id).map(i => [i.name.toLowerCase().trim(), i.price])),
@@ -173,6 +184,7 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
               <div style={S.nameRow}>
                 <Veg veg={item.is_veg} />
                 <span style={S.name}>{item.name}</span>
+                {reviews && reviews.length > 0 && <RatingBadge reviews={reviews} />}
               </div>
               {showMrp && (
                 <div style={S.mrpRow}>
@@ -189,6 +201,8 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
               )}
               {cleanDescription && <div style={S.description}>{cleanDescription}</div>}
             </div>
+
+            {reviews && reviews.length > 0 && <ReviewsSection reviews={reviews} />}
 
             {variations.length > 0 && (
             <Section title="Customized" rule="Select any 1">
@@ -357,6 +371,73 @@ function Section({ title, rule, children }: {
         {rule && <div style={S.rule}>{rule}</div>}
       </div>
       <div style={S.card}>{children}</div>
+    </section>
+  );
+}
+
+/**
+ * Reviews from single-item orders only (see preorderservice's ReviewService.forMenuItem) -
+ * the one case a whole-order review can be attributed to this exact dish without guessing.
+ * Most items have none yet, so the sheet renders nothing rather than an empty-state - a
+ * "no reviews" line on every item would be noise, not signal, until this fills in.
+ */
+interface ItemReview {
+  rating: number;
+  tags: string[];
+  comment: string | null;
+  reviewer_first_name: string;
+  created_at: string;
+}
+
+/** Quick-glance average, next to the item name rather than buried in the sheet. */
+function RatingBadge({ reviews }: { reviews: ItemReview[] }) {
+  const avg = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto', flex: 'none' }}>
+      <MS name="star" size={15} fill color="#E0A62E" />
+      <span style={{ fontSize: 13.5, fontWeight: 800, color: C.ink }}>{avg.toFixed(1)}</span>
+      <span style={{ fontSize: 11.5, color: C.sub, fontWeight: 500 }}>
+        ({reviews.length})
+      </span>
+    </div>
+  );
+}
+
+/** Collapsed by default - a sheet already asking for customization choices doesn't need
+    every comment open before the guest has even picked what they're adding. */
+function ReviewsSection({ reviews }: { reviews: ItemReview[] }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <section>
+      <button
+        onClick={() => setExpanded(v => !v)}
+        aria-expanded={expanded}
+        style={{ display: 'flex', alignItems: 'center', width: '100%', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left' }}
+      >
+        <div style={S.sectionHead}>
+          <div style={S.sectionTitle}>Reviews ({reviews.length})</div>
+        </div>
+        <MS name={expanded ? 'expand_less' : 'expand_more'} size={22} color={C.sub} style={{ marginLeft: 'auto' }} />
+      </button>
+      {expanded && (
+      <div className="gb-scroll" style={{ ...S.card, maxHeight: 260, overflowY: 'auto' }}>
+        {reviews.map((r, i) => (
+          <div key={i} style={{ padding: '10px 0', borderTop: `1px solid ${C.line}` }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 1 }}>
+                {[1, 2, 3, 4, 5].map(n => (
+                  <MS key={n} name="star" size={13} fill color={n <= r.rating ? '#E0A62E' : C.line} />
+                ))}
+              </div>
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: C.ink }}>{r.reviewer_first_name}</span>
+            </div>
+            {r.comment && (
+              <div style={{ fontSize: 13, color: C.ink, lineHeight: 1.45, marginTop: 6 }}>{r.comment}</div>
+            )}
+          </div>
+        ))}
+      </div>
+      )}
     </section>
   );
 }

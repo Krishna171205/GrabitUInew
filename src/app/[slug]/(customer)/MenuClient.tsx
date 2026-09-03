@@ -50,10 +50,15 @@ interface FavItem {
   image_url: string | null;
 }
 
+/** Single-item-order review stats, batched into the menu response (see preorderservice's
+    ReviewService.ratingSummaryForCafe) - not part of the shared package type since nothing
+    outside this grid needs them. */
+type MenuItemWithRating = GrabbitMenuItem & { review_avg?: number | null; review_count?: number | null };
+
 interface Props {
   slug: string;
   cafe: GrabbitCafe;
-  items: GrabbitMenuItem[];
+  items: MenuItemWithRating[];
   addons: GrabbitMenuAddon[];
   variations: GrabbitMenuVariation[];
   optionGroups: GrabbitMenuOptionGroup[];
@@ -244,7 +249,7 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
   const available = items.filter(i => i.is_available && (!q || i.name.toLowerCase().includes(q) || i.subcategory_name?.toLowerCase().includes(q)));
   // Sort applies within the current category/subcategory view — Recommended keeps the
   // cafe's own menu order (sort_order from the backend).
-  function sorted(list: GrabbitMenuItem[]): GrabbitMenuItem[] {
+  function sorted(list: MenuItemWithRating[]): MenuItemWithRating[] {
     if (sortMode === 'price_asc') return [...list].sort((a, b) => a.price - b.price);
     if (sortMode === 'price_desc') return [...list].sort((a, b) => b.price - a.price);
     if (sortMode === 'name_az') return [...list].sort((a, b) => a.name.localeCompare(b.name));
@@ -269,7 +274,7 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
       (activeCat === 'all' || i.category === activeCat) &&
       (activeSub === 'all' || i.subcategory_name === activeSub));
     const order: string[] = [];
-    const byKey = new Map<string, GrabbitMenuItem[]>();
+    const byKey = new Map<string, MenuItemWithRating[]>();
     for (const item of filtered) {
       const key = item.subcategory_name || CATEGORY_LABELS[item.category];
       if (!byKey.has(key)) { byKey.set(key, []); order.push(key); }
@@ -712,7 +717,16 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
                       )}
                     </div>
                     <div style={{ padding: '10px 12px 16px', display: 'flex', flexDirection: 'column', flex: 1 }}>
-                      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gb-text)', lineHeight: 1.3, minHeight: 36, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.name}</div>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minHeight: 36 }}>
+                        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gb-text)', lineHeight: 1.3, flex: 1, minWidth: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.name}</div>
+                        {item.review_count != null && item.review_count > 0 && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 3, flex: 'none', marginTop: 2 }}>
+                            <MS name="star" size={11} fill color="#E0A62E" />
+                            <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--gb-text)' }}>{item.review_avg}</span>
+                            <span style={{ fontSize: 10.5, color: 'var(--gb-muted)', fontWeight: 600 }}>({item.review_count})</span>
+                          </div>
+                        )}
+                      </div>
                       {item.description && <div style={{ fontSize: 12, color: 'var(--gb-muted)', lineHeight: 1.35, marginTop: 3, fontWeight: 500, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.description}</div>}
                       <div onClick={e => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 'auto', paddingTop: 8 }}>
                         <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--gb-text)' }}>{inr(item.price)}</div>
