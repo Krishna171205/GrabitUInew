@@ -34,9 +34,10 @@ async function getCafeStatus(slug: string): Promise<boolean | undefined> {
 
 // Public, and fresh rather than cached with the menu: an offer that just ended must
 // stop being advertised on the next load, not five minutes later.
-// Still pass the token when there is one: FIRST_ORDER eligibility is decided
-// server-side off the caller's identity (see cart/page.tsx's discountFor comment),
-// so an anonymous call always gets that offer dropped even for an eligible customer.
+// Pass the token when there is one so a FIRST_ORDER offer can be correctly hidden for
+// a customer who's already ordered here - anonymous calls still get it shown (the
+// incentive to sign up), since the server independently re-checks eligibility at
+// checkout regardless of what this listing showed (see OfferService.listActiveForSlug).
 async function getOffers(slug: string, token: string | null) {
   try {
     const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/offers/${slug}`, {

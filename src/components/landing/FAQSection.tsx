@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 const faqs: Array<{ q: string; a: string }> = [
   {
     q: 'How does Grabbit work?',
-    a: 'Browse menus from cafes near you, customize your order, choose a pickup time, and pay online with UPI, card, or netbanking. Your order is ready when you arrive — no queue.',
+    a: 'Browse menus from cafes near you, customize your order, choose a pickup time, and pay online with UPI, card, or netbanking. Your order is ready when you arrive, no queue.',
   },
   {
     q: 'Where is Grabbit available?',
@@ -17,15 +17,15 @@ const faqs: Array<{ q: string; a: string }> = [
   },
   {
     q: 'How do I get updates on my order?',
-    a: 'Order status updates are sent via WhatsApp at every step — from confirmed, to prepping, to ready for pickup. No new app to install.',
+    a: 'Order status updates are sent via WhatsApp at every step: from confirmed, to prepping, to ready for pickup. No new app to install.',
   },
   {
     q: 'Can I schedule a pickup for later?',
-    a: 'Yes. Set any pickup time that works — 15 minutes from now or hours ahead. No fixed slots, no limits. That is LetsGrabbit.',
+    a: 'Yes. Set any pickup time that works: 15 minutes from now or hours ahead. No fixed slots, no limits. That is LetsGrabbit.',
   },
   {
     q: 'Is there an app to download?',
-    a: 'Grabbit works in your browser — no app required. Just bookmark letsgrabbit.com and order ahead in seconds.',
+    a: 'Grabbit works in your browser, no app required. Just bookmark letsgrabbit.com and order ahead in seconds.',
   },
 ];
 
