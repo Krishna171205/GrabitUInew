@@ -1,4 +1,4 @@
-/** Shared "did this actually become an order?" rule, used by the Orders tab and the profile stats. */
+/** Shared "does this belong in the customer's order history / stats?" rule, used by the Orders tab and the profile stats. */
 export interface OrderLike {
   status: string;
   payment_method: string;
@@ -6,12 +6,13 @@ export interface OrderLike {
 }
 
 /**
- * An online order whose payment never resolved (pending) or failed never became a
- * real order to the customer: the row exists server-side only so Cashfree has
- * something to attach a payment session to. Cancelled orders don't count either.
+ * An online checkout that never resulted in a paid, real order - still pending, or
+ * resolved to failed - isn't a thing that happened to the customer. Most of these
+ * are the customer opening checkout and never actually attempting payment (see
+ * PaymentReconciliationService.recordWhyItFailed); the row only exists server-side
+ * so Cashfree has something to attach a payment session to. It doesn't belong in
+ * their order history.
  */
 export function isRealOrder(o: OrderLike): boolean {
-  if (o.status === 'cancelled') return false;
-  if (o.payment_method === 'online' && (o.payment_status === 'pending' || o.payment_status === 'failed')) return false;
-  return true;
+  return !(o.payment_method === 'online' && (o.payment_status === 'pending' || o.payment_status === 'failed'));
 }

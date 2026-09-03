@@ -80,8 +80,8 @@ export default function ProfilePage() {
         fetch('/api/proxy/grabit/orders/mine')
           .then((r) => (r.ok ? r.json() : []))
           .then((orders: OrderView[]) => {
-            // Same rule as the Orders tab: an abandoned or failed online checkout is
-            // not an order. Counting those kept the streak alive without any order.
+            // Same rule as the Orders tab, so this stat always matches what's
+            // actually findable there (Active + Past).
             setOrdersCount(orders.filter(isRealOrder).length);
           })
           .catch(() => setOrdersCount(0));

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MS, NavSpacer } from '@/components/gb/kit';
 import { inr } from '@/components/gb/format';
+import { isRealOrder } from '@/components/gb/orders';
 import type { RealCafe } from '@/components/gb/cards';
 import { useCart } from '@/store/cart';
 
@@ -22,12 +23,10 @@ interface Order {
   delivery?: { status?: string | null; charge?: number | null } | null;
 }
 
-// An online order whose payment failed never became a real order — treat it as
-// past/dead, not "active", regardless of its (still-pending) fulfillment status.
+// A failed/pending online checkout never reaches here at all - isRealOrder drops
+// it before this runs.
 function isActive(o: Order) {
-  if (o.status === 'completed' || o.status === 'cancelled') return false;
-  if (o.payment_method === 'online' && o.payment_status === 'failed') return false;
-  return true;
+  return o.status !== 'completed' && o.status !== 'cancelled';
 }
 
 function statusLabel(o: Order): { text: string; color: string; bg: string; icon: string } {
@@ -186,14 +185,9 @@ export default function OrdersPage() {
   }, []);
 
   const cafeById = new Map(cafes.map((c) => [c.id, c]));
-  // An online order whose payment hasn't resolved yet (still 'pending') isn't a
-  // real order to the customer - they never completed checkout. The row exists
-  // server-side because Cashfree needs an order to attach a payment session to,
-  // but showing it as "Awaiting confirmation" here reads as a phantom order.
-  // Once it resolves to paid (active) or failed (past), it shows normally.
-  const resolvedOrders = orders.filter((o) => !(o.payment_method === 'online' && o.payment_status === 'pending'));
-  const active = resolvedOrders.filter(isActive);
-  const past = resolvedOrders.filter((o) => !isActive(o));
+  const realOrders = orders.filter(isRealOrder);
+  const active = realOrders.filter(isActive);
+  const past = realOrders.filter((o) => !isActive(o));
   const q = query.trim().toLowerCase();
   const matchesQuery = (o: Order) => {
     if (!q) return true;
