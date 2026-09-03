@@ -21,6 +21,13 @@ async function proxyRequest(req: NextRequest, pathParts: string[], method: strin
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
+  // Forward the browser's real Origin so the API's per-domain Cashfree account
+  // routing (MerchantAccounts.forOrigin) sees which domain the customer is
+  // actually on. This server-to-server fetch otherwise carries none, which
+  // silently defaults every order to the primary account.
+  const origin = req.headers.get('origin');
+  if (origin) headers['Origin'] = origin;
+
   // This call is server-to-server, so the API sees THIS box as the client for every
   // customer of the site and rate-limits them as one. Pass on the client our own nginx
   // observed; the API only honours it from its own web tier. x-real-ip first because
