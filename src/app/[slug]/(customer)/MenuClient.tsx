@@ -13,6 +13,7 @@ import { OfferStrip } from '@/components/gb/OfferStrip';
 import type { GrabbitOffer } from '@/components/gb/offers';
 import { PairingSheet } from '@/components/gb/PairingSheet';
 import { pairingsFor } from '@/components/gb/pairings';
+import { itemMrp, priceByName } from '@/components/gb/combo-price';
 import { CustomizeSheet, type CustomizeSelection } from '@/components/gb/CustomizeSheet';
 import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
@@ -198,6 +199,8 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
   }
   const variationsFor = (item: GrabbitMenuItem) => variationsByItem.get(item.id) ?? [];
   const groupsFor = (item: GrabbitMenuItem) => groupsByItem.get(item.id) ?? [];
+  const pricesByName = priceByName(items);
+  const mrpByItem = new Map(items.map(i => [i.id, itemMrp(i, variationsFor(i), groupsFor(i), pricesByName)]));
 
   function addTop(item: TopItem) {
     const live = itemById.get(item.menu_item_id);
@@ -729,7 +732,17 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
                       </div>
                       {item.description && <div style={{ fontSize: 12, color: 'var(--gb-muted)', lineHeight: 1.35, marginTop: 3, fontWeight: 500, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.description}</div>}
                       <div onClick={e => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 'auto', paddingTop: 8 }}>
-                        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--gb-text)' }}>{inr(item.price)}</div>
+                        {mrpByItem.get(item.id) != null && mrpByItem.get(item.id)! > item.price ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                            <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
+                              <span style={{ fontSize: 11, color: 'var(--gb-muted-2)', textDecoration: 'line-through', fontVariantNumeric: 'tabular-nums' }}>{inr(mrpByItem.get(item.id)!)}</span>
+                              <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--gb-text)' }}>{inr(item.price)}</span>
+                            </div>
+                            <div style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--gb-green)' }}>{Math.round((1 - item.price / mrpByItem.get(item.id)!) * 100)}% OFF</div>
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--gb-text)' }}>{inr(item.price)}</div>
+                        )}
                         {gridAddStep(item)}
                       </div>
                     </div>
