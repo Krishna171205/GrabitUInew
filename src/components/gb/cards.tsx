@@ -184,7 +184,7 @@ export function ItemCard({ item, heart }: { item: GbItem; heart?: boolean }) {
 /* ---------- Category circle (Browse by craving) ---------- */
 export function CategoryCircle({ cat }: { cat: GbCategory }) {
   return (
-    <Link href={`/raydee?craving=${encodeURIComponent(cat.query)}`} style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, width: 72, textDecoration: 'none' }}>
+    <Link href={`/explore?q=${encodeURIComponent(cat.query)}`} style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, width: 72, textDecoration: 'none' }}>
       <div style={{ width: 66, height: 66, borderRadius: 'var(--gb-r-lg)', overflow: 'hidden', boxShadow: 'var(--gb-elev-1)', border: '1px solid #EFE7DB', position: 'relative' }}>
         <Image src={cat.photo} alt={cat.label} fill sizes="66px" style={{ objectFit: 'cover', borderRadius: 'var(--gb-r-lg)' }} />
       </div>

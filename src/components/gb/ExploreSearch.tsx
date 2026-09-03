@@ -29,8 +29,8 @@ function DishResultCard({ dish }: { dish: DishResult }) {
   );
 }
 
-export function ExploreSearch({ cafes }: { cafes: RealCafe[] }) {
-  const [q, setQ] = useState('');
+export function ExploreSearch({ cafes, initialQuery }: { cafes: RealCafe[]; initialQuery?: string }) {
+  const [q, setQ] = useState(initialQuery ?? '');
   const [cafeResults, setCafeResults] = useState(cafes);
   const [dishResults, setDishResults] = useState<DishResult[]>([]);
   const [nearby, setNearby] = useState<RealCafe[]>([]);

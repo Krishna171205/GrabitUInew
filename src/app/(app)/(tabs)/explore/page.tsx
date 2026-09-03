@@ -18,8 +18,11 @@ async function getCafes(): Promise<RealCafe[]> {
   } catch { return []; }
 }
 
-export default async function ExplorePage() {
+export default async function ExplorePage(
+  { searchParams }: { searchParams: Promise<{ q?: string }> },
+) {
   const cafes = await getCafes();
+  const { q } = await searchParams;
   return (
     <div className="gb-shell gb-shell-wide">
       {/* header + search */}
@@ -36,7 +39,7 @@ export default async function ExplorePage() {
           </Link>
           <div className="gb-serif" style={{ fontSize: 30, fontWeight: 500, letterSpacing: '-.01em' }}>Explore</div>
         </div>
-        <ExploreSearch cafes={cafes} />
+        <ExploreSearch cafes={cafes} initialQuery={q} />
       </div>
       <NavSpacer />
     </div>
