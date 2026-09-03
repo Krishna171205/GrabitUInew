@@ -25,9 +25,13 @@ pipeline {
         // /monitoring/dsn/grabit-web.
         NEXT_PUBLIC_SENTRY_DSN = 'https://113cf401662b4ccd970a7951cbbf8b05@monitor.unifiednexgrade.com/7'
         // Google Tag Manager container. Public by design (it is fetched by the
-        // browser). Empty = no tag rendered at all, which is what local and any
-        // non-production build should do.
-        NEXT_PUBLIC_GTM_ID = ''
+        // browser). GTM-NFS62RBB is the "Unified Nexgrade" GTM account's
+        // letsgrabbit.com container: a Google Tag (base gtag.js library) plus a
+        // GA4 Event tag firing on the custom "page_view" dataLayer event that
+        // Analytics.tsx pushes on every route change, not on GTM's own
+        // All-Pages trigger - the app is an SPA, so All Pages would double-count
+        // the first pageview alongside that custom event.
+        NEXT_PUBLIC_GTM_ID = 'GTM-NFS62RBB'
         // Search console ownership proof. Both are also verifiable by DNS TXT;
         // these render the meta-tag method so a DNS change is not required.
         NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION = ''
