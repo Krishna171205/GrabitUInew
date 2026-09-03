@@ -139,10 +139,24 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             "arrow_forward"...) the instant the font hadn't arrived yet - readable
             garbage, not a normal fallback-font flash, since .gb-ms has no visual
             fallback for these names. block hides that text instead of painting it
-            until the font loads (or a few seconds pass). */}
+            until the font loads (or a few seconds pass).
+
+            icon_names: the full unsubsetted variable font is 1.18MB and was the single
+            biggest render-blocking request on the site. This list is every <MS name="...">
+            and icon-labelled data field this app actually renders (traced through every
+            prop-drilled `icon` string and ternary, not just literal name= call sites),
+            found by:
+              grep -rn "<MS" src --include='*.tsx'
+            then following every non-literal name={...} to its source. Google Fonts then
+            serves only these glyphs.
+
+            ADDING A NEW ICON: a name missing from this list does not error the build - the
+            glyph just silently renders as blank space, wherever it's used, easy to miss on
+            a screen nobody's testing. Add the new name to the list below whenever a new
+            <MS name="..."> (or icon-string data field feeding one) is introduced. */}
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400,0..1,0&display=block"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400,0..1,0&icon_names=ac_unit,account_balance_wallet,account_circle,add,add_location_alt,arrow_back,arrow_forward,attach_file,auto_awesome,bar_chart,bookmark,call,cancel,celebration,chat,chat_bubble,check,check_circle,chevron_left,chevron_right,close,coffee,credit_card,dark_mode,delete,delivery_dining,description,directions,done,edit,edit_note,error,expand_less,expand_more,explore,favorite,favorite_border,feedback,graphic_eq,grid_view,help,home,hourglass_empty,hourglass_top,info,local_cafe,local_fire_department,local_offer,location_on,lock,login,logout,mail,menu,mic,mic_off,more_vert,my_location,near_me,north,notifications,person,person_off,photo_camera,radio_button_checked,radio_button_unchecked,receipt_long,redeem,remove,replay,restaurant,restaurant_menu,schedule,search,search_off,settings,share,shopping_bag,shopping_cart,sort_by_alpha,south,sports_motorsports,star,storefront,table_bar,translate,trending_down,trending_up,tune,upload_file,warning,wifi,wifi_off,work,workspace_premium&display=block"
         />
         {/* JSON-LD structured data: Organization + Website */}
         <SeoScripts names={['organization', 'website']} />
