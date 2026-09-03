@@ -271,12 +271,12 @@ export default function ProfilePage() {
       <div className="gb-profile-main">
       {/* stats */}
       <div style={{ margin: '14px 16px 0', position: 'relative', zIndex: 1, background: '#fff', borderRadius: 20, border: '1px solid var(--gb-line-2)', boxShadow: 'var(--gb-shadow-pop)', display: 'flex', padding: '16px 4px' }}>
-        <div style={{ flex: 1, textAlign: 'center', borderRight: '1px solid var(--gb-line)' }}>
+        <Link href="/orders" style={{ flex: 1, textAlign: 'center', borderRight: '1px solid var(--gb-line)', textDecoration: 'none' }}>
           <Stat icon="shopping_bag" iconColor="var(--gb-primary)" iconBg="var(--gb-primary-soft)" value={ordersCount === null ? '—' : String(ordersCount)} label="Orders" color="var(--gb-text)" />
-        </div>
-        <div style={{ flex: 1, textAlign: 'center' }}>
+        </Link>
+        <Link href="/favourites" style={{ flex: 1, textAlign: 'center', textDecoration: 'none' }}>
           <Stat icon="favorite" iconColor="#F4623A" iconBg="#FFEDE8" value={favouritesCount === null ? '—' : String(favouritesCount)} label="Favourites" color="#F4623A" />
-        </div>
+        </Link>
       </div>
 
       {/* wallet — top-up not live yet */}
