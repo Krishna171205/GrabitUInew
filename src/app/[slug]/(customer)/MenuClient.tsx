@@ -3,6 +3,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { AnimatePresence } from 'framer-motion';
 import type { GrabbitCafe, GrabbitMenuItem, GrabbitMenuCategory, GrabbitMenuAddon, GrabbitMenuVariation, GrabbitMenuOptionGroup } from '@gradient365/gradient-commons';
 import { useCart, cartLineKey } from '@/store/cart';
 import { MS, Veg } from '@/components/gb/kit';
@@ -962,9 +963,11 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
         />
       )}
 
-      {reviewsOpen && (
-        <CafeReviewsSheet cafeSlug={slug} cafeName={cafe.name} onClose={() => setReviewsOpen(false)} />
-      )}
+      <AnimatePresence>
+        {reviewsOpen && (
+          <CafeReviewsSheet cafeSlug={slug} cafeName={cafe.name} onClose={() => setReviewsOpen(false)} />
+        )}
+      </AnimatePresence>
 
     </div>
   );

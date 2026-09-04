@@ -69,6 +69,7 @@ export function CafeReviewsSheet({ cafeSlug, cafeName, onClose }: {
         exit={{ y: '100%' }}
         transition={{ type: 'spring', damping: 30, stiffness: 320 }}
         onClick={(e) => e.stopPropagation()}
+        className="gb-review-sheet"
         style={{
           width: '100%', height: '72dvh', background: 'var(--gb-surface)',
           borderTopLeftRadius: 24, borderTopRightRadius: 24, boxShadow: '0 -18px 48px rgba(30,15,5,.28)',
