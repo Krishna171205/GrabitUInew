@@ -15,6 +15,7 @@ import { PairingSheet } from '@/components/gb/PairingSheet';
 import { pairingsFor } from '@/components/gb/pairings';
 import { itemMrp, priceByName } from '@/components/gb/combo-price';
 import { CustomizeSheet, type CustomizeSelection } from '@/components/gb/CustomizeSheet';
+import { CafeReviewsSheet } from '@/components/gb/CafeReviewsSheet';
 import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
@@ -55,9 +56,12 @@ interface FavItem {
     Not part of the shared package type since nothing outside this grid needs it. */
 type MenuItemWithRating = GrabbitMenuItem & { highly_reordered?: boolean };
 
+/** avg_rating/review_count aren't on the shared GrabbitCafe type yet - single consumer. */
+type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number };
+
 interface Props {
   slug: string;
-  cafe: GrabbitCafe;
+  cafe: CafeWithRating;
   items: MenuItemWithRating[];
   addons: GrabbitMenuAddon[];
   variations: GrabbitMenuVariation[];
@@ -142,6 +146,7 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [query, setQuery] = useState(initialQuery ?? '');
   const [customizeItem, setCustomizeItem] = useState<GrabbitMenuItem | null>(null);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
   const { addItem, updateQty, clearCart, items: heldItems, total, cafeSlug: cartCafe } = useCart();
   // The cart survives moving between cafes, but it belongs to exactly one: adding
   // anything here replaces it wholesale (see the store's addItem). Until that happens
@@ -463,6 +468,16 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
         <div style={{ position: 'absolute', bottom: 18, left: 20, right: 20, color: '#fff' }}>
           <div className="gb-serif" style={{ fontSize: 30, fontWeight: 500, lineHeight: 1.05 }}>{cafe.name}</div>
           <div style={{ fontSize: 13.5, fontWeight: 500, color: 'rgba(255,255,255,.85)', marginTop: 4 }}>Order ahead · Skip the queue</div>
+          {cafe.review_count != null && cafe.review_count > 0 && (
+            <button
+              onClick={() => setReviewsOpen(true)}
+              style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginTop: 6 }}
+            >
+              <MS name="star" size={13} fill color="#E0A62E" />
+              <span style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{cafe.avg_rating}</span>
+              <span style={{ fontSize: 12, color: 'rgba(255,255,255,.75)', fontWeight: 600 }}>({cafe.review_count} reviews)</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -945,6 +960,10 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
           onClose={() => setCustomizeItem(null)}
           onAdd={selection => confirmCustomization(customizeItem, selection)}
         />
+      )}
+
+      {reviewsOpen && (
+        <CafeReviewsSheet cafeSlug={slug} cafeName={cafe.name} onClose={() => setReviewsOpen(false)} />
       )}
 
     </div>
