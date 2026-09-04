@@ -30,6 +30,7 @@ echo "active=$active($active_port)  ->  target=$target($target_port)"
 # rotation takes effect on the next deploy without a separate manual step.
 internal_secret=$(aws ssm get-parameter --name /grabit/internal_secret --with-decryption --region ap-south-1 --query Parameter.Value --output text)
 sentry_dsn=$(aws ssm get-parameter --name /monitoring/dsn/grabit-web --with-decryption --region ap-south-1 --query Parameter.Value --output text)
+ola_maps_api_key=$(aws ssm get-parameter --name /grabit/ola_maps_api_key --with-decryption --region ap-south-1 --query Parameter.Value --output text)
 
 install -d -o appuser -g appuser /opt/grabitui/shared
 {
@@ -37,6 +38,7 @@ install -d -o appuser -g appuser /opt/grabitui/shared
   echo "NEXT_PUBLIC_CASHFREE_ENV=production"
   echo "INTERNAL_SECRET=$internal_secret"
   echo "NEXT_PUBLIC_SENTRY_DSN=$sentry_dsn"
+  echo "OLA_MAPS_API_KEY=$ola_maps_api_key"
 } > "$SHARED_ENV"
 chown appuser:appuser "$SHARED_ENV"
 chmod 600 "$SHARED_ENV"

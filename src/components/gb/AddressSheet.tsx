@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MS } from '@/components/gb/kit';
 import {
-  deleteAddress, getPickedAddress, listAddresses, quoteDelivery, reverseGeocodePoint,
+  deleteAddress, getPickedAddress, listAddresses, quoteDelivery, resolvePlaceCoords, reverseGeocodePoint,
   saveAddress, searchPlaces, setPickedAddress, shortAddress,
   type DeliveryQuote, type DraftAddress, type PlaceResult, type SavedAddress,
 } from '@/components/gb/delivery';
@@ -395,11 +395,16 @@ function MapStep({
           <div style={{ position: 'absolute', left: 16, right: 16, top: 52, zIndex: 5, background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 12, boxShadow: '0 18px 40px -24px rgba(60,40,25,.55)', overflow: 'hidden' }}>
             {results.map((r, i) => (
               <button
-                key={`${r.latitude},${r.longitude},${i}`}
-                onClick={() => {
+                key={r.placeId || `${r.latitude},${r.longitude},${i}`}
+                onClick={async () => {
                   setResults([]);
                   setQuery('');
-                  mapRef.current?.setView([r.latitude, r.longitude], 17);
+                  // Ola's autocomplete, like Google's, doesn't always inline coordinates
+                  // on the prediction - resolve them for this one pick only.
+                  const point = r.latitude != null && r.longitude != null
+                    ? { lat: r.latitude, lng: r.longitude }
+                    : await resolvePlaceCoords(r.placeId);
+                  if (point) mapRef.current?.setView([point.lat, point.lng], 17);
                 }}
                 style={{ display: 'flex', gap: 9, width: '100%', textAlign: 'left', border: 'none', borderBottom: '1px solid var(--gb-line)', background: '#fff', padding: '11px 12px', cursor: 'pointer' }}
               >
@@ -434,7 +439,12 @@ function MapStep({
           as an afterthought where every other floating panel in the app (bottom
           nav, sheets) gets a rounded top and an upward glow instead. */}
       <div style={{ position: 'relative', zIndex: 2, marginTop: -20, borderTopLeftRadius: 20, borderTopRightRadius: 20, boxShadow: 'inset 0 1px 0 rgba(255,255,255,.75), 0 -20px 40px -24px rgba(15,23,42,.35)', padding: '16px 16px calc(16px + env(safe-area-inset-bottom))', background: 'var(--gb-surface)' }}>
-        {denied && (
+        {/* Geolocation failing is the common case (no permission, no fix, desktop with
+            no GPS) - once the customer has dragged or searched to a real point, telling
+            them their GPS didn't work is stale news, not a live problem, so it stops
+            showing the moment `untouched` clears rather than sticking around next to an
+            already-successful pick for the rest of the sheet. */}
+        {denied && untouched && (
           <div style={{ fontSize: 12, color: 'var(--gb-muted)', fontWeight: 600, marginBottom: 8 }}>
             We could not read your location. Search for your area above, or drag the map.
           </div>
@@ -468,7 +478,17 @@ function MapStep({
             <span style={{ color: '#C2410C' }}>
               {quote?.reason === 'OUT_OF_RANGE' && quote.max_distance_km
                 ? `Too far. This cafe delivers up to ${quote.max_distance_km} km, and this is ${quote.distance_km} km away.`
-                : 'This cafe is not delivering right now.'}
+                : quote?.reason === 'BELOW_MIN_ORDER' && quote.min_order_value != null
+                  // The basket is short of the minimum, not the cafe refusing delivery -
+                  // "not delivering right now" here sent a customer away thinking the
+                  // cafe was offline, right before confirming a pin that would have
+                  // worked the moment their cart cleared the minimum. Same shape as the
+                  // cart's own message for this reason, shown here too so leaving this
+                  // screen isn't the first time they hear it.
+                  ? cartValue != null
+                    ? `Add ₹${(quote.min_order_value - cartValue).toFixed(0)} more to your cart to unlock delivery here.`
+                    : `This cafe needs a ₹${quote.min_order_value.toFixed(0)} minimum order for delivery.`
+                  : 'This cafe is not delivering right now.'}
             </span>
           )}
           {/* pricing gates this the same way settle() gates ever calling quoteDelivery:
