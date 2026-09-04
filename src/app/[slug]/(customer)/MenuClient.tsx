@@ -3,6 +3,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { AnimatePresence } from 'framer-motion';
 import type { GrabbitCafe, GrabbitMenuItem, GrabbitMenuCategory, GrabbitMenuAddon, GrabbitMenuVariation, GrabbitMenuOptionGroup } from '@gradient365/gradient-commons';
 import { useCart, cartLineKey } from '@/store/cart';
 import { MS, Veg } from '@/components/gb/kit';
@@ -15,6 +16,7 @@ import { PairingSheet } from '@/components/gb/PairingSheet';
 import { pairingsFor } from '@/components/gb/pairings';
 import { itemMrp, priceByName } from '@/components/gb/combo-price';
 import { CustomizeSheet, type CustomizeSelection } from '@/components/gb/CustomizeSheet';
+import { CafeReviewsSheet } from '@/components/gb/CafeReviewsSheet';
 import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
@@ -51,14 +53,16 @@ interface FavItem {
   image_url: string | null;
 }
 
-/** Single-item-order review stats, batched into the menu response (see preorderservice's
-    ReviewService.ratingSummaryForCafe) - not part of the shared package type since nothing
-    outside this grid needs them. */
-type MenuItemWithRating = GrabbitMenuItem & { review_avg?: number | null; review_count?: number | null };
+/** Data-driven, cafe-independent - see preorderservice's OrderService.highlyReorderedForCafe.
+    Not part of the shared package type since nothing outside this grid needs it. */
+type MenuItemWithRating = GrabbitMenuItem & { highly_reordered?: boolean };
+
+/** avg_rating/review_count aren't on the shared GrabbitCafe type yet - single consumer. */
+type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number };
 
 interface Props {
   slug: string;
-  cafe: GrabbitCafe;
+  cafe: CafeWithRating;
   items: MenuItemWithRating[];
   addons: GrabbitMenuAddon[];
   variations: GrabbitMenuVariation[];
@@ -143,6 +147,7 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [query, setQuery] = useState(initialQuery ?? '');
   const [customizeItem, setCustomizeItem] = useState<GrabbitMenuItem | null>(null);
+  const [reviewsOpen, setReviewsOpen] = useState(false);
   const { addItem, updateQty, clearCart, items: heldItems, total, cafeSlug: cartCafe } = useCart();
   // The cart survives moving between cafes, but it belongs to exactly one: adding
   // anything here replaces it wholesale (see the store's addItem). Until that happens
@@ -464,6 +469,15 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
         <div style={{ position: 'absolute', bottom: 18, left: 20, right: 20, color: '#fff' }}>
           <div className="gb-serif" style={{ fontSize: 30, fontWeight: 500, lineHeight: 1.05 }}>{cafe.name}</div>
           <div style={{ fontSize: 13.5, fontWeight: 500, color: 'rgba(255,255,255,.85)', marginTop: 4 }}>Order ahead · Skip the queue</div>
+          {cafe.review_count != null && cafe.review_count > 0 && (
+            <button
+              onClick={() => setReviewsOpen(true)}
+              style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginTop: 6 }}
+            >
+              <MS name="star" size={13} fill color="#E0A62E" />
+              <span style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{Number(cafe.avg_rating).toFixed(1)}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -737,11 +751,10 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
                     <div style={{ padding: '10px 12px 16px', display: 'flex', flexDirection: 'column', flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minHeight: 36 }}>
                         <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gb-text)', lineHeight: 1.3, flex: 1, minWidth: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.name}</div>
-                        {item.review_count != null && item.review_count > 0 && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 3, flex: 'none', marginTop: 2 }}>
-                            <MS name="star" size={11} fill color="#E0A62E" />
-                            <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--gb-text)' }}>{item.review_avg}</span>
-                            <span style={{ fontSize: 10.5, color: 'var(--gb-muted)', fontWeight: 600 }}>({item.review_count})</span>
+                        {item.highly_reordered && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 3, flex: 'none', marginTop: 2, background: 'var(--gb-green-tint)', color: 'var(--gb-green)', fontSize: 10.5, fontWeight: 800, padding: '3px 7px', borderRadius: 999 }}>
+                            <MS name="autorenew" size={11} fill color="var(--gb-green)" />
+                            Highly reordered
                           </div>
                         )}
                       </div>
@@ -948,6 +961,12 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
           onAdd={selection => confirmCustomization(customizeItem, selection)}
         />
       )}
+
+      <AnimatePresence>
+        {reviewsOpen && (
+          <CafeReviewsSheet cafeSlug={slug} cafeName={cafe.name} onClose={() => setReviewsOpen(false)} />
+        )}
+      </AnimatePresence>
 
     </div>
   );

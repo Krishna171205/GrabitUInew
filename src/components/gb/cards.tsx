@@ -12,7 +12,8 @@ import { directionsUrl, distanceLabel } from './maps';
 import { getSavedCoords } from './location';
 import { useCart } from '@/store/cart';
 
-/** A real café from GET /api/grabit/cafes (honest fields only — no rating/distance/ETA). */
+/** A real café from GET /api/grabit/cafes (honest fields only — every one of them is real
+    data the backend computed, never a fabricated distance/ETA/rating). */
 export interface RealCafe {
   id: number; name: string; slug: string;
   address?: string | null; city?: string | null;
@@ -30,6 +31,9 @@ export interface RealCafe {
   /** The owner's pin from Omega. Null until they drop one. */
   latitude?: number | string | null;
   longitude?: number | string | null;
+  /** Computed purely from the cafe's own reviews - never cafe/staff-set. Null/0 until it has any. */
+  avg_rating?: number | null;
+  review_count?: number;
 }
 
 /* ---------- Real café card (live data, honest signals only) ---------- */
@@ -91,6 +95,12 @@ export function RealCafeCard({ cafe, cta = 'View menu', coverHeight = 132 }: { c
         >
           <MS name="directions" size={17} color="var(--gb-ink)" />
         </button>
+        {cafe.review_count != null && cafe.review_count > 0 && (
+          <div style={{ position: 'absolute', bottom: 12, left: 12, display: 'inline-flex', alignItems: 'center', gap: 4, background: 'rgba(255,255,255,.94)', padding: '5px 10px', borderRadius: 999 }}>
+            <MS name="star" size={13} fill color="#E0A62E" />
+            <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--gb-ink)' }}>{Number(cafe.avg_rating).toFixed(1)}</span>
+          </div>
+        )}
       </div>
       <div style={{ padding: '13px 16px' }}>
         <div className="gb-serif" style={{ fontSize: 20, fontWeight: 500, color: 'var(--gb-text)', lineHeight: 1.1 }}>{cafe.name}</div>
