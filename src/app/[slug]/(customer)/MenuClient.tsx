@@ -476,7 +476,6 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
             >
               <MS name="star" size={13} fill color="#E0A62E" />
               <span style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{Number(cafe.avg_rating).toFixed(1)}</span>
-              <span style={{ fontSize: 12, color: 'rgba(255,255,255,.75)', fontWeight: 600 }}>({cafe.review_count} review{cafe.review_count === 1 ? '' : 's'})</span>
             </button>
           )}
         </div>
