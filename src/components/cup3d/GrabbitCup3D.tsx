@@ -1,7 +1,26 @@
 'use client';
-import { useRef, useEffect, useState, type ReactNode } from 'react';
+import { Component, useRef, useEffect, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { VARIANTS, type CupVariant } from './config';
+
+/**
+ * Catches a GLB that fails to parse (not just a device that can't run WebGL) and
+ * degrades to the same `fallback` rather than taking down whatever page this sits
+ * in - the cart and login pages both render this, so an uncaught error here was an
+ * uncaught error on checkout.
+ */
+class CupErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error('GrabbitCup3D: failed to render, falling back', error);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 /**
  * The GRABBIT cup, rendered in 3D.
@@ -68,9 +87,35 @@ export default function GrabbitCup3D({
     );
     if (hostRef.current) io.observe(hostRef.current);
 
+    // A GLB that fails to parse throws from inside three-stdlib's own XHR error
+    // callback, not from a React render pass - CupErrorBoundary below only catches
+    // errors React's own render/commit cycle produces, so a loader failure like this
+    // one sails straight past it as a global uncaught error/rejection instead
+    // (confirmed: the boundary's componentDidCatch never fires for this failure).
+    // Catching it here and degrading to `fallback` is what actually stops it from
+    // reaching the page's own error boundary and taking down checkout with it.
+    const isCupError = (message: string | undefined) =>
+      !!message && (/GLTFLoader/i.test(message) || /grabbit-cup/i.test(message));
+    const onWindowError = (e: ErrorEvent) => {
+      if (isCupError(e.message) || isCupError(e.error?.message)) {
+        e.preventDefault();
+        setBlocked(true);
+      }
+    };
+    const onRejection = (e: PromiseRejectionEvent) => {
+      if (isCupError(e.reason?.message)) {
+        e.preventDefault();
+        setBlocked(true);
+      }
+    };
+    window.addEventListener('error', onWindowError);
+    window.addEventListener('unhandledrejection', onRejection);
+
     return () => {
       io.disconnect();
       motion.removeEventListener('change', applyMotion);
+      window.removeEventListener('error', onWindowError);
+      window.removeEventListener('unhandledrejection', onRejection);
     };
   }, []);
 
@@ -98,7 +143,11 @@ export default function GrabbitCup3D({
       onPointerLeave={resetPointer}
       aria-hidden="true"
     >
-      {mount && <Scene variant={variant} pointer={pointer} still={still} />}
+      {mount && (
+        <CupErrorBoundary fallback={fallback}>
+          <Scene variant={variant} pointer={pointer} still={still} />
+        </CupErrorBoundary>
+      )}
     </div>
   );
 }

@@ -17,6 +17,25 @@ function stepIndex(s: GrabbitOrderStatus): number {
   return map[s] ?? 0;
 }
 
+// What the rider card under the address says, in step with what actually happened - it used
+// to say "is bringing it" for every non-empty rider name regardless of status, so a
+// delivered or failed order still read as one currently in transit, contradicting the
+// subtitle and timeline on the very same screen.
+function riderStatusLine(status: string, riderName: string | null): string {
+  if (status === 'delivered') return riderName ? `${riderName} delivered it` : 'Delivered';
+  if (status === 'failed') return riderName ? `${riderName} could not complete this delivery` : 'This delivery could not be completed';
+  if (status === 'assigned') return riderName ? `${riderName} is on the way to collect it` : 'A rider is on the way to collect it';
+  return riderName ? `${riderName} is bringing it` : 'On its way to you';
+}
+
+// Same fix for the café row's one-line summary, which had the identical "bringing it to
+// you" for every status including delivered and failed.
+function cafeRowDeliverySub(status: string, distanceKm: number | null | undefined): string {
+  if (status === 'delivered') return distanceKm != null ? `${distanceKm} km · delivered` : 'Delivered';
+  if (status === 'failed') return distanceKm != null ? `${distanceKm} km · delivery not completed` : 'Delivery not completed';
+  return distanceKm != null ? `${distanceKm} km away · bringing it to you` : 'Bringing it to you';
+}
+
 type NodeState = 'done' | 'current' | 'upcoming';
 function TimelineNode({ state, icon, title, sub, last }: { state: NodeState; icon: string; title: string; sub: string; last?: boolean }) {
   const bg = state === 'done' ? 'var(--gb-green)' : state === 'current' ? 'var(--gb-primary)' : '#fff';
@@ -177,6 +196,10 @@ export default function OrderPage() {
     : null;
   const idx = stepIndex(order.status);
   const nodeState = (threshold: number): NodeState => idx > threshold ? 'done' : idx === threshold ? 'current' : 'upcoming';
+  // A failed delivery still paid and still happened, so it stays on this screen rather than
+  // the payment-failed one above - but a cheerful green checkmark saying "Order placed"
+  // over "could not complete this delivery" read as the app not noticing its own failure.
+  const deliveryFailed = delivery?.status === 'failed';
 
   // Cashfree's returnUrl points straight at this page for EVERY checkout outcome -
   // paid, failed, or the customer backing out - so arrival here is not proof of
@@ -261,12 +284,13 @@ export default function OrderPage() {
           there is room for both. One column on a phone. */}
       <div className="gb-track-cols">
       <div className="gb-track-status">
-      {/* success header */}
-      <div style={{ background: 'linear-gradient(158deg,#2A5238 0%,#38743F 100%)', paddingTop: 'calc(40px + env(safe-area-inset-top))', paddingLeft: 22, paddingRight: 22, paddingBottom: 30, color: '#fff', textAlign: 'center' }}>
+      {/* success header - or, for a delivery that didn't make it, the same failure
+          treatment the payment-failed screen above uses, not a checkmark */}
+      <div style={{ background: deliveryFailed ? 'linear-gradient(158deg,#9E2A2B 0%,#C13B3C 100%)' : 'linear-gradient(158deg,#2A5238 0%,#38743F 100%)', paddingTop: 'calc(40px + env(safe-area-inset-top))', paddingLeft: 22, paddingRight: 22, paddingBottom: 30, color: '#fff', textAlign: 'center' }}>
         <div style={{ width: 60, height: 60, borderRadius: '50%', background: 'rgba(255,255,255,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
-          <MS name="check_circle" size={36} fill color="#fff" />
+          <MS name={deliveryFailed ? 'error' : 'check_circle'} size={36} fill color="#fff" />
         </div>
-        <div className="gb-serif" style={{ fontSize: 26, fontWeight: 500, marginTop: 14 }}>Order placed</div>
+        <div className="gb-serif" style={{ fontSize: 26, fontWeight: 500, marginTop: 14 }}>{deliveryFailed ? 'Delivery unsuccessful' : 'Order placed'}</div>
         <div style={{ fontSize: 13.5, color: 'rgba(255,255,255,.82)', fontWeight: 500, marginTop: 4 }}>
           {delivery
             ? delivery.status === 'failed'
@@ -297,7 +321,7 @@ export default function OrderPage() {
             <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--gb-line-2)', display: 'flex', alignItems: 'center', gap: 9 }}>
               <MS name="sports_motorsports" size={19} color="var(--gb-primary)" />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--gb-text)' }}>{delivery.rider_name} is bringing it</div>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--gb-text)' }}>{riderStatusLine(delivery.status, delivery.rider_name)}</div>
                 <div style={{ fontSize: 12, color: 'var(--gb-muted)', fontWeight: 600 }}>From {cafeName}</div>
               </div>
               {delivery.rider_phone && (
@@ -376,11 +400,7 @@ export default function OrderPage() {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--gb-text)' }}>{cafeName}</div>
           <div style={{ fontSize: 12, color: 'var(--gb-muted-2)', fontWeight: 600 }}>
-            {delivery
-              ? delivery.distance_km != null
-                ? `${delivery.distance_km} km away · bringing it to you`
-                : 'Bringing it to you'
-              : cafeDistance ?? 'Tap for directions'}
+            {delivery ? cafeRowDeliverySub(delivery.status, delivery.distance_km) : cafeDistance ?? 'Tap for directions'}
           </div>
         </div>
         {/* Directions to the cafe help someone collecting. They are noise when the

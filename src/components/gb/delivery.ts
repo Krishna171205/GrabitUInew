@@ -157,45 +157,96 @@ export async function quoteDelivery(
 }
 
 // --- geocoding -------------------------------------------------------------
-// OpenStreetMap's Nominatim, the same service the location gate already uses.
-// Free and keyless; its usage policy asks for at most one request a second, which
-// is why every caller here is debounced.
+// Ola Maps, proxied through our own /api/geocode/* routes so the paid API key never
+// reaches the browser bundle (see src/app/api/geocode/*/route.ts). Replaces Nominatim,
+// whose free public instance has no SLA and a 1 req/sec cap, and which - per the
+// comments this replaced - had no house-number data for most Indian addresses.
+//
+// Ola's request shape mirrors Google's Geocoding/Places APIs closely (same `input`,
+// `location`, `place_id`, `radius`, `strictbounds` params), so the response is parsed
+// as that shape: `results[].formatted_address` / `address_components[].{long_name,types}`
+// for reverse geocode, `predictions[].{description,place_id,structured_formatting}` for
+// autocomplete. Every field access below is defensive (optional chaining, safe
+// fallbacks) because this is inferred from Ola's own client libraries and Postman
+// collection, not a documented response schema - worth a real smoke test against a
+// live API key before trusting it in production.
 
 export interface PlaceResult {
   label: string;
   sublabel: string;
-  latitude: number;
-  longitude: number;
+  placeId: string;
+  /** Not every autocomplete provider inlines coordinates on the prediction - null
+   *  here means resolvePlaceCoords must be called once the customer picks this row. */
+  latitude: number | null;
+  longitude: number | null;
+}
+
+type AddressComponent = { long_name?: string; longName?: string; types?: string[] };
+
+function componentByType(components: AddressComponent[], ...types: string[]): string | undefined {
+  const hit = components.find((c) => (c.types ?? []).some((t) => types.includes(t)));
+  return hit?.long_name ?? hit?.longName;
 }
 
 /** What the pin is currently sitting on, in words. */
 export async function reverseGeocodePoint(lat: number, lng: number): Promise<{ formatted: string; area: string }> {
-  const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${lat}&lon=${lng}`);
-  const data = await res.json();
-  const a = data?.address ?? {};
-  const area = [a.road || a.neighbourhood || a.suburb, a.suburb && a.road ? a.suburb : null]
-    .filter(Boolean).join(', ');
-  return {
-    formatted: data?.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
-    area: area || a.city || a.town || '',
-  };
+  try {
+    const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
+    const data = await res.json();
+    const result = (data?.results ?? data?.geocodingResults ?? [])[0] ?? null;
+    const formatted: string = result?.formatted_address ?? result?.formattedAddress ?? `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    const components: AddressComponent[] = result?.address_components ?? result?.addressComponents ?? [];
+    const road = componentByType(components, 'route');
+    const locality = componentByType(components, 'sublocality_level_1', 'sublocality', 'neighborhood', 'locality');
+    const area = [road, road && locality ? locality : null].filter(Boolean).join(', ') || locality || '';
+    return { formatted, area };
+  } catch {
+    return { formatted: `${lat.toFixed(5)}, ${lng.toFixed(5)}`, area: '' };
+  }
 }
 
-/** Search-as-you-type over Indian addresses, keeping the coordinates the pin needs. */
+/** Search-as-you-type over Indian addresses. Coordinates come back inline when Ola
+ *  provides them; otherwise resolvePlaceCoords fetches them for the one row picked. */
 export async function searchPlaces(query: string): Promise<PlaceResult[]> {
-  const res = await fetch(
-    `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&countrycodes=in&q=${encodeURIComponent(query)}`,
-  );
-  const rows: Array<{ display_name: string; lat: string; lon: string; address?: Record<string, string> }> = await res.json();
-  return rows.map((r) => {
-    const parts = r.display_name.split(',').map((p) => p.trim());
-    return {
-      label: parts[0] || r.display_name,
-      sublabel: parts.slice(1, 4).join(', '),
-      latitude: Number(r.lat),
-      longitude: Number(r.lon),
-    };
-  });
+  try {
+    const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(query)}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const predictions: Array<Record<string, unknown>> = data?.predictions ?? [];
+    return predictions.map((p) => {
+      const structured = (p.structured_formatting ?? p.structuredFormatting ?? {}) as Record<string, unknown>;
+      const geometry = (p.geometry ?? {}) as Record<string, unknown>;
+      const location = (geometry.location ?? {}) as Record<string, unknown>;
+      const lat = location.lat;
+      const lng = location.lng;
+      return {
+        label: String(structured.main_text ?? p.description ?? ''),
+        sublabel: String(structured.secondary_text ?? ''),
+        placeId: String(p.place_id ?? p.placeId ?? ''),
+        latitude: typeof lat === 'number' ? lat : null,
+        longitude: typeof lng === 'number' ? lng : null,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** Resolves coordinates for a prediction that didn't carry them inline - called once,
+ *  only for the row the customer actually taps. */
+export async function resolvePlaceCoords(placeId: string): Promise<{ lat: number; lng: number } | null> {
+  if (!placeId) return null;
+  try {
+    const res = await fetch(`/api/geocode/place?place_id=${encodeURIComponent(placeId)}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const result = data?.result ?? data;
+    const location = result?.geometry?.location ?? {};
+    if (typeof location.lat !== 'number' || typeof location.lng !== 'number') return null;
+    return { lat: location.lat, lng: location.lng };
+  } catch {
+    return null;
+  }
 }
 
 /** One line for a card or a bill, the way a rider would read it out. */
