@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import type { GrabbitOrderWithItems, GrabbitOrderStatus } from '@gradient365/gradient-commons';
 import { useCart } from '@/store/cart';
@@ -75,6 +75,10 @@ export default function OrderPage() {
   // it from the screens before this one.
   const [cafeGeo, setCafeGeo] = useState<{ name: string; address?: string | null; city?: string | null; latitude?: number | string | null; longitude?: number | string | null } | null>(null);
   const [myCoords, setMyCoords] = useState<{ lat: number; lng: number } | null>(null);
+  // Guards the GA4 purchase push below against firing twice for the same order -
+  // the effect it lives in re-runs on every poll/SSE refresh, not just the
+  // transition into "placed".
+  const purchaseFiredRef = useRef<number | null>(null);
   useEffect(() => {
     setMyCoords(getSavedCoords());
     if (!slug) return;
@@ -100,6 +104,25 @@ export default function OrderPage() {
     sessionStorage.removeItem('grabbit_slot');
     sessionStorage.removeItem('grabbit_table');
     sessionStorage.removeItem('grabbit_notes');
+
+    if (purchaseFiredRef.current !== order.id) {
+      purchaseFiredRef.current = order.id;
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: 'purchase',
+        ecommerce: {
+          transaction_id: String(order.id),
+          value: order.total_amount,
+          currency: 'INR',
+          items: order.items.map(item => ({
+            item_id: String(item.menu_item_id),
+            item_name: item.menu_item_name,
+            price: item.unit_price,
+            quantity: item.quantity,
+          })),
+        },
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order]);
 
