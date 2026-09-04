@@ -86,8 +86,8 @@ export function CafeReviewsSheet({ cafeSlug, cafeName, onClose }: {
             {data && data.review_count > 0 && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
                 <MS name="star" size={14} fill color="#E0A62E" />
-                <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--gb-text)' }}>{data.avg_rating}</span>
-                <span style={{ fontSize: 12, color: 'var(--gb-muted-2)', fontWeight: 600 }}>({data.review_count} reviews)</span>
+                <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--gb-text)' }}>{Number(data.avg_rating).toFixed(1)}</span>
+                <span style={{ fontSize: 12, color: 'var(--gb-muted-2)', fontWeight: 600 }}>({data.review_count} review{data.review_count === 1 ? '' : 's'})</span>
               </div>
             )}
           </div>
@@ -119,6 +119,15 @@ export function CafeReviewsSheet({ cafeSlug, cafeName, onClose }: {
                 <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--gb-text)' }}>{r.reviewer_first_name}</span>
                 <span style={{ fontSize: 11.5, color: 'var(--gb-muted-2)', marginLeft: 'auto' }}>{relativeDate(r.created_at)}</span>
               </div>
+              {r.tags.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
+                  {r.tags.map((t) => (
+                    <span key={t} style={{ fontSize: 11, fontWeight: 700, color: 'var(--gb-muted-2)', border: '1px solid var(--gb-line-3)', borderRadius: 999, padding: '3px 9px' }}>
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              )}
               {r.items && (
                 <div style={{ fontSize: 11.5, color: 'var(--gb-muted-2)', fontWeight: 600, marginTop: 4 }}>{r.items}</div>
               )}
