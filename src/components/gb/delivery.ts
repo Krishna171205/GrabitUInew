@@ -163,13 +163,13 @@ export async function quoteDelivery(
 // comments this replaced - had no house-number data for most Indian addresses.
 //
 // Ola's request shape mirrors Google's Geocoding/Places APIs closely (same `input`,
-// `location`, `place_id`, `radius`, `strictbounds` params), so the response is parsed
-// as that shape: `results[].formatted_address` / `address_components[].{long_name,types}`
-// for reverse geocode, `predictions[].{description,place_id,structured_formatting}` for
-// autocomplete. Every field access below is defensive (optional chaining, safe
-// fallbacks) because this is inferred from Ola's own client libraries and Postman
-// collection, not a documented response schema - worth a real smoke test against a
-// live API key before trusting it in production.
+// `location`, `place_id`, `radius`, `strictbounds` params), and a live smoke test
+// against a real key confirmed the response does too: `results[].formatted_address` /
+// `address_components[].{long_name,types}` for reverse geocode. One real difference
+// from Google: Ola labels the street-level component `street_address`, not `route` -
+// componentByType() checks both. Autocomplete's `predictions[].{description,place_id,
+// structured_formatting}` shape is still inferred (no autocomplete-heavy query was
+// smoke-tested), so that half is worth re-checking against real results too.
 
 export interface PlaceResult {
   label: string;
@@ -183,9 +183,17 @@ export interface PlaceResult {
 
 type AddressComponent = { long_name?: string; longName?: string; types?: string[] };
 
+/** First component matching any of `types`, tried in the given priority order (most
+ *  specific first) - NOT the order components happen to appear in Ola's response. A
+ *  live reverse-geocode result had `locality` ("New Delhi") ahead of `sublocality`
+ *  ("Rohini") in the array; matching by array position picked the city over the much
+ *  more useful neighbourhood every time. */
 function componentByType(components: AddressComponent[], ...types: string[]): string | undefined {
-  const hit = components.find((c) => (c.types ?? []).some((t) => types.includes(t)));
-  return hit?.long_name ?? hit?.longName;
+  for (const t of types) {
+    const hit = components.find((c) => (c.types ?? []).includes(t));
+    if (hit) return hit.long_name ?? hit.longName;
+  }
+  return undefined;
 }
 
 /** What the pin is currently sitting on, in words. */
@@ -196,8 +204,8 @@ export async function reverseGeocodePoint(lat: number, lng: number): Promise<{ f
     const result = (data?.results ?? data?.geocodingResults ?? [])[0] ?? null;
     const formatted: string = result?.formatted_address ?? result?.formattedAddress ?? `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
     const components: AddressComponent[] = result?.address_components ?? result?.addressComponents ?? [];
-    const road = componentByType(components, 'route');
-    const locality = componentByType(components, 'sublocality_level_1', 'sublocality', 'neighborhood', 'locality');
+    const road = componentByType(components, 'route', 'street_address');
+    const locality = componentByType(components, 'neighborhood', 'sublocality_level_1', 'sublocality', 'locality');
     const area = [road, road && locality ? locality : null].filter(Boolean).join(', ') || locality || '';
     return { formatted, area };
   } catch {
