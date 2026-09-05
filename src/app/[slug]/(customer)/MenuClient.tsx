@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { AnimatePresence } from 'framer-motion';
 import type { GrabbitCafe, GrabbitMenuItem, GrabbitMenuCategory, GrabbitMenuAddon, GrabbitMenuVariation, GrabbitMenuOptionGroup } from '@gradient365/gradient-commons';
 import { useCart, cartLineKey } from '@/store/cart';
+import { pushViewItem, pushAddToCart } from '@/lib/ecommerceEvents';
 import { MS, Veg } from '@/components/gb/kit';
 import { VoiceSearch } from '@/components/gb/VoiceSearch';
 import { inr, fmtTime12, todayHours, type DayHours } from '@/components/gb/format';
@@ -148,7 +149,13 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
   const [query, setQuery] = useState(initialQuery ?? '');
   const [customizeItem, setCustomizeItem] = useState<GrabbitMenuItem | null>(null);
   const [reviewsOpen, setReviewsOpen] = useState(false);
-  const { addItem, updateQty, clearCart, items: heldItems, total, cafeSlug: cartCafe } = useCart();
+  const { addItem: addItemRaw, updateQty, clearCart, items: heldItems, total, cafeSlug: cartCafe } = useCart();
+  // Every add_to_cart call site below still calls `addItem` unchanged - wrapping once
+  // here instead of pushing the GA4 event at each of the 4 call sites individually.
+  const addItem: typeof addItemRaw = (item, cafeSlugArg) => {
+    addItemRaw(item, cafeSlugArg);
+    pushAddToCart(item);
+  };
   // The cart survives moving between cafes, but it belongs to exactly one: adding
   // anything here replaces it wholesale (see the store's addItem). Until that happens
   // another cafe's basket is not this page's, so nothing here counts it - the rail
@@ -259,6 +266,16 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
   useEffect(() => {
     if (cafe?.id) sessionStorage.setItem(`grabbit_cafe_id_${slug}`, String(cafe.id));
   }, [slug, cafe?.id]);
+
+  // Fires once per cafe visit, not on every filter/sort re-render - gated on slug
+  // rather than in a dep-less effect since MenuClient stays mounted across
+  // client-side nav between cafes in some flows.
+  const viewItemFiredRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (viewItemFiredRef.current === slug || items.length === 0) return;
+    viewItemFiredRef.current = slug;
+    pushViewItem(items.map(item => ({ id: item.id, name: item.name, price: item.price })));
+  }, [slug, items]);
 
   const q = query.trim().toLowerCase();
   // Matches the item name or its cafe-authored subcategory (e.g. "Mocktails"), not just

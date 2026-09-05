@@ -12,6 +12,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import * as Sentry from '@sentry/nextjs';
 import { useCart, cartLineKey } from '@/store/cart';
+import { pushAddToCart, pushBeginCheckout, pushPlaceOrderClick } from '@/lib/ecommerceEvents';
 import type { GrabbitAvailableSlot, GrabbitMenuCategory, GrabbitMenuItem } from '@gradient365/gradient-commons';
 import { MS } from '@/components/gb/kit';
 import { LineNote } from '@/components/gb/LineNote';
@@ -492,12 +493,26 @@ export default function CartPage() {
   // Retry-from-order does router.replace() onto this page, so the entry behind it
   // is the spent Cashfree checkout. Browser back matches the header back arrow.
   useBackTo(`/${slug}`);
-  const { items: heldItems, updateQty, removeItem, total, addItem, setLineNote, cafeSlug: cartCafe } = useCart();
+  const { items: heldItems, updateQty, removeItem, total, addItem: addItemRaw, setLineNote, cafeSlug: cartCafe } = useCart();
+  const addItem: typeof addItemRaw = (item, cafeSlugArg) => {
+    addItemRaw(item, cafeSlugArg);
+    pushAddToCart(item);
+  };
   // A basket held for another cafe is not this cafe's, and must never be priced or
   // ordered under this cafe's id: this page reads it as empty, which is the same
   // screen the customer would get by arriving here with nothing. The menu page
   // applies the same rule, so the only way in is a stale link or a back button.
   const items = cartCafe === null || cartCafe === slug ? heldItems : [];
+  // Fires once when the cart page is landed on with items already in it, not again
+  // for every mutation afterwards (a recommended item added here is its own
+  // add_to_cart, not a second begin_checkout).
+  const checkoutFiredRef = useRef(false);
+  useEffect(() => {
+    if (checkoutFiredRef.current || items.length === 0) return;
+    checkoutFiredRef.current = true;
+    pushBeginCheckout(total(), items);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   /** ASAP is a moving target, not a time: it has to follow the clock once picked. */
   const [asapChosen, setAsapChosen] = useState(false);
@@ -989,6 +1004,7 @@ export default function CartPage() {
       nudgeSlot();
       return;
     }
+    pushPlaceOrderClick(toPay, items);
     setCheckingAuth(true);
     setError('');
     // Fresh check right before proceeding - the cafe could have gone offline

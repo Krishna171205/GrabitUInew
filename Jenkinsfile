@@ -32,6 +32,10 @@ pipeline {
         // All-Pages trigger - the app is an SPA, so All Pages would double-count
         // the first pageview alongside that custom event.
         NEXT_PUBLIC_GTM_ID = 'GTM-NFS62RBB'
+        // Microsoft Clarity project for letsgrabbit.com: heatmaps + session
+        // recordings, free, separate from GTM/GA4. Public by design, same as
+        // GTM above - it's a client-side tag id, not a secret.
+        NEXT_PUBLIC_CLARITY_ID = 'yddgyur32p'
         // Search console ownership proof. Both are also verifiable by DNS TXT;
         // these render the meta-tag method so a DNS change is not required.
         NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION = ''
