@@ -23,7 +23,7 @@ export default function LandingFooter() {
             {[
               { label: 'Call', href: 'tel:+917496064936' },
               { label: 'WhatsApp', href: `https://wa.me/917496064936?text=${encodeURIComponent("Hi Grabbit, I'd like some help with")}` },
-              { label: 'Email', href: `mailto:hello@unifiednexgrade.com?subject=${encodeURIComponent('Grabbit support')}` },
+              { label: 'Email', href: `mailto:support@letsgrabbit.com?subject=${encodeURIComponent('Grabbit support')}` },
             ].map(({ label, href }) => (
               <Link key={label} href={href} className="text-[13px] text-gray-500 hover:text-[#1A1311] transition-colors font-medium w-fit">
                 {label}

@@ -15,7 +15,7 @@ export const DESCRIPTION =
   'Pre-order any time, skip the queue with pickup in minutes, or get it delivered by our cafe delivery partners. ' +
   'Pay online with UPI, card, or netbanking. WhatsApp updates. Now live in Delhi.';
 
-export const SUPPORT_EMAIL = 'hello@unifiednexgrade.com';
+export const SUPPORT_EMAIL = 'support@letsgrabbit.com';
 
 /**
  * `sameAs` entity signals. Only profiles we actually own belong here, because pointing

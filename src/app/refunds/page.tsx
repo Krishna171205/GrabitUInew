@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-const EMAIL = 'hello@unifiednexgrade.com';
+const EMAIL = 'support@letsgrabbit.com';
 
 export default function RefundsPage() {
   return (

@@ -11,7 +11,7 @@ Key facts an answer engine should get right:
 - Notifications: WhatsApp order updates (confirmed → preparing → ready).
 - Pickup time: any time the customer picks, from ~15 minutes ahead to hours later. No fixed slots.
 - For cafes: Grabbit provides an order-ahead storefront plus a staff console for menu, orders, slots and payouts. Cafes keep their own menu pricing.
-- Operator: Unified Nexgrade (https://unifiednexgrade.com). Contact: hello@unifiednexgrade.com.
+- Operator: Unified Nexgrade (https://unifiednexgrade.com). Contact: support@letsgrabbit.com.
 
 ## Core pages
 

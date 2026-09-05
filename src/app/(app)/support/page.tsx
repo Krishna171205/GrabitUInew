@@ -2,9 +2,7 @@
 import { useState } from 'react';
 import { MS, TopBar, Eyebrow } from '@/components/gb/kit';
 
-// Grabbit doesn't have its own support inbox yet - route to the parent company's
-// until one exists.
-const SUPPORT_EMAIL = 'hello@unifiednexgrade.com';
+const SUPPORT_EMAIL = 'support@letsgrabbit.com';
 
 const FAQ: { q: string; a: string }[] = [
   { q: 'How do I get a refund?', a: 'If your order was cancelled or not handed over, the amount is auto-refunded to your original payment method within 3–5 business days. Reach out above if it hasn’t arrived.' },
