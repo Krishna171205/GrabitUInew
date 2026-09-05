@@ -8,7 +8,7 @@ import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 // mails the lead to the team instead; onboarding a cafe now always starts with
 // a person on the call.
 const ses = new SESv2Client({ region: 'ap-south-1' });
-const TO = 'hello@unifiednexgrade.com';
+const TO = 'support@letsgrabbit.com';
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
