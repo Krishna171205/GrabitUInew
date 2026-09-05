@@ -115,16 +115,10 @@ export function RealCafeCard({ cafe, cta = 'View menu', coverHeight = 132 }: { c
 }
 
 /* ---------- Café signed up, not live yet ---------- */
-// A cafe that has confirmed it is joining but has not sent its menu. Deliberately not
-// shaped like a live cafe card: a pill on an otherwise identical card read as a small
-// difference between two orderable cafes. Here the photo sits far back behind a wash,
-// "Coming soon" is the headline, and there is no cover/body split, no bookmark, no
-// hours, no link, since there is nothing behind it to open yet. Delete its entry from
-// COMING_SOON the day it goes live in the API.
 // Cafés that have confirmed they are joining but have not sent a menu yet, so they
-// exist nowhere in the API. Listed as placeholders under/alongside the live ones, on
-// both Home (CafesNearYou) and the /cafes directory (CafeListing) - one shared list so
-// the two pages can't drift into showing different placeholders.
+// exist nowhere in the API. Listed as placeholders alongside the live ones, on both
+// Home (CafesNearYou) and the /cafes directory (CafeListing) - one shared list so the
+// two pages can't drift into showing different placeholders.
 //
 // An entry here MUST be removed in the same breath as the cafe going live, because
 // nothing dedupes the two lists: the API starts returning the cafe and the placeholder
@@ -136,33 +130,40 @@ export const COMING_SOON_CAFES: { name: string; area: string; coverUrl?: string 
   coverUrl: '/cafes/tee-cafe-cover.jpg',
 }];
 
-export function ComingSoonCafeCard({ name, area, coverUrl, height = 210 }: { name: string; area?: string; coverUrl?: string; height?: number }) {
+// Same shape as RealCafeCard - same border, same cover height, same name/area row -
+// so it reads as one more card in the row, not a different kind of tile. The only
+// differences: the pill says "Coming soon" instead of open/closed, there's no bookmark
+// or directions button (nothing to act on yet), and the trailing link is muted text
+// instead of a clickable CTA. An earlier version gave it its own dashed-border, warm-
+// wash treatment - deliberately distinct, but next to a row of real cards it read as
+// broken rather than different.
+export function ComingSoonCafeCard({ name, area, coverUrl, coverHeight = 132 }: { name: string; area?: string; coverUrl?: string; coverHeight?: number }) {
+  const initial = name.trim().charAt(0).toUpperCase();
   return (
     <div
       aria-label={`${name}, coming soon`}
-      style={{ position: 'relative', height, marginTop: 16, borderRadius: 'var(--gb-r-lg)', overflow: 'hidden', border: '1.5px dashed #E0C89F', background: 'var(--gb-primary-soft)', display: 'grid', placeItems: 'center' }}
+      style={{ background: 'var(--gb-card)', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-lg)', overflow: 'hidden', marginTop: 16, boxShadow: 'var(--gb-elev-2)' }}
     >
-      {coverUrl && (
-        <>
-          <Image src={coverUrl} alt="" fill sizes="(max-width: 480px) 100vw, 448px" style={{ objectFit: 'cover', filter: 'grayscale(.12) saturate(1.05)' }} />
-          {/* The photo is a promise, not a storefront anyone can walk into yet, so it sits
-              behind a warm wash rather than competing with the live cafe card above it. */}
-          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(255,246,231,.86) 0%, rgba(255,236,209,.91) 100%)' }} />
-        </>
-      )}
-      <div style={{ position: 'relative', padding: '0 22px', textAlign: 'center' }}>
-        <div style={{ fontSize: 29, fontWeight: 800, letterSpacing: '-.02em', color: 'var(--gb-ink)', lineHeight: 1.05 }}>Coming soon</div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, margin: '12px auto 11px', maxWidth: 210 }}>
-          <span style={{ flex: 1, height: 1, background: '#DFC79E' }} />
-          <MS name="local_cafe" size={17} color="var(--gb-primary)" />
-          <span style={{ flex: 1, height: 1, background: '#DFC79E' }} />
-        </div>
-        <div className="gb-serif" style={{ fontSize: 21, fontWeight: 500, color: 'var(--gb-text)', lineHeight: 1.1 }}>{name}</div>
-        {area && (
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 5, color: '#7A6E60', fontSize: 12.5, fontWeight: 700 }}>
-            <MS name="near_me" size={14} />{area}
-          </div>
+      <div style={{ position: 'relative', height: coverHeight, background: 'linear-gradient(135deg, var(--gb-primary) 0%, #7A2E17 100%)', display: 'grid', placeItems: 'center', overflow: 'hidden', filter: 'grayscale(.4)' }}>
+        {coverUrl ? (
+          <>
+            <Image src={coverUrl} alt="" fill sizes="(max-width: 480px) 100vw, 448px" style={{ objectFit: 'cover' }} />
+            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(20,12,6,.42) 0%, rgba(20,12,6,0) 45%)' }} />
+          </>
+        ) : (
+          <span className="gb-serif" style={{ fontSize: 64, fontWeight: 600, color: 'rgba(255,255,255,.22)', lineHeight: 1 }}>{initial}</span>
         )}
+        <div style={{ position: 'absolute', top: 12, left: 12, display: 'inline-flex', alignItems: 'center', gap: 5, background: 'rgba(255,255,255,.94)', padding: '5px 10px', borderRadius: 999 }}>
+          <MS name="schedule" size={13} color="var(--gb-primary)" />
+          <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--gb-ink)' }}>Coming soon</span>
+        </div>
+      </div>
+      <div style={{ padding: '13px 16px' }}>
+        <div className="gb-serif" style={{ fontSize: 20, fontWeight: 500, color: 'var(--gb-text)', lineHeight: 1.1 }}>{name}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, color: '#7A6E60', fontSize: 12.5, fontWeight: 600 }}>
+          {area && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0 }}><MS name="near_me" size={15} /><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{area}</span></span>}
+          <span style={{ marginLeft: 'auto', flex: 'none' }}>Menu on the way</span>
+        </div>
       </div>
     </div>
   );

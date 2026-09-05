@@ -39,7 +39,7 @@ export default function CafeListing({ cafes }: { cafes: RealCafe[] }) {
             <RealCafeCard key={cafe.id} cafe={cafe} coverHeight={160} />
           ))}
           {comingSoon.map((c) => (
-            <ComingSoonCafeCard key={c.name} name={c.name} area={c.area} coverUrl={c.coverUrl} height={160} />
+            <ComingSoonCafeCard key={c.name} name={c.name} area={c.area} coverUrl={c.coverUrl} coverHeight={160} />
           ))}
         </div>
       )}
