@@ -13,7 +13,10 @@ import { useSavedLocation } from '@/components/gb/location';
 // nothing dedupes the two lists: the API starts returning the cafe and the placeholder
 // keeps rendering, so the storefront shows it twice, once orderable and once as
 // "Coming soon". The Hims Cafe sat here until it went live on Grabit.
-const COMING_SOON: { name: string; area: string; coverUrl?: string }[] = [];
+const COMING_SOON: { name: string; area: string; coverUrl?: string }[] = [{
+  name: 'Tee Cafe',
+  area: 'Rohini, Delhi',
+}];
 
 export function CafesNearYou({ cafes, cta }: { cafes: RealCafe[]; cta: string }) {
   const { city } = useSavedLocation();
