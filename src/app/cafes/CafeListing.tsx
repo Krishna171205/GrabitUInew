@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { RealCafeCard, type RealCafe } from '@/components/gb/cards';
+import { RealCafeCard, ComingSoonCafeCard, COMING_SOON_CAFES, type RealCafe } from '@/components/gb/cards';
 import { MS } from '@/components/gb/kit';
 
 export default function CafeListing({ cafes }: { cafes: RealCafe[] }) {
@@ -13,6 +13,9 @@ export default function CafeListing({ cafes }: { cafes: RealCafe[] }) {
         c.address?.toLowerCase().includes(query),
       )
     : cafes;
+  // A search narrows the live cafes above but never hides a coming-soon placeholder:
+  // there's nothing behind it yet for the query to genuinely match or miss.
+  const comingSoon = query ? [] : COMING_SOON_CAFES;
 
   return (
     <>
@@ -26,7 +29,7 @@ export default function CafeListing({ cafes }: { cafes: RealCafe[] }) {
         />
       </div>
 
-      {filtered.length === 0 ? (
+      {filtered.length === 0 && comingSoon.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--gb-muted)', fontSize: 14.5 }}>
           {cafes.length === 0 ? 'No cafes are live yet. Check back soon.' : `No cafes match "${q}".`}
         </div>
@@ -34,6 +37,9 @@ export default function CafeListing({ cafes }: { cafes: RealCafe[] }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 20, marginTop: 4 }}>
           {filtered.map((cafe) => (
             <RealCafeCard key={cafe.id} cafe={cafe} coverHeight={160} />
+          ))}
+          {comingSoon.map((c) => (
+            <ComingSoonCafeCard key={c.name} name={c.name} area={c.area} coverUrl={c.coverUrl} height={160} />
           ))}
         </div>
       )}

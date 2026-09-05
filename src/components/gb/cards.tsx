@@ -121,6 +121,21 @@ export function RealCafeCard({ cafe, cta = 'View menu', coverHeight = 132 }: { c
 // "Coming soon" is the headline, and there is no cover/body split, no bookmark, no
 // hours, no link, since there is nothing behind it to open yet. Delete its entry from
 // COMING_SOON the day it goes live in the API.
+// Cafés that have confirmed they are joining but have not sent a menu yet, so they
+// exist nowhere in the API. Listed as placeholders under/alongside the live ones, on
+// both Home (CafesNearYou) and the /cafes directory (CafeListing) - one shared list so
+// the two pages can't drift into showing different placeholders.
+//
+// An entry here MUST be removed in the same breath as the cafe going live, because
+// nothing dedupes the two lists: the API starts returning the cafe and the placeholder
+// keeps rendering, so the storefront shows it twice, once orderable and once as
+// "Coming soon". The Hims Cafe sat here until it went live on Grabit.
+export const COMING_SOON_CAFES: { name: string; area: string; coverUrl?: string }[] = [{
+  name: 'Tee Cafe',
+  area: 'Rohini, Delhi',
+  coverUrl: '/cafes/tee-cafe-cover.jpg',
+}];
+
 export function ComingSoonCafeCard({ name, area, coverUrl, height = 210 }: { name: string; area?: string; coverUrl?: string; height?: number }) {
   return (
     <div
