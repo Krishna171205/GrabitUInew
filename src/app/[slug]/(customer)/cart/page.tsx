@@ -1793,13 +1793,21 @@ export default function CartPage() {
         The cafe prepares and {delivering ? 'delivers' : 'hands over'} your order - quality, {delivering ? 'delivery' : 'pickup'} and refunds are the cafe&apos;s responsibility, not Grabbit&apos;s.
       </p>
 
-      {/* Zomato-style payment footer: static PAY USING label + Place Order.
-          Method selection isn't ours to make - Cashfree's own checkout() page
-          shows the real picker (UPI/card/wallet/netbanking) after this. */}
+      {/* Zomato-style payment footer. Online-only cafes keep it static - Cashfree's own
+          checkout() page shows the real picker (UPI/card/wallet/netbanking) after this,
+          there's nothing to choose here first. Cafes with COD get an actual choice
+          (online vs cash) made right here, so this half becomes tappable for them -
+          it reopens the "Pay using" card above instead of duplicating its picker. */}
       <div className="gb-paybar" style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 35, maxWidth: 480, margin: '0 auto', background: '#fff', borderTop: '1px solid #EEE4D6', padding: '12px 14px calc(18px + env(safe-area-inset-bottom))', boxShadow: '0 -10px 24px -16px rgba(15,23,42,.4)' }}>
         <div style={{ display: 'flex', alignItems: 'stretch', gap: 10 }}>
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '2px 2px 2px 4px' }}>
-            <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.04em', color: 'var(--gb-muted-2)' }}>PAY USING</span>
+          <div
+            onClick={!dineInTable && codEnabled ? nudgePayment : undefined}
+            style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '2px 2px 2px 4px', cursor: !dineInTable && codEnabled ? 'pointer' : 'default' }}
+          >
+            <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.04em', color: 'var(--gb-muted-2)', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+              PAY USING
+              {!dineInTable && codEnabled && <MS name="expand_more" size={13} />}
+            </span>
             <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--gb-text)' }}>{paymentMethod === 'cash_on_delivery' ? 'Cash' : paymentMethod === 'online' ? 'UPI' : codEnabled && !dineInTable ? 'Select' : 'UPI'}</span>
           </div>
           <button
