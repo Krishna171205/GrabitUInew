@@ -87,6 +87,16 @@ export function sitemapDate(date: Date = new Date()): string {
   return date.toISOString();
 }
 
+/**
+ * Serialize JSON-LD for a `<script dangerouslySetInnerHTML>` tag.
+ * JSON.stringify never escapes `<`, so a cafe-controlled field (name,
+ * address) containing `</script>` would close the tag early and let
+ * arbitrary HTML/script run on the page. Escaping `<` blocks that.
+ */
+export function safeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
 // ── Structured Data (JSON-LD) ────────────────────────────────────────────────
 
 export interface SeoSchema {

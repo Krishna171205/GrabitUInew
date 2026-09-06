@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import LandingNav from '@/components/landing/LandingNav';
 import LandingFooter from '@/components/landing/LandingFooter';
 import { type RealCafe } from '@/components/gb/cards';
-import { SITE_URL, canonicalUrl, cafeSchema, breadcrumbList, type CafeSeoInput } from '@/lib/seo';
+import { SITE_URL, canonicalUrl, cafeSchema, breadcrumbList, safeJsonLd, type CafeSeoInput } from '@/lib/seo';
 import CafeListing from './CafeListing';
 
 export const metadata: Metadata = {
@@ -59,7 +59,7 @@ export default async function CafesPage() {
 
   return (
     <div className="gb-app" style={{ background: 'var(--gb-surface)', color: 'var(--gb-text-strong)' }}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
       <LandingNav />
       <main style={{ paddingTop: 96, paddingBottom: 40, maxWidth: 1040, margin: '0 auto', padding: '96px 20px 40px' }}>
         <div className="gb-serif" style={{ fontSize: 34, fontWeight: 500, letterSpacing: '-.01em' }}>Cafes on Grabbit</div>

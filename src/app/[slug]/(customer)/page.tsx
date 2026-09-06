@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import Link from 'next/link';
 import MenuClient from './MenuClient';
 import { MS } from '@/components/gb/kit';
-import { SITE_NAME, canonicalUrl, cafeSchema, breadcrumbList, type CafeSeoInput } from '@/lib/seo';
+import { SITE_NAME, canonicalUrl, cafeSchema, breadcrumbList, safeJsonLd, type CafeSeoInput } from '@/lib/seo';
 
 async function getCafeMenu(slug: string) {
   try {
@@ -169,7 +169,7 @@ export default async function HomePage(
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
     <MenuClient
       slug={slug}
