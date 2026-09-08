@@ -374,7 +374,12 @@ function Row({ choice, veg, single, locked }: { choice: Choice; veg?: boolean | 
   const Tag = locked ? 'div' : 'label';
   return (
     <Tag style={locked ? { ...S.row, cursor: 'default' } : S.row}>
-      {!locked && <input type={single ? 'radio' : 'checkbox'} checked={selected} onChange={onSelect} style={S.srOnly} />}
+      {/* onClick, not onChange: a browser never fires change on re-clicking a radio
+          that's already checked, so a deselectable single-pick group (max_select 1,
+          min_select 0 - "select upto 1") would look ignored on the second tap.
+          onChange is still wired, as a no-op, only to satisfy React's controlled-input
+          warning - onClick is the single source of truth here. */}
+      {!locked && <input type={single ? 'radio' : 'checkbox'} checked={selected} onClick={onSelect} onChange={() => {}} style={S.srOnly} />}
       <Veg veg={veg} />
       <span style={S.rowName}>
         {name}
