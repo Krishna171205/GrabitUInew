@@ -659,6 +659,10 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
       </aside>
 
       <div>
+      {/* search + filter chips, one sticky group so the search bar doesn't scroll away
+          on its own - it used to sit above the sticky chip row and disappear first,
+          leaving no way to search once you'd scrolled a little. */}
+      <div style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--gb-surface)' }}>
       {/* menu search */}
       <div style={{ padding: '18px 16px 0' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid #ECE2D4', borderRadius: 'var(--gb-r-sm)', padding: '12px 14px', boxShadow: 'var(--gb-elev-1)' }}>
@@ -670,15 +674,15 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
         </div>
       </div>
 
-      {/* filter chips — sticky so switching category/subcategory is always one tap away.
+      {/* filter chips, in the same sticky group as the search bar above.
           Subcategories share the same row as categories (Zomato-style), with a "+More"
           chip opening a sheet once there are more than fit on one line.
-          A back button rides along at the start of this same sticky row, outside the
-          scrolling chip strip so it can't scroll off sideways with them. Once this row
-          has stuck to the top, it's the only back affordance on screen - the cover
+          A back button rides along at the start of this row, outside the scrolling
+          chip strip so it can't scroll off sideways with them. Once this group has
+          stuck to the top, it's the only back affordance on screen - the cover
           photo's own back button (above) has long since scrolled away by then, the
           reason for having this one at all. */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--gb-surface)', boxShadow: '0 6px 10px -8px rgba(15,23,42,.35)', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px' }}>
+      <div style={{ boxShadow: '0 6px 10px -8px rgba(15,23,42,.35)', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px' }}>
         <button onClick={() => router.push('/home')} aria-label="Back" style={{ flex: 'none', width: 34, height: 34, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
           <MS name="arrow_back" size={19} color="var(--gb-ink)" />
         </button>
@@ -711,6 +715,7 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
         )}
         </div>
         </div>
+      </div>
       </div>
 
       {/* menu */}
