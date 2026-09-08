@@ -10,7 +10,7 @@ const DEFAULT_CITY = 'Delhi';
 // Only Raydee @ DTU is live - suggesting unrelated Delhi localities was noise
 // with nothing behind them. One real suggestion beats six fake ones.
 export const SUGGESTED_LOCATIONS: LocationResult[] = [
-  { label: 'DTU, Delhi', city: 'Delhi' },
+  { label: 'DTU, Delhi', city: 'Delhi', lat: 28.7500, lng: 77.1177 },
 ];
 
 export function getSavedLocation(): string {
@@ -65,14 +65,16 @@ export async function reverseGeocode(latitude: number, longitude: number): Promi
   return { label: [area, city].filter(Boolean).join(', ') || `${latitude.toFixed(3)}, ${longitude.toFixed(3)}`, city };
 }
 
-export interface LocationResult { label: string; city: string; }
+/** `lat`/`lng` are absent for a hand-curated suggestion (no search hit behind it) -
+ *  present for anything Nominatim actually resolved to a point, area or street level. */
+export interface LocationResult { label: string; city: string; lat?: number; lng?: number; }
 
 /** Forward-geocodes free-text (area/street/city) to matching places via OSM Nominatim. */
 export async function searchLocations(query: string): Promise<LocationResult[]> {
   const res = await fetch(
     `https://nominatim.openstreetmap.org/search?format=json&accept-language=en&addressdetails=1&limit=6&countrycodes=in&q=${encodeURIComponent(query)}`
   );
-  const results: Array<{ address?: Record<string, string>; display_name: string }> = await res.json();
+  const results: Array<{ address?: Record<string, string>; display_name: string; lat: string; lon: string }> = await res.json();
   const seen = new Set<string>();
   const out: LocationResult[] = [];
   for (const r of results) {
@@ -82,7 +84,9 @@ export async function searchLocations(query: string): Promise<LocationResult[]> 
     const label = [area, city].filter(Boolean).join(', ') || r.display_name;
     if (seen.has(label)) continue;
     seen.add(label);
-    out.push({ label, city });
+    const lat = Number(r.lat);
+    const lng = Number(r.lon);
+    out.push({ label, city, ...(Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : {}) });
   }
   return out;
 }

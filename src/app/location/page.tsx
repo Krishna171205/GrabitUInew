@@ -28,10 +28,12 @@ export default function LocationPickerPage() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  function choose(label: string, city?: string) {
+  function choose(label: string, city?: string, lat?: number, lng?: number) {
     setSavedLocation(label, city);
-    // Chosen by name, so there is no point behind it to measure from.
-    clearSavedCoords();
+    // Nominatim resolved this pick to a point - good enough to sort cafés by.
+    // A hand-curated suggestion with no point behind it clears any older fix.
+    if (lat != null && lng != null) setSavedCoords(lat, lng);
+    else clearSavedCoords();
     router.back();
   }
 
@@ -46,9 +48,7 @@ export default function LocationPickerPage() {
       async (pos) => {
         try {
           const { label, city } = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
-          // Before choose(), which clears the fix that a named pick would invalidate.
-          setSavedCoords(pos.coords.latitude, pos.coords.longitude);
-          choose(label, city);
+          choose(label, city, pos.coords.latitude, pos.coords.longitude);
         } catch {
           setError('Could not determine your address');
         } finally {
@@ -109,7 +109,7 @@ export default function LocationPickerPage() {
           {results.map((r, i) => (
             <button
               key={`${r.label}-${i}`}
-              onClick={() => choose(r.label, r.city)}
+              onClick={() => choose(r.label, r.city, r.lat, r.lng)}
               style={{ display: 'flex', alignItems: 'center', gap: 13, width: '100%', background: 'none', border: 'none', borderBottom: '1px solid var(--gb-line)', padding: '14px 18px', cursor: 'pointer', textAlign: 'left' }}
             >
               <MS name="location_on" size={20} color="var(--gb-muted)" />

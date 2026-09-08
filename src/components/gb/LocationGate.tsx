@@ -71,9 +71,12 @@ export function LocationGate() {
 
   function pick(r: LocationResult) {
     setSavedLocation(r.label, r.city);
-    // An area chosen by name is not a point: drop any older fix rather than
-    // measuring distances from a place the customer no longer says they are.
-    clearSavedCoords();
+    // Nominatim resolved this pick to a point (area/street level, not GPS-precise)
+    // - good enough to sort cafés by. A hand-curated suggestion with no point behind
+    // it still clears any older fix rather than measuring from a place the customer
+    // no longer says they are.
+    if (r.lat != null && r.lng != null) setSavedCoords(r.lat, r.lng);
+    else clearSavedCoords();
     setPhase('done');
   }
 
