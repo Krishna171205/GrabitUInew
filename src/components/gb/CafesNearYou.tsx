@@ -1,17 +1,35 @@
 'use client';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { RealCafeCard, ComingSoonCafeCard, COMING_SOON_CAFES, type RealCafe } from '@/components/gb/cards';
-import { useSavedLocation } from '@/components/gb/location';
-
-// City-level proximity: cafés in the detected city sort first. No lat/lng on
-// cafés yet (ponytail: upgrade to real distance once the backend has coords).
+import { useSavedLocation, getSavedCoords } from '@/components/gb/location';
+import { cafeCoords, distanceKm } from '@/components/gb/maps';
 
 export function CafesNearYou({ cafes, cta }: { cafes: RealCafe[]; cta: string }) {
   const { city } = useSavedLocation();
-  const nearby = cafes.filter((c) => c.city?.toLowerCase() === city.toLowerCase());
-  const rest = cafes.filter((c) => c.city?.toLowerCase() !== city.toLowerCase());
-  const sorted = [...nearby, ...rest];
-  const heading = nearby.length > 0 ? `Cafés near you in ${city}` : 'Cafés near you';
+  // Read after mount, like RealCafeCard's own `me` - localStorage is client-only,
+  // so the server and first client render must agree on "no coords yet".
+  const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
+  useEffect(() => { setMe(getSavedCoords()); }, []);
+
+  // Real distance once the customer has granted GPS; otherwise the old city-match
+  // fallback (a cafe with no pin sorts last rather than dropping off the list).
+  const sorted = me
+    ? [...cafes].sort((a, b) => {
+        const pa = cafeCoords(a);
+        const pb = cafeCoords(b);
+        const da = pa ? distanceKm(me, pa) : Infinity;
+        const db = pb ? distanceKm(me, pb) : Infinity;
+        return da - db;
+      })
+    : (() => {
+        const nearby = cafes.filter((c) => c.city?.toLowerCase() === city.toLowerCase());
+        const rest = cafes.filter((c) => c.city?.toLowerCase() !== city.toLowerCase());
+        return [...nearby, ...rest];
+      })();
+  const heading = me || cafes.some((c) => c.city?.toLowerCase() === city.toLowerCase())
+    ? `Cafés near you in ${city}`
+    : 'Cafés near you';
 
   return (
     <div style={{ padding: '22px 20px 8px' }}>
