@@ -6,13 +6,18 @@ export interface OrderLike {
 }
 
 /**
- * An online checkout that never resulted in a paid, real order - still pending, or
- * resolved to failed - isn't a thing that happened to the customer. Most of these
- * are the customer opening checkout and never actually attempting payment (see
- * PaymentReconciliationService.recordWhyItFailed); the row only exists server-side
- * so Cashfree has something to attach a payment session to. It doesn't belong in
- * their order history.
+ * An online checkout still 'pending' isn't a thing that happened yet - most of
+ * these are the customer opening checkout and never attempting payment, and the
+ * row only exists server-side so Cashfree has something to attach a session to.
+ * Hidden until it resolves.
+ *
+ * 'failed' is different: it's a terminal state PaymentReconciliationService sets
+ * only once Cashfree's order itself expired/terminated (or the 24h hard cutoff),
+ * meaning a real payment session existed and concluded unpaid - not abandonment
+ * noise. That's a real event to the customer (sometimes with money genuinely
+ * debited and auto-refunded on Cashfree's side), so it belongs in history instead
+ * of vanishing with no record it ever happened.
  */
 export function isRealOrder(o: OrderLike): boolean {
-  return !(o.payment_method === 'online' && (o.payment_status === 'pending' || o.payment_status === 'failed'));
+  return !(o.payment_method === 'online' && o.payment_status === 'pending');
 }

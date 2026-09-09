@@ -23,9 +23,13 @@ interface Order {
   delivery?: { status?: string | null; charge?: number | null } | null;
 }
 
-// A failed/pending online checkout never reaches here at all - isRealOrder drops
-// it before this runs.
+// A pending online checkout never reaches here at all - isRealOrder drops it
+// before this runs. A failed one does reach here (see isRealOrder) - and
+// markFailed only ever touches payment_status, never order.status (which stays
+// stuck at 'pending' forever - see OrderRepository), so it needs its own check
+// here or it would misread as still active.
 function isActive(o: Order) {
+  if (o.payment_method === 'online' && o.payment_status === 'failed') return false;
   return o.status !== 'completed' && o.status !== 'cancelled';
 }
 
