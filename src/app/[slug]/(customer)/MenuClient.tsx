@@ -93,6 +93,31 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
       .catch(() => {});
   }, [slug, initialAcceptingOrders]);
 
+  // A customer browsing this page while the cafe goes offline (or back online) had no
+  // way to find out short of reloading. Unlike delivery/COD there's no event to listen
+  // for here: /cafes/{slug}/status is a live, uncached passthrough straight to Omega's
+  // own outlet-status endpoint on every call (OmegaPushService.isAcceptingOrders), so
+  // the only gap is that this page just never called it again after mount. A 45s poll
+  // plus a refetch on refocus is the honest fix for a field with no push signal, same
+  // shape as the order-tracking page's own poll backstop.
+  useEffect(() => {
+    const refetchStatus = () => {
+      fetch(`/api/proxy/grabit/cafes/${slug}/status`)
+        .then(res => res.ok ? res.json() : null)
+        .then(d => { if (d) setAcceptingOrders(d.acceptingOrders !== false); })
+        .catch(() => {});
+    };
+    const poll = setInterval(refetchStatus, 45000);
+    const onVisible = () => { if (document.visibilityState === 'visible') refetchStatus(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onVisible);
+    return () => {
+      clearInterval(poll);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onVisible);
+    };
+  }, [slug]);
+
   async function toggleFavorite(menuItemId: number) {
     const wasFav = favIds.has(menuItemId);
     setFavIds(prev => {
