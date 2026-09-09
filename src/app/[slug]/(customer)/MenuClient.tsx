@@ -78,8 +78,40 @@ interface Props {
   initialAcceptingOrders?: boolean;
 }
 
-export default function MenuClient({ slug, cafe, items, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders }: Props) {
+export default function MenuClient({ slug, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders }: Props) {
   const [favIds, setFavIds] = useState<Set<number>>(new Set(favorites.map(f => f.menu_item_id)));
+
+  // A staff member marking an item out of stock (or back in) mid-browse had no way to
+  // reach a customer already on this page short of them reloading. Items were a plain
+  // prop with no live-update path; CAFE_CONFIG_CHANGED already fires for this (menu
+  // pushes and single-item/add-on edits alike - see MenuService/InternalCafeService),
+  // it's just a bare "something changed" signal with no item data, so refetch the menu
+  // and swap in the fresh list rather than trying to patch fields from the event itself.
+  const [items, setItems] = useState<MenuItemWithRating[]>(initialItems);
+  useEffect(() => setItems(initialItems), [initialItems]);
+
+  // Offers have the same gap as items: a customer already on the page never sees one
+  // end or a new one start until reload. OfferService now fires CAFE_CONFIG_CHANGED
+  // on create/update/delete too, so the same event refetches both off one connection.
+  const [offers, setOffers] = useState<GrabbitOffer[]>(initialOffers);
+  useEffect(() => setOffers(initialOffers), [initialOffers]);
+
+  useEffect(() => {
+    const refetchMenu = () => {
+      fetch(`/api/proxy/grabit/menu/${slug}`)
+        .then(res => res.ok ? res.json() : null)
+        .then(d => { if (d?.items) setItems(d.items); })
+        .catch(() => {});
+      fetch(`/api/proxy/grabit/offers/${slug}`)
+        .then(res => res.ok ? res.json() : null)
+        .then(d => { if (Array.isArray(d)) setOffers(d); })
+        .catch(() => {});
+    };
+    const stream = new EventSource(`/api/stream/grabit/cafes/${slug}`);
+    stream.addEventListener('CAFE_CONFIG_CHANGED', refetchMenu);
+    stream.onerror = refetchMenu;
+    return () => stream.close();
+  }, [slug]);
 
   // Omega's store-status toggle, on top of the scheduled hours below. Seeded server-side
   // (initialAcceptingOrders) so the page renders open/closed correct on first paint; only
@@ -92,6 +124,31 @@ export default function MenuClient({ slug, cafe, items, addons, variations = [],
       .then(d => { if (d) setAcceptingOrders(d.acceptingOrders !== false); })
       .catch(() => {});
   }, [slug, initialAcceptingOrders]);
+
+  // A customer browsing this page while the cafe goes offline (or back online) had no
+  // way to find out short of reloading. Unlike delivery/COD there's no event to listen
+  // for here: /cafes/{slug}/status is a live, uncached passthrough straight to Omega's
+  // own outlet-status endpoint on every call (OmegaPushService.isAcceptingOrders), so
+  // the only gap is that this page just never called it again after mount. A 45s poll
+  // plus a refetch on refocus is the honest fix for a field with no push signal, same
+  // shape as the order-tracking page's own poll backstop.
+  useEffect(() => {
+    const refetchStatus = () => {
+      fetch(`/api/proxy/grabit/cafes/${slug}/status`)
+        .then(res => res.ok ? res.json() : null)
+        .then(d => { if (d) setAcceptingOrders(d.acceptingOrders !== false); })
+        .catch(() => {});
+    };
+    const poll = setInterval(refetchStatus, 45000);
+    const onVisible = () => { if (document.visibilityState === 'visible') refetchStatus(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onVisible);
+    return () => {
+      clearInterval(poll);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onVisible);
+    };
+  }, [slug]);
 
   async function toggleFavorite(menuItemId: number) {
     const wasFav = favIds.has(menuItemId);
