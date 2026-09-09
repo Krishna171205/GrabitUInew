@@ -790,6 +790,29 @@ export default function CartPage() {
       .then(res => (res.ok ? res.json() : null))
       .then(d => { if (d) { setName(d.name ?? ''); setPhone(d.phone ?? ''); } })
       .catch(() => {});
+
+    // Live push for delivery/COD toggles and Omega menu-push, instead of a customer
+    // sitting on a stale checkout screen until they happen to reload. Same shape as
+    // the order-tracking page's stream: SSE is the primary signal, the 60s poll and
+    // visibility reconcile are the backstop for a dropped connection or a backgrounded
+    // tab (mobile browsers throttle/suspend both timers and SSE while hidden).
+    const stream = new EventSource(`/api/stream/grabit/cafes/${slug}`);
+    const onCafeChanged = () => resolveIds();
+    stream.addEventListener('CAFE_CONFIG_CHANGED', onCafeChanged);
+    // Do NOT close() on error: native EventSource auto-reconnects with backoff and
+    // resends Last-Event-ID (server replays missed events).
+    stream.onerror = () => { resolveIds(); };
+    const poll = setInterval(resolveIds, 60000);
+    const onVisible = () => { if (document.visibilityState === 'visible') resolveIds(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onVisible);
+
+    return () => {
+      stream.close();
+      clearInterval(poll);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onVisible);
+    };
   }, [slug]);
 
   // Zomato-style "Complete your meal": same menu, available items not already in
