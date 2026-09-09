@@ -49,6 +49,28 @@ export function RealCafeCard({ cafe, cta = 'View menu', coverHeight = 132 }: { c
       .then(d => { if (d) setAcceptingOrders(d.acceptingOrders !== false); })
       .catch(() => {});
   }, [cafe.slug, cafe.acceptingOrders]);
+  // Same staleness as MenuClient's own accepting-orders fix: a customer sitting on a
+  // list of cards has no way to see a cafe go offline (or back on) without reopening
+  // it. A poll here rather than an SSE connection per visible card - this renders in a
+  // list, and the badge is cosmetic (MenuClient re-checks and blocks ordering for real
+  // the moment the card is tapped), so a lightweight interval is enough.
+  useEffect(() => {
+    const refetchStatus = () => {
+      fetch(`/api/proxy/grabit/cafes/${cafe.slug}/status`)
+        .then(res => res.ok ? res.json() : null)
+        .then(d => { if (d) setAcceptingOrders(d.acceptingOrders !== false); })
+        .catch(() => {});
+    };
+    const poll = setInterval(refetchStatus, 45000);
+    const onVisible = () => { if (document.visibilityState === 'visible') refetchStatus(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onVisible);
+    return () => {
+      clearInterval(poll);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onVisible);
+    };
+  }, [cafe.slug]);
   // Open or closed is the cafe's own toggle in Omega, nothing else. Scheduled hours are
   // information for the customer: staff close early, open late, and the toggle is the
   // only thing that knows. Unknown status stays open (fail-open), as before.
