@@ -78,8 +78,29 @@ interface Props {
   initialAcceptingOrders?: boolean;
 }
 
-export default function MenuClient({ slug, cafe, items, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders }: Props) {
+export default function MenuClient({ slug, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders }: Props) {
   const [favIds, setFavIds] = useState<Set<number>>(new Set(favorites.map(f => f.menu_item_id)));
+
+  // A staff member marking an item out of stock (or back in) mid-browse had no way to
+  // reach a customer already on this page short of them reloading. Items were a plain
+  // prop with no live-update path; CAFE_CONFIG_CHANGED already fires for this (menu
+  // pushes and single-item/add-on edits alike - see MenuService/InternalCafeService),
+  // it's just a bare "something changed" signal with no item data, so refetch the menu
+  // and swap in the fresh list rather than trying to patch fields from the event itself.
+  const [items, setItems] = useState<MenuItemWithRating[]>(initialItems);
+  useEffect(() => setItems(initialItems), [initialItems]);
+  useEffect(() => {
+    const refetchMenu = () => {
+      fetch(`/api/proxy/grabit/menu/${slug}`)
+        .then(res => res.ok ? res.json() : null)
+        .then(d => { if (d?.items) setItems(d.items); })
+        .catch(() => {});
+    };
+    const stream = new EventSource(`/api/stream/grabit/cafes/${slug}`);
+    stream.addEventListener('CAFE_CONFIG_CHANGED', refetchMenu);
+    stream.onerror = refetchMenu;
+    return () => stream.close();
+  }, [slug]);
 
   // Omega's store-status toggle, on top of the scheduled hours below. Seeded server-side
   // (initialAcceptingOrders) so the page renders open/closed correct on first paint; only
