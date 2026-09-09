@@ -78,7 +78,7 @@ interface Props {
   initialAcceptingOrders?: boolean;
 }
 
-export default function MenuClient({ slug, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders }: Props) {
+export default function MenuClient({ slug, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders }: Props) {
   const [favIds, setFavIds] = useState<Set<number>>(new Set(favorites.map(f => f.menu_item_id)));
 
   // A staff member marking an item out of stock (or back in) mid-browse had no way to
@@ -89,11 +89,22 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
   // and swap in the fresh list rather than trying to patch fields from the event itself.
   const [items, setItems] = useState<MenuItemWithRating[]>(initialItems);
   useEffect(() => setItems(initialItems), [initialItems]);
+
+  // Offers have the same gap as items: a customer already on the page never sees one
+  // end or a new one start until reload. OfferService now fires CAFE_CONFIG_CHANGED
+  // on create/update/delete too, so the same event refetches both off one connection.
+  const [offers, setOffers] = useState<GrabbitOffer[]>(initialOffers);
+  useEffect(() => setOffers(initialOffers), [initialOffers]);
+
   useEffect(() => {
     const refetchMenu = () => {
       fetch(`/api/proxy/grabit/menu/${slug}`)
         .then(res => res.ok ? res.json() : null)
         .then(d => { if (d?.items) setItems(d.items); })
+        .catch(() => {});
+      fetch(`/api/proxy/grabit/offers/${slug}`)
+        .then(res => res.ok ? res.json() : null)
+        .then(d => { if (Array.isArray(d)) setOffers(d); })
         .catch(() => {});
     };
     const stream = new EventSource(`/api/stream/grabit/cafes/${slug}`);
