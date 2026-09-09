@@ -1752,7 +1752,7 @@ export default function CartPage() {
           </div>
         )}
         {loyaltyBalance && loyaltyApplied && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--gb-green)', fontWeight: 700, padding: '4px 0' }}>
+          <div className="gb-rise-in" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--gb-green)', fontWeight: 700, padding: '4px 0' }}>
             <span>{loyaltyPreview.pointsUsed} points redeemed</span>
             <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               -{inr(loyaltyPreview.discount)}
@@ -1775,8 +1775,8 @@ export default function CartPage() {
                 : loyaltyPreview.blockedReason ?? `${loyaltyBalance.points} points - not eligible on this order`}
             </span>
             {loyaltyPreview.discount > 0 && (
-              <span style={{ flex: 'none', fontSize: 12.5, fontWeight: 800, color: 'var(--gb-green)' }}>
-                -{inr(loyaltyPreview.discount)}
+              <span style={{ flex: 'none', fontSize: 12.5, fontWeight: 700, color: 'var(--gb-muted)' }}>
+                Tap to redeem
               </span>
             )}
           </button>
