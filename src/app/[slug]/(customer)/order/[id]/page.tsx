@@ -70,6 +70,13 @@ export default function OrderPage() {
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  // The pending screen below waits on SSE/poll/verify-payment to move the order
+  // out of "pending" - normally seconds. If nothing has moved it after 90s, the
+  // last attempt likely failed silently (see PaymentReconciliationService: a
+  // single failed attempt never flips the order, by design, so it can retry) -
+  // stop implying an imminent auto-redirect and offer a manual check + support.
+  const [pendingTooLong, setPendingTooLong] = useState(false);
+  const [manualChecking, setManualChecking] = useState(false);
   // The order carries the cafe's name but not where it is, and there is no
   // single-cafe endpoint. The list is two rows today and the browser already has
   // it from the screens before this one.
@@ -194,6 +201,34 @@ export default function OrderPage() {
     };
   }, [id, slug, router, token]);
 
+  // Starts counting the moment we're actually showing "pending" to this customer,
+  // not from mount - a customer who lands here already paid never sees it at all.
+  useEffect(() => {
+    if (order?.payment_method !== 'online' || order?.payment_status !== 'pending') {
+      setPendingTooLong(false);
+      return;
+    }
+    const timer = setTimeout(() => setPendingTooLong(true), 90000);
+    return () => clearTimeout(timer);
+  }, [order?.payment_method, order?.payment_status]);
+
+  // Same verify+refresh the page already does automatically on landing, exposed as
+  // a manual retry for the "still stuck" fallback below - re-polls Cashfree
+  // server-to-server rather than trusting anything client-side.
+  const checkNow = () => {
+    setManualChecking(true);
+    fetch(`/api/proxy/grabit/orders/${id}/verify-payment?t=${encodeURIComponent(token)}`, { method: 'POST' })
+      .catch(() => {})
+      .finally(() =>
+        fetch(`/api/proxy/grabit/orders/${id}?t=${encodeURIComponent(token)}`)
+          .then(r => (r.ok ? r.json() : null))
+          .then(d => { if (d) setOrder(d); })
+          .catch(() => {})
+          .finally(() => setManualChecking(false)));
+  };
+
+  const SUPPORT_WHATSAPP_URL = `https://wa.me/917496064936?text=${encodeURIComponent(`Hi Grabbit, I need help with my order (#${id})`)}`;
+
   const center = { display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: 'var(--gb-muted)', fontSize: 16, background: 'var(--gb-surface)' } as const;
   if (loading) return <div style={center}>Loading…</div>;
   if (denied) return <div style={center}>You don&apos;t have access to this order</div>;
@@ -237,7 +272,9 @@ export default function OrderPage() {
             <MS name="close" size={26} color="#fff" />
           </div>
           <div className="gb-serif" style={{ fontSize: 21, fontWeight: 500, marginTop: 12 }}>Payment failed</div>
-          <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.82)', fontWeight: 500, marginTop: 3 }}>No charge was made · your order wasn&apos;t placed</div>
+          <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.82)', fontWeight: 500, marginTop: 3 }}>
+            Your order wasn&apos;t placed. If any amount was debited, it&apos;s auto-refunded within 5-7 business days.
+          </div>
         </div>
         <button
           onClick={() => router.replace(`/${slug}/cart`)}
@@ -245,6 +282,12 @@ export default function OrderPage() {
         >
           Retry payment<MS name="arrow_forward" size={17} />
         </button>
+        <a
+          href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '10px 16px 0', border: '1.5px solid #EEE4D6', background: '#fff', color: 'var(--gb-ink)', fontSize: 14, fontWeight: 700, padding: 12, borderRadius: 13, textDecoration: 'none' }}
+        >
+          <MS name="chat" size={17} />Message support
+        </a>
       </div>
     );
   }
@@ -264,9 +307,28 @@ export default function OrderPage() {
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '50vh', padding: '0 32px', textAlign: 'center' }}>
           <p style={{ fontSize: 15, color: 'var(--gb-muted)', fontWeight: 500, lineHeight: 1.5 }}>
-            Please wait while your payment is being verified. You&apos;ll be redirected automatically.
+            {pendingTooLong
+              ? "This is taking longer than usual. If money was deducted, it's auto-refunded automatically - no action needed. You can check again or message us."
+              : "Please wait while your payment is being verified. You'll be redirected automatically."}
           </p>
           <span className="gb-pulse-ring" style={{ display: 'inline-block', width: 34, height: 34, marginTop: 18, borderRadius: '50%', border: '3px solid var(--gb-line-3)', borderTopColor: 'var(--gb-primary)' }} />
+          {pendingTooLong && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', marginTop: 22 }}>
+              <button
+                onClick={checkNow}
+                disabled={manualChecking}
+                style={{ border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14, fontWeight: 800, padding: 12, borderRadius: 13, cursor: manualChecking ? 'default' : 'pointer', opacity: manualChecking ? 0.7 : 1 }}
+              >
+                {manualChecking ? 'Checking…' : 'Check now'}
+              </button>
+              <a
+                href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer"
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: '1.5px solid #EEE4D6', background: '#fff', color: 'var(--gb-ink)', fontSize: 14, fontWeight: 700, padding: 11, borderRadius: 13, textDecoration: 'none' }}
+              >
+                <MS name="chat" size={17} />Message support
+              </a>
+            </div>
+          )}
         </div>
 
         {showCancelConfirm && (
