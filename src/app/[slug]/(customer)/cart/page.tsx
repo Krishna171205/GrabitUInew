@@ -25,6 +25,7 @@ import { menuImageSrc } from '@/lib/menu-image';
 import { AddressSheet } from '@/components/gb/AddressSheet';
 import { getPickedAddress, listAddresses, quoteDelivery, saveAddress, setPickedAddress, shortAddress, type DeliveryQuote, type DraftAddress } from '@/components/gb/delivery';
 import GrabbitCup3D from '@/components/cup3d/GrabbitCup3D';
+import type { LoyaltyBalance } from '@/lib/loyalty';
 
 interface SlotsData { slots: GrabbitAvailableSlot[]; label: string | null; }
 
@@ -94,6 +95,28 @@ function discountFor(offer: GrabbitOffer, cartValue: number): number {
     if (offer.max_discount != null && discount > offer.max_discount) discount = offer.max_discount;
   }
   return discount > cartValue ? cartValue : discount;
+}
+
+// Mirrors preorderservice's LoyaltyService.applyToOrder: redeeming is all-or-nothing
+// (the full balance, or nothing) rather than a custom amount - simplest control for
+// v1, and the same shape Omega's own till redemption defaults to before a cap trims
+// it. payableBeforeLoyalty is the cart after any offer, before delivery - the same
+// number the server checks min_order_value_to_redeem and max_redeem_pct against.
+function loyaltyDiscountFor(bal: LoyaltyBalance | null, payableBeforeLoyalty: number):
+  { discount: number; pointsUsed: number; blockedReason?: string } {
+  const none = { discount: 0, pointsUsed: 0 };
+  if (!bal || !bal.active || bal.points <= 0) return none;
+  if (bal.points < bal.min_points_to_redeem) {
+    return { ...none, blockedReason: `Need ${bal.min_points_to_redeem}+ points to redeem` };
+  }
+  if (payableBeforeLoyalty < bal.min_order_value_to_redeem) {
+    return { ...none, blockedReason: `Order must be ${inr(bal.min_order_value_to_redeem)}+ to redeem points` };
+  }
+  let discount = Math.round(bal.points * bal.redeem_value_per_point * 100) / 100;
+  const cap = Math.round(payableBeforeLoyalty * bal.max_redeem_pct) / 100;
+  if (discount > cap) discount = cap;
+  const pointsUsed = Math.round((discount / bal.redeem_value_per_point) * 100) / 100;
+  return { discount, pointsUsed };
 }
 
 // Nearest-to-now available slot, for opening the picker centered on something
@@ -578,6 +601,9 @@ export default function CartPage() {
   // A plain ref is enough: it resets on remount, i.e. a fresh cart/page load.
   const hasCelebratedRef = useRef(false);
   const [cafeId, setCafeId] = useState<number | null>(null);
+  const [loyaltyBalance, setLoyaltyBalance] = useState<LoyaltyBalance | null>(null);
+  // Off by default: redeeming is a choice, not something sprung on the bill.
+  const [redeemLoyalty, setRedeemLoyalty] = useState(false);
   const [error, setError] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -750,6 +776,14 @@ export default function CartPage() {
         setCodEnabled(d?.cafe?.cod_enabled === true);
       } catch { /* ignore */ }
       setCafeId(cid);
+      // Guest checkout has no account to hold points on - the endpoint 401s and this
+      // just leaves the loyalty section hidden, same as an inactive program would.
+      if (cid) {
+        fetch(`/api/proxy/grabit/loyalty?cafeId=${cid}`)
+          .then(r => (r.ok ? r.json() : null))
+          .then((d: LoyaltyBalance | null) => setLoyaltyBalance(d?.active ? d : null))
+          .catch(() => {});
+      }
     };
     resolveIds();
     fetch('/api/proxy/grabit/auth/me')
@@ -889,11 +923,17 @@ export default function CartPage() {
   // (bestOffer) must never reach the bill or the create-order payload on its own,
   // or every visitor gets a discount they never asked for.
   const appliedOffer = chosenOffer && freeItemClaimed ? chosenOffer : undefined;
-  // What the items come to after any offer, before delivery. The server prices the
-  // ride from exactly this number (OrderService: delivery is quoted from `payable`),
-  // and measures the cafe's minimum against it, so quoting from anything else here
-  // would show a customer one answer and charge them another.
-  const itemsPayable = Math.max(0, appliedOffer ? subtotal - appliedOffer.discount : subtotal);
+  // Stacks on top of the offer above, same order the server applies them in
+  // (OrderService: offer first, then loyalty, then delivery is quoted from what's
+  // left) - only counted in when the customer has actually opted in via the toggle.
+  const payableAfterOffer = Math.max(0, appliedOffer ? subtotal - appliedOffer.discount : subtotal);
+  const loyaltyPreview = loyaltyDiscountFor(loyaltyBalance, payableAfterOffer);
+  const loyaltyApplied = redeemLoyalty && loyaltyPreview.discount > 0;
+  // What the items come to after any offer and loyalty redemption, before delivery.
+  // The server prices the ride from exactly this number (OrderService: delivery is
+  // quoted from `payable`), and measures the cafe's minimum against it, so quoting
+  // from anything else here would show a customer one answer and charge them another.
+  const itemsPayable = Math.max(0, payableAfterOffer - (loyaltyApplied ? loyaltyPreview.discount : 0));
   const toPay = itemsPayable + deliveryFee;
 
   // A returning customer has an address book; the one they marked default is the
@@ -1118,16 +1158,17 @@ export default function CartPage() {
   }
 
   // Order creation + payment (moved from the deleted /checkout page).
-  // dropOffer: pass null to force a full-price retry after the server rejects
-  // the offer the customer applied (claimed by someone else, cap hit, window
-  // closed since the customer opened the cart).
-  async function createOrder(dropOffer?: null) {
+  // dropOffer/dropLoyalty: pass null to force a retry with that discount dropped
+  // after the server rejects it (offer claimed by someone else, points spent on
+  // another order since this cart was opened, cap hit, window closed).
+  async function createOrder(dropOffer?: null, dropLoyalty?: null) {
     if (!cafeId) { setError('Could not load the café. Please try again.'); return; }
     if (submitting.current) return;
     submitting.current = true;
     setPlacing(true);
     setError('');
     const offerIdToSend = dropOffer === null ? undefined : appliedOffer?.offer.id;
+    const loyaltyPointsToSend = dropLoyalty === null || !loyaltyApplied ? undefined : loyaltyPreview.pointsUsed;
     try {
       const res = await fetch('/api/proxy/grabit/orders', {
         method: 'POST',
@@ -1157,6 +1198,7 @@ export default function CartPage() {
           ...(notes ? { notes } : {}),
           payment_method: paymentMethod ?? 'online',
           offer_id: offerIdToSend,
+          loyalty_points_redeem: loyaltyPointsToSend,
           items: items.map(i => ({
             menu_item_id: i.menu_item_id,
             quantity: i.quantity,
@@ -1202,6 +1244,15 @@ export default function CartPage() {
           submitting.current = false;
           setPlacing(false);
           await createOrder(null);
+          return;
+        }
+        // Same idea for points: spent elsewhere, or the cart shrank below the
+        // threshold, since this cart was opened. Retry once without them rather
+        // than dead-ending checkout over a discount that quietly stopped applying.
+        if (data.code === 'LOYALTY_REDEEM_REJECTED' && loyaltyPointsToSend != null) {
+          submitting.current = false;
+          setPlacing(false);
+          await createOrder(undefined, null);
           return;
         }
         throw new Error(data.error || 'Failed');
@@ -1699,6 +1750,36 @@ export default function CartPage() {
           <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, padding: '4px 0' }}>
             Add {inr(nearMissOffer.min_order_value! - earnedSubtotal)} more to unlock {nearMissOffer.description || nearMissOffer.title}
           </div>
+        )}
+        {loyaltyBalance && loyaltyApplied && (
+          <div className="gb-rise-in" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--gb-green)', fontWeight: 700, padding: '4px 0' }}>
+            <span>{loyaltyPreview.pointsUsed} points redeemed</span>
+            <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              -{inr(loyaltyPreview.discount)}
+              <button onClick={() => setRedeemLoyalty(false)} aria-label="Remove points redemption" style={{ display: 'flex', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>
+                <MS name="close" size={14} color="var(--gb-green)" />
+              </button>
+            </span>
+          </div>
+        )}
+        {loyaltyBalance && !loyaltyApplied && (
+          <button
+            onClick={() => loyaltyPreview.discount > 0 && setRedeemLoyalty(true)}
+            disabled={loyaltyPreview.discount === 0}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', background: 'transparent', border: 'none', padding: '4px 0', cursor: loyaltyPreview.discount > 0 ? 'pointer' : 'default', textAlign: 'left' }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: loyaltyPreview.discount > 0 ? '#6E6155' : 'var(--gb-muted)' }}>
+              <MS name="redeem" size={15} color={loyaltyPreview.discount > 0 ? 'var(--gb-green)' : 'var(--gb-muted)'} />
+              {loyaltyPreview.discount > 0
+                ? `Redeem ${loyaltyBalance.points} points`
+                : loyaltyPreview.blockedReason ?? `${loyaltyBalance.points} points - not eligible on this order`}
+            </span>
+            {loyaltyPreview.discount > 0 && (
+              <span style={{ flex: 'none', fontSize: 12.5, fontWeight: 700, color: 'var(--gb-muted)' }}>
+                Tap to redeem
+              </span>
+            )}
+          </button>
         )}
         <div style={{ height: 1, background: 'var(--gb-line)', margin: '8px 0' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, fontWeight: 800, color: 'var(--gb-text)' }}><span>To pay</span><span>{inr(toPay)}</span></div>
