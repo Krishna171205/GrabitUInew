@@ -227,12 +227,20 @@ export default function OrderPage() {
           .finally(() => setManualChecking(false)));
   };
 
-  const SUPPORT_WHATSAPP_URL = `https://wa.me/917496064936?text=${encodeURIComponent(`Hi Grabbit, I need help with my order (#${id})`)}`;
-
   const center = { display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: 'var(--gb-muted)', fontSize: 16, background: 'var(--gb-surface)' } as const;
   if (loading) return <div style={center}>Loading…</div>;
   if (denied) return <div style={center}>You don&apos;t have access to this order</div>;
   if (!order) return <div style={center}>Order not found</div>;
+
+  // Support link on the failed/pending screens: the WhatsApp Business number is
+  // template-only outbound messaging (order updates), nobody is watching for
+  // inbound replies there, so a customer's message would just sit unread. Email
+  // pre-fills the order context so the customer only has to hit send.
+  const supportEmailUrl = `mailto:hello@unifiednexgrade.com?subject=${encodeURIComponent(
+    `Help with order #${order.id} — ${order.cafe_name ?? slug}`
+  )}&body=${encodeURIComponent(
+    `Order ID: ${order.id}\nCafe: ${order.cafe_name ?? slug}\nAmount: ₹${order.total_amount}\nPayment status: ${order.payment_status}\n\n(Please describe the issue below)\n`
+  )}`;
 
   // The cafe's own name, from the order. Title-casing the URL slug is a guess that reads
   // fine on screen and wrong on a receipt: "raydee" is not what the cafe calls itself. The
@@ -283,10 +291,10 @@ export default function OrderPage() {
           Retry payment<MS name="arrow_forward" size={17} />
         </button>
         <a
-          href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer"
+          href={supportEmailUrl}
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '10px 16px 0', border: '1.5px solid #EEE4D6', background: '#fff', color: 'var(--gb-ink)', fontSize: 14, fontWeight: 700, padding: 12, borderRadius: 13, textDecoration: 'none' }}
         >
-          <MS name="chat" size={17} />Message support
+          <MS name="mail" size={17} />Contact us
         </a>
       </div>
     );
@@ -308,7 +316,7 @@ export default function OrderPage() {
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '50vh', padding: '0 32px', textAlign: 'center' }}>
           <p style={{ fontSize: 15, color: 'var(--gb-muted)', fontWeight: 500, lineHeight: 1.5 }}>
             {pendingTooLong
-              ? "This is taking longer than usual. If money was deducted, it's auto-refunded automatically - no action needed. You can check again or message us."
+              ? "This is taking longer than usual. If money was deducted, it's auto-refunded automatically - no action needed. You can check again or contact us."
               : "Please wait while your payment is being verified. You'll be redirected automatically."}
           </p>
           <span className="gb-pulse-ring" style={{ display: 'inline-block', width: 34, height: 34, marginTop: 18, borderRadius: '50%', border: '3px solid var(--gb-line-3)', borderTopColor: 'var(--gb-primary)' }} />
@@ -322,10 +330,10 @@ export default function OrderPage() {
                 {manualChecking ? 'Checking…' : 'Check now'}
               </button>
               <a
-                href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer"
+                href={supportEmailUrl}
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: '1.5px solid #EEE4D6', background: '#fff', color: 'var(--gb-ink)', fontSize: 14, fontWeight: 700, padding: 11, borderRadius: 13, textDecoration: 'none' }}
               >
-                <MS name="chat" size={17} />Message support
+                <MS name="mail" size={17} />Contact us
               </a>
             </div>
           )}
