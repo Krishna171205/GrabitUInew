@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { useCart } from '@/store/cart';
 import { formatPaise } from '@/lib/utils';
 import type { GrabbitWallet } from '@gradient365/gradient-commons';
+import type { LoyaltyBalance } from '@/lib/loyalty';
 import { TopBar, Card, Button, Icon } from '@/components/ui/kit';
 import { GeneratedAvatar } from '@/components/gb/GeneratedAvatar';
 import { useBackTo } from '@/lib/useBackTo';
@@ -33,6 +34,7 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [fromCart, setFromCart] = useState(false);
   const [wallet, setWallet] = useState<GrabbitWallet | null>(null);
+  const [loyalty, setLoyalty] = useState<LoyaltyBalance | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -59,6 +61,10 @@ export default function ProfilePage() {
             fetch(`/api/proxy/grabit/wallet/${meData.id}?cafeId=${cid}`)
               .then(r => r.ok ? r.json() : null)
               .then(wd => { if (wd?.wallet) setWallet(wd.wallet); })
+              .catch(() => {});
+            fetch(`/api/proxy/grabit/loyalty?cafeId=${cid}`)
+              .then(r => r.ok ? r.json() : null)
+              .then((d: LoyaltyBalance | null) => { if (d?.active) setLoyalty(d); })
               .catch(() => {});
           }
           return topItemsPromise;
@@ -133,6 +139,21 @@ export default function ProfilePage() {
               <Link href={`/${slug}/wallet`}><Button size="sm">Top Up</Button></Link>
             </Card>
           </motion.div>
+        )}
+
+        {/* Loyalty points widget */}
+        {loyalty && (
+          <Card style={{ background: 'var(--success-tint)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <div style={{ fontSize: 12, color: 'var(--success)', marginBottom: 4 }}>Loyalty points at {cafeName || slug}</div>
+              <div className="tabular" style={{ fontSize: 20, fontWeight: 700, color: 'var(--on-surface)' }}>
+                {loyalty.points} pts
+              </div>
+              <div className="t-caption" style={{ marginTop: 2 }}>
+                worth {formatPaise(Math.round(loyalty.points * loyalty.redeem_value_per_point * 100))} · earn {loyalty.earn_pct}% back on every order
+              </div>
+            </div>
+          </Card>
         )}
 
         {/* Required banner */}
