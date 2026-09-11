@@ -9,6 +9,7 @@ import { downloadReceipt } from '@/components/gb/receipt';
 import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
+import { launchCashfreeCheckout as launchCheckout } from '@/components/gb/cashfree';
 
 function stepIndex(s: GrabbitOrderStatus): number {
   const map: Record<GrabbitOrderStatus, number> = {
@@ -82,6 +83,7 @@ export default function OrderPage() {
   // retriable) for ~30 minutes, so this is the only thing that can tell the customer
   // their payment failed before that expires. See OrderController#verifyPayment.
   const [lastAttempt, setLastAttempt] = useState<{ status: string; reason: string } | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
   // Read by the verify poll, which lives in an effect that deliberately does not
   // re-subscribe when the order changes.
   const awaitingPayment = useRef(false);
@@ -255,6 +257,37 @@ export default function OrderPage() {
     return () => clearTimeout(timer);
   }, [order?.payment_method, order?.payment_status]);
 
+  /**
+   * Pay for THIS order again, rather than sending the customer back to the cart.
+   *
+   * The cart is the wrong instrument here. It lives in localStorage, it holds one
+   * cafe at a time, and a WhatsApp link opens in WhatsApp's own in-app browser -
+   * a different storage jar entirely, where the cart is empty and there is no
+   * session. "Retry payment" would have dropped them on an empty cart.
+   *
+   * The order already carries the exact items, variations, add-ons, offer and
+   * total, and the backend will mint a fresh Cashfree session for any unpaid
+   * order (reCreatePaymentSession refuses only a PAID one) authorised by the
+   * per-order access token this page already holds. So retrying needs no cart, no
+   * login, and cannot drift from what the customer originally ordered.
+   */
+  const [retrying, setRetrying] = useState(false);
+  const retryPayment = async () => {
+    setRetrying(true);
+    try {
+      const r = await fetch(`/api/proxy/grabit/orders/${id}/payment-session?t=${encodeURIComponent(token)}`, { method: 'POST' });
+      const data = await r.json().catch(() => null);
+      if (!r.ok || !data?.payment_session_id) {
+        throw new Error(data?.error || 'Could not start the payment. Please try again.');
+      }
+      await launchCheckout(data, `/${slug}/order/${id}?t=${encodeURIComponent(token)}`);
+    } catch (e) {
+      setRetryError(e instanceof Error ? e.message : 'Could not start the payment.');
+    } finally {
+      setRetrying(false);
+    }
+  };
+
   // Same verify+refresh the page already does automatically on landing, exposed as
   // a manual retry for the "still stuck" fallback below - re-polls Cashfree
   // server-to-server rather than trusting anything client-side.
@@ -406,11 +439,15 @@ export default function OrderPage() {
           </div>
         </div>
         <button
-          onClick={() => router.replace(`/${slug}/cart`)}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '16px 16px 0', border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14.5, fontWeight: 800, padding: 13, borderRadius: 13, cursor: 'pointer', boxShadow: '0 10px 20px -10px rgba(177,90,50,.6)' }}
+          onClick={retryPayment}
+          disabled={retrying}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '16px 16px 0', border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14.5, fontWeight: 800, padding: 13, borderRadius: 13, cursor: retrying ? 'default' : 'pointer', opacity: retrying ? 0.7 : 1, boxShadow: '0 10px 20px -10px rgba(177,90,50,.6)' }}
         >
-          Retry payment<MS name="arrow_forward" size={17} />
+          {retrying ? 'Starting payment…' : <>Retry payment<MS name="arrow_forward" size={17} /></>}
         </button>
+        {retryError && (
+          <div style={{ margin: '10px 16px 0', color: 'var(--gb-danger)', fontSize: 13, fontWeight: 600, textAlign: 'center' }}>{retryError}</div>
+        )}
         <a
           href={supportEmailUrl}
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '10px 16px 0', border: '1.5px solid #EEE4D6', background: '#fff', color: 'var(--gb-ink)', fontSize: 14, fontWeight: 700, padding: 12, borderRadius: 13, textDecoration: 'none' }}

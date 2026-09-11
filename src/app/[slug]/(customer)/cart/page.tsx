@@ -26,6 +26,7 @@ import { AddressSheet } from '@/components/gb/AddressSheet';
 import { getPickedAddress, listAddresses, quoteDelivery, saveAddress, setPickedAddress, shortAddress, type DeliveryQuote, type DraftAddress } from '@/components/gb/delivery';
 import GrabbitCup3D from '@/components/cup3d/GrabbitCup3D';
 import type { LoyaltyBalance } from '@/lib/loyalty';
+import { launchCashfreeCheckout as launchCheckout } from '@/components/gb/cashfree';
 
 interface SlotsData { slots: GrabbitAvailableSlot[]; label: string | null; }
 
@@ -1153,25 +1154,7 @@ export default function CartPage() {
   // of createOrder so the price-mismatch confirmation below can call it after
   // the customer explicitly agrees to the server-corrected total.
   async function launchCashfreeCheckout(data: { order_id: number; cashfree: { env: string; payment_session_id: string; cashfree_order_id: string } }, orderUrl: string) {
-    await new Promise<void>((resolve, reject) => {
-      if (document.getElementById('cashfree-sdk')) { resolve(); return; }
-      const script = document.createElement('script');
-      script.id = 'cashfree-sdk';
-      script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error('Failed to load Cashfree SDK'));
-      document.head.appendChild(script);
-    });
-    // redirectTarget: '_self' (not '_modal') - the UPI app-intent (PayTM/PhonePe)
-    // has to launch from a top-level page. A full-page redirect to Cashfree's
-    // hosted checkout doesn't have the iframe app-intent problem.
-    // @ts-ignore
-    const result = await Cashfree({ mode: data.cashfree.env === 'production' ? 'production' : 'sandbox' })
-      .checkout({
-        paymentSessionId: data.cashfree.payment_session_id,
-        returnUrl: `${window.location.origin}${orderUrl}`,
-        redirectTarget: '_self',
-      });
+    const result = await launchCheckout(data.cashfree, orderUrl);
     // result.error here is a pre-navigation SDK/network failure (the browser never
     // left this page). Actual payment success/failure is decided server-side.
     if (result?.error) {
