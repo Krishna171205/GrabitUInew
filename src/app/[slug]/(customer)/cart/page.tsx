@@ -562,6 +562,10 @@ export default function CartPage() {
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   const [showOfflineModal, setShowOfflineModal] = useState(false);
   const [pendingCashfree, setPendingCashfree] = useState<{ data: { order_id: number; payable: number | null; cashfree: { env: string; payment_session_id: string; cashfree_order_id: string } }; orderUrl: string } | null>(null);
+  // Set the moment an order row exists server-side, so a payment step that then
+  // fails can point the customer AT that order rather than stranding them on the
+  // cart. Cleared when a fresh attempt starts.
+  const [strandedOrderUrl, setStrandedOrderUrl] = useState<string | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [dineInTable, setDineInTable] = useState<string | null>(null);
@@ -1187,6 +1191,7 @@ export default function CartPage() {
   async function createOrder(dropOffer?: null, dropLoyalty?: null) {
     if (!cafeId) { setError('Could not load the café. Please try again.'); return; }
     if (submitting.current) return;
+    setStrandedOrderUrl(null);
     submitting.current = true;
     setPlacing(true);
     setError('');
@@ -1283,6 +1288,12 @@ export default function CartPage() {
 
       const token = data.access_token as string;
       const orderUrl = `/${slug}/order/${data.order_id}?t=${token}`;
+      // From here on the order EXISTS server-side. Every failure below is a failure
+      // to start paying for a real order, not a failure to place one - so the error
+      // banner has to hand the customer a way to that order instead of leaving them
+      // on a full cart believing nothing happened while a pending row sits in the
+      // database with their name on it.
+      setStrandedOrderUrl(orderUrl);
 
       // Cash on delivery: the order is already confirmed server-side (like a counter
       // order) - there is no payment step to launch, just go straight to it.
@@ -1809,7 +1820,22 @@ export default function CartPage() {
       </div>
 
       {error && (
-        <div style={{ margin: '14px 16px 0', color: 'var(--gb-danger)', fontSize: 13.5, fontWeight: 600, padding: '12px 14px', background: '#FDECEA', borderRadius: 14 }}>{error}</div>
+        <div style={{ margin: '14px 16px 0', color: 'var(--gb-danger)', fontSize: 13.5, fontWeight: 600, padding: '12px 14px', background: '#FDECEA', borderRadius: 14 }}>
+          {error}
+          {strandedOrderUrl && (
+            <>
+              <div style={{ fontWeight: 500, marginTop: 6, lineHeight: 1.45 }}>
+                Your order was created but payment didn&apos;t start, so nothing has been charged.
+              </div>
+              <Link
+                href={strandedOrderUrl}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 10, background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 13, fontWeight: 800, padding: '9px 16px', borderRadius: 999, textDecoration: 'none' }}
+              >
+                Open the order<MS name="arrow_forward" size={15} />
+              </Link>
+            </>
+          )}
+        </div>
       )}
 
       {/* Cash on delivery: a per-cafe opt-in, offered on pickup and delivery both -
@@ -2008,7 +2034,15 @@ export default function CartPage() {
               onClick={() => {
                 const p = pendingCashfree;
                 setPendingCashfree(null);
-                if (p) launchCashfreeCheckout(p.data, p.orderUrl);
+                // Un-awaited and uncaught, this was the worst button in the app: if
+                // the SDK failed to load, the modal was already dismissed, so the
+                // rejection went nowhere and the customer just watched the screen
+                // return to the cart. Their order existed the whole time.
+                if (p) {
+                  setStrandedOrderUrl(p.orderUrl);
+                  launchCashfreeCheckout(p.data, p.orderUrl)
+                    .catch(e => setError(e instanceof Error ? e.message : 'Payment could not be started.'));
+                }
               }}
               style={{ display: 'block', width: '100%', marginTop: 18, background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', border: 'none', borderRadius: 14, padding: '13px', fontSize: 15, fontWeight: 800, cursor: 'pointer' }}
             >

@@ -275,7 +275,24 @@ export default function OrderPage() {
   const center = { display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: 'var(--gb-muted)', fontSize: 16, background: 'var(--gb-surface)' } as const;
   if (loading) return <div style={center}>Loading…</div>;
   if (denied) return <div style={center}>You don&apos;t have access to this order</div>;
-  if (!order) return <div style={center}>Order not found</div>;
+  // Reached when the very first load didn't come back - almost always a blip, not a
+  // missing order, and telling a customer who just paid that their order does not
+  // exist is the single most alarming thing this screen could say. The poll behind
+  // this recovers on its own; say so, and give them a button rather than a verdict.
+  if (!order) {
+    return (
+      <div style={{ ...center, flexDirection: 'column', gap: 14, padding: '0 32px', textAlign: 'center' }}>
+        <div>We couldn&apos;t load this order just now. Your order and any payment are safe.</div>
+        <button
+          onClick={() => location.reload()}
+          style={{ border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14, fontWeight: 800, padding: '11px 24px', borderRadius: 999, cursor: 'pointer' }}
+        >
+          Try again
+        </button>
+        <a href="mailto:hello@unifiednexgrade.com" style={{ fontSize: 13, fontWeight: 700, color: 'var(--gb-primary)' }}>Contact us</a>
+      </div>
+    );
+  }
 
   // Support link on the failed/pending screens: the WhatsApp Business number is
   // template-only outbound messaging (order updates), nobody is watching for
