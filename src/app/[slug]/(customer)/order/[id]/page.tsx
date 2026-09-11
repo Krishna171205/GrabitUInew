@@ -300,6 +300,12 @@ export default function OrderPage() {
         >
           <MS name="mail" size={17} />Contact us
         </a>
+        <button
+          onClick={() => router.replace('/home')}
+          style={{ width: 'calc(100% - 32px)', margin: '10px 16px 0', border: '1px solid #E7DCCC', background: '#fff', color: 'var(--gb-ink)', fontSize: 14, fontWeight: 700, padding: 12, borderRadius: 13, textAlign: 'center', cursor: 'pointer' }}
+        >
+          Back to home
+        </button>
       </div>
     );
   }
@@ -333,6 +339,12 @@ export default function OrderPage() {
         >
           <MS name="mail" size={17} />Contact us
         </a>
+        <button
+          onClick={() => router.replace('/home')}
+          style={{ width: 'calc(100% - 32px)', margin: '10px 16px 0', border: '1px solid #E7DCCC', background: '#fff', color: 'var(--gb-ink)', fontSize: 14, fontWeight: 700, padding: 12, borderRadius: 13, textAlign: 'center', cursor: 'pointer' }}
+        >
+          Back to home
+        </button>
       </div>
     );
   }
