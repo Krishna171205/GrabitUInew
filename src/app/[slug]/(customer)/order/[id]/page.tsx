@@ -267,6 +267,43 @@ export default function OrderPage() {
   // over "could not complete this delivery" read as the app not noticing its own failure.
   const deliveryFailed = delivery?.status === 'failed';
 
+  // A cafe/staff cancellation (via Omega) is the most definitive terminal state an
+  // order can reach - checked before payment_status, which a cancelled order can
+  // still carry a stale value for (e.g. a counter order cancelled before payment
+  // was ever collected). Without this, stepIndex's 'cancelled' -> 0 mapping made
+  // this fall through to the normal tracker showing "Order confirmed" as the
+  // *current* active step - a cancelled order silently reading as still in progress.
+  if (order.status === 'cancelled') {
+    const refunding = order.payment_method === 'online'
+      && ['paid', 'refund_initiated', 'refunded'].includes(order.payment_status);
+    return (
+      <div style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: 32 }}>
+        <div style={{ background: 'linear-gradient(158deg,#9E2A2B 0%,#C13B3C 100%)', paddingTop: 'calc(32px + env(safe-area-inset-top))', paddingLeft: 20, paddingRight: 20, paddingBottom: 26, color: '#fff', textAlign: 'center' }}>
+          <div style={{ width: 50, height: 50, borderRadius: '50%', background: 'rgba(255,255,255,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
+            <MS name="cancel" size={26} color="#fff" />
+          </div>
+          <div className="gb-serif" style={{ fontSize: 21, fontWeight: 500, marginTop: 12 }}>Order cancelled</div>
+          <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.82)', fontWeight: 500, marginTop: 3 }}>
+            {cafeName} couldn&apos;t accept this order.
+            {refunding && ' Your payment is being refunded and should reach you within 5-7 business days.'}
+          </div>
+        </div>
+        <button
+          onClick={() => router.replace(`/${slug}`)}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '16px 16px 0', border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14.5, fontWeight: 800, padding: 13, borderRadius: 13, cursor: 'pointer', boxShadow: '0 10px 20px -10px rgba(177,90,50,.6)' }}
+        >
+          Order again<MS name="arrow_forward" size={17} />
+        </button>
+        <a
+          href={supportEmailUrl}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '10px 16px 0', border: '1.5px solid #EEE4D6', background: '#fff', color: 'var(--gb-ink)', fontSize: 14, fontWeight: 700, padding: 12, borderRadius: 13, textDecoration: 'none' }}
+        >
+          <MS name="mail" size={17} />Contact us
+        </a>
+      </div>
+    );
+  }
+
   // Cashfree's returnUrl points straight at this page for EVERY checkout outcome -
   // paid, failed, or the customer backing out - so arrival here is not proof of
   // payment. Counter orders have no online payment step and start confirmed, so
