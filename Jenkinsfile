@@ -62,6 +62,16 @@ pipeline {
                 // shipped as a live process.env lookup instead of the literal string, so
                 // both were silently undefined in the browser. Force a clean compile.
                 sh 'rm -rf .next/cache'
+
+                // Typecheck before build, not after: `next build` does its own type check but
+                // only over the module graph it actually bundles, so a broken type in a file
+                // nothing imports yet ships green. `tsc --noEmit` covers the whole project and
+                // fails the build here, before anything is packaged or uploaded.
+                //
+                // No lint stage: this repo has no eslint dependency and `next lint` is
+                // deprecated in Next 15. Adding one is a separate change - it needs an eslint
+                // config first, and the existing code has never been linted.
+                sh 'npm run typecheck'
                 sh 'npm run build'
             }
         }
