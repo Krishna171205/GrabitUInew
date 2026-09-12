@@ -52,6 +52,16 @@ pipeline {
         stage('Install & Build') {
             steps {
                 sh 'npm ci'
+                // The Jenkins agent reuses the same workspace across builds (no cleanWs()),
+                // so Next's persistent webpack cache at .next/cache survives checkout scm
+                // (gitignored, untracked). NEXT_PUBLIC_* values are inlined via DefinePlugin
+                // at compile time, and a stale cache entry from before a var existed (or
+                // changed) can keep serving the old compiled module - the source didn't
+                // change, only the env var did, so the cache doesn't know to invalidate.
+                // Confirmed on grabitui-prod-1: NEXT_PUBLIC_GTM_ID/NEXT_PUBLIC_CLARITY_ID
+                // shipped as a live process.env lookup instead of the literal string, so
+                // both were silently undefined in the browser. Force a clean compile.
+                sh 'rm -rf .next/cache'
                 sh 'npm run build'
             }
         }
