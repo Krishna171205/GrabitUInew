@@ -109,6 +109,15 @@ export default function OrderPage() {
   // Read by the verify poll, which lives in an effect that deliberately does not
   // re-subscribe when the order changes.
   const awaitingPayment = useRef(false);
+  // Set alongside `denied`. The polling effect below never re-subscribes, so it cannot
+  // see the state; without this it keeps asking for an order it has already been told
+  // it cannot have, once a minute, for as long as the tab is open.
+  const deniedRef = useRef(false);
+  // EventSource retries on its own, forever, with no way to tell it not to. Closing it
+  // is the only way to stop a denied page reconnecting to the stream for as long as the
+  // tab is open. Held in a ref because the first fetch can resolve before the stream
+  // below is even constructed.
+  const streamRef = useRef<EventSource | null>(null);
   // The order carries the cafe's name but not where it is, and there is no
   // single-cafe endpoint. The list is two rows today and the browser already has
   // it from the screens before this one.
@@ -168,8 +177,13 @@ export default function OrderPage() {
   }, [order]);
 
   useEffect(() => {
-    const refresh = (isPoll: boolean) =>
-      fetch(`/api/proxy/grabit/orders/${id}?t=${encodeURIComponent(token)}`)
+    const refresh = (isPoll: boolean): Promise<void> => {
+      // Access is not going to be granted on the next attempt either: the token is
+      // wrong or expired, and neither changes while this tab sits open. A stale magic
+      // link left open used to poll a 403 every 60s forever, each one a full
+      // AccessDeniedException stack trace in the API's log.
+      if (deniedRef.current) return Promise.resolve();
+      return fetch(`/api/proxy/grabit/orders/${id}?t=${encodeURIComponent(token)}`)
         .then(r => {
           // Only an actual authorization verdict means the order isn't theirs. Any
           // other non-ok (a 502 while the API restarts, a dropped connection, a
@@ -177,12 +191,18 @@ export default function OrderPage() {
           // have access to this order" for good - the 60s poll below would recover
           // the data but nothing ever cleared the flag. Leave the screen as it is
           // and let the next poll sort it out.
-          if (r.status === 401 || r.status === 403) { setDenied(true); return null; }
+          if (r.status === 401 || r.status === 403) {
+            deniedRef.current = true;
+            streamRef.current?.close();
+            setDenied(true);
+            return null;
+          }
           if (!r.ok) return null;
           return r.json();
         })
         .then(d => { if (d) setOrder(d); if (!isPoll) setLoading(false); })
         .catch(() => { if (!isPoll) setLoading(false); });
+    };
 
     // The customer lands here straight from Cashfree checkout, so their arrival is the
     // earliest reliable signal that a payment happened. Ask the backend to confirm it
@@ -195,12 +215,14 @@ export default function OrderPage() {
     // The response also carries last_attempt when the order is still pending because
     // the customer's last attempt was declined or abandoned - the only way this page
     // learns that, since the order itself stays pending and retriable for ~30 minutes.
-    const verify = () =>
-      fetch(`/api/proxy/grabit/orders/${id}/verify-payment?t=${encodeURIComponent(token)}`, { method: 'POST' })
+    const verify = (): Promise<void> => {
+      if (deniedRef.current) return Promise.resolve();
+      return fetch(`/api/proxy/grabit/orders/${id}/verify-payment?t=${encodeURIComponent(token)}`, { method: 'POST' })
         .then(r => (r.ok ? r.json() : null))
         .then(d => { setLastAttempt(d?.last_attempt ?? null); })
         .catch(() => { /* cron remains the backstop */ })
         .finally(() => refresh(true));
+    };
 
     verify();
     refresh(false);
@@ -211,6 +233,10 @@ export default function OrderPage() {
       ? `/api/stream/grabit/orders/order/${id}?t=${encodeURIComponent(token)}`
       : `/api/stream/grabit/orders/order/${id}`;
     const stream = new EventSource(streamUrl);
+    streamRef.current = stream;
+    // A denial can land before this line runs, in which case nothing closed the stream
+    // that did not yet exist.
+    if (deniedRef.current) stream.close();
     const eventTypes = [
       'PAYMENT_CAPTURED',
       'ORDER_CONFIRMED',
@@ -232,7 +258,7 @@ export default function OrderPage() {
     // Do NOT close() on error: native EventSource auto-reconnects with backoff and
     // resends Last-Event-ID (server replays missed events). Closing here would kill
     // that and silently degrade to polling. On reconnect, refetch to reconcile.
-    stream.onerror = () => { refresh(true); };
+    stream.onerror = () => { if (!deniedRef.current) refresh(true); };
 
     // Reconciliation remains the source of correctness after reconnects/deploys.
     const poll = setInterval(() => refresh(true), 60000);
