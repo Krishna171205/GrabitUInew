@@ -15,13 +15,13 @@ const POPULAR_NEAR_YOU_ENABLED = false;
 
 interface Me { name: string | null; phone: string | null; avatar_url: string | null; }
 
-async function getCafeStatus(slug: string): Promise<boolean | undefined> {
+async function getCafeStatus(slug: string): Promise<{ acceptingOrders: boolean; reopensAt: string | null } | undefined> {
   try {
     if (!process.env.NEXT_PUBLIC_API_URL) return undefined;
     const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/cafes/${slug}/status`, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return undefined;
     const d = await res.json();
-    return d.acceptingOrders !== false;
+    return { acceptingOrders: d.acceptingOrders !== false, reopensAt: d.reopensAt ?? null };
   } catch { return undefined; }
 }
 
@@ -41,7 +41,7 @@ async function getCafes(): Promise<RealCafe[]> {
     // Status is fetched fresh per cafe (not cached with the list) so the "Open now"/"Closed"
     // badge and colour render correct on first paint, no client-side flash after mount.
     const statuses = await Promise.all(cafes.map((c) => getCafeStatus(c.slug)));
-    return cafes.map((c, i) => ({ ...c, acceptingOrders: statuses[i] }));
+    return cafes.map((c, i) => ({ ...c, acceptingOrders: statuses[i]?.acceptingOrders, reopensAt: statuses[i]?.reopensAt ?? null }));
   } catch { return []; }
 }
 

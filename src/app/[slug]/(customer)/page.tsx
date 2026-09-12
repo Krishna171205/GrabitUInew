@@ -23,12 +23,12 @@ async function getCafeMenu(slug: string) {
 
 // Fetched fresh (not cached with the menu) so the page renders open/closed correct on
 // first paint — no client-side flip after mount.
-async function getCafeStatus(slug: string): Promise<boolean | undefined> {
+async function getCafeStatus(slug: string): Promise<{ acceptingOrders: boolean; reopensAt: string | null } | undefined> {
   try {
     const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/cafes/${slug}/status`, { cache: 'no-store' });
     if (!res.ok) return undefined;
     const d = await res.json();
-    return d.acceptingOrders !== false;
+    return { acceptingOrders: d.acceptingOrders !== false, reopensAt: d.reopensAt ?? null };
   } catch { return undefined; }
 }
 
@@ -150,7 +150,7 @@ export default async function HomePage(
     );
   }
 
-  const [[profile, topItems, favorites, acceptingOrders], offers] = await Promise.all([
+  const [[profile, topItems, favorites, status], offers] = await Promise.all([
     token
       ? Promise.all([getCustomerProfile(token), getTopItems(cafe.id, token), getFavorites(cafe.id, token), getCafeStatus(slug)])
       : Promise.all([{ name: null, isProfileComplete: false }, [], [], getCafeStatus(slug)]),
@@ -185,7 +185,8 @@ export default async function HomePage(
       isLoggedIn={!!token}
       table={table ?? null}
       initialQuery={craving ?? null}
-      initialAcceptingOrders={acceptingOrders}
+      initialAcceptingOrders={status?.acceptingOrders}
+      initialReopensAt={status?.reopensAt ?? null}
     />
     </>
   );
