@@ -37,6 +37,28 @@ function cafeRowDeliverySub(status: string, distanceKm: number | null | undefine
   return distanceKm != null ? `${distanceKm} km away · bringing it to you` : 'Bringing it to you';
 }
 
+/**
+ * The specific mistake the payment screens exist to prevent.
+ *
+ * A customer told their payment failed reaches for the UPI app they just used, finds our
+ * payee sitting in its history, and pays it directly. That money arrives with no checkout
+ * session attached, so it cannot be matched to any order: Cashfree refunds it days later
+ * and the customer is left having paid for an order that was never placed. It is how
+ * order 2693 lost Rs. 410, and no retry button on its own stops someone who has already
+ * decided the app is broken. Naming the mistake is what stops it.
+ */
+function PayHereOnlyNote({ style }: { style?: React.CSSProperties }) {
+  return (
+    <div style={{ display: 'flex', gap: 9, alignItems: 'flex-start', padding: '11px 13px', background: '#FDF3E0', border: '1px solid #F0DFBE', borderRadius: 13, textAlign: 'left', ...style }}>
+      <MS name="info" size={17} color="#9A6400" />
+      <div style={{ fontSize: 12.5, lineHeight: 1.45, color: '#7A5200', fontWeight: 600 }}>
+        Please pay only from here. A payment sent straight from your UPI app can&apos;t be
+        linked to this order, so it gets refunded instead of placing it.
+      </div>
+    </div>
+  );
+}
+
 type NodeState = 'done' | 'current' | 'upcoming';
 function TimelineNode({ state, icon, title, sub, last }: { state: NodeState; icon: string; title: string; sub: string; last?: boolean }) {
   const bg = state === 'done' ? 'var(--gb-green)' : state === 'current' ? 'var(--gb-primary)' : '#fff';
@@ -446,10 +468,11 @@ export default function OrderPage() {
               : "Your order wasn't placed. If any amount was debited, it's auto-refunded within 5-7 business days."}
           </div>
         </div>
+        <PayHereOnlyNote style={{ margin: '14px 16px 0' }} />
         <button
           onClick={retryPayment}
           disabled={retrying}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '16px 16px 0', border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14.5, fontWeight: 800, padding: 13, borderRadius: 13, cursor: retrying ? 'default' : 'pointer', opacity: retrying ? 0.7 : 1, boxShadow: '0 10px 20px -10px rgba(177,90,50,.6)' }}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '12px 16px 0', border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14.5, fontWeight: 800, padding: 13, borderRadius: 13, cursor: retrying ? 'default' : 'pointer', opacity: retrying ? 0.7 : 1, boxShadow: '0 10px 20px -10px rgba(177,90,50,.6)' }}
         >
           {retrying ? 'Starting payment…' : <>Retry payment<MS name="arrow_forward" size={17} /></>}
         </button>
@@ -494,6 +517,7 @@ export default function OrderPage() {
           <span className="gb-pulse-ring" style={{ display: 'inline-block', width: 34, height: 34, marginTop: 18, borderRadius: '50%', border: '3px solid var(--gb-line-3)', borderTopColor: 'var(--gb-primary)' }} />
           {pendingTooLong && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', marginTop: 22 }}>
+              <PayHereOnlyNote />
               <button
                 onClick={checkNow}
                 disabled={manualChecking}
