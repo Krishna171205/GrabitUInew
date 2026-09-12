@@ -20,7 +20,10 @@ const securityHeaders = [
       "default-src 'self'",
       // 'unsafe-eval' needed in dev: Next.js wraps HMR/dynamic chunks in eval() for source maps
       // googletagmanager/google-analytics: GTM container + the GA4 tag it injects.
-      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://sdk.cashfree.com https://www.googletagmanager.com https://tagmanager.google.com https://www.google-analytics.com`,
+      // clarity.ms: Microsoft Clarity heatmaps/recordings tag (see Analytics.tsx) -
+      // without this here the tag script itself never loads, silently, no console
+      // error pointing at it (the browser just drops the <script src> outright).
+      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://sdk.cashfree.com https://www.googletagmanager.com https://tagmanager.google.com https://www.google-analytics.com https://www.clarity.ms`,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https://fonts.gstatic.com",
@@ -32,7 +35,10 @@ const securityHeaders = [
       // embedded in the .glb into blob: URLs and fetches them back, which counts as
       // connect-src - without this the model still renders but arrives untextured
       // (a blank white cup), and the only trace is a console warning.
-      `connect-src 'self' blob: https://api.cashfree.com https://sandbox.cashfree.com https://nominatim.openstreetmap.org https://api.grabit365.com https://gradient-cafe-assets-676591241313.s3.ap-south-1.amazonaws.com https://www.googletagmanager.com https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://stats.g.doubleclick.net${isDev ? ` ${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8083'}` : ''}`,
+      // clarity.ms + *.clarity.ms: Clarity posts collected session data to a
+      // rotating subdomain, not just www - Microsoft's own CSP docs call for
+      // the wildcard, a single host isn't enough.
+      `connect-src 'self' blob: https://api.cashfree.com https://sandbox.cashfree.com https://nominatim.openstreetmap.org https://api.grabit365.com https://gradient-cafe-assets-676591241313.s3.ap-south-1.amazonaws.com https://www.googletagmanager.com https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://stats.g.doubleclick.net https://www.clarity.ms https://*.clarity.ms${isDev ? ` ${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8083'}` : ''}`,
       // sdk.cashfree.com only hosts the loader/ping atoms. The v3 Drop-in renders the actual
       // checkout by POSTing a form into a modal iframe at api.cashfree.com/pg/view/sessions/checkout
       // (sandbox.cashfree.com in sandbox), so both frame-src AND form-action must allow it -
