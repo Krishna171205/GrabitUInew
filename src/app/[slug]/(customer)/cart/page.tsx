@@ -583,6 +583,9 @@ export default function CartPage() {
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   const [showOfflineModal, setShowOfflineModal] = useState(false);
+  // Only known when the pre-flight status check below catches it - the order-creation
+  // CAFE_OFFLINE path (further down) has no timer info to offer, so this stays null there.
+  const [offlineReopensAt, setOfflineReopensAt] = useState<string | null>(null);
   const [pendingCashfree, setPendingCashfree] = useState<{ data: { order_id: number; payable: number | null; cashfree: { env: string; payment_session_id: string; cashfree_order_id: string } }; orderUrl: string } | null>(null);
   // Set the moment an order row exists server-side, so a payment step that then
   // fails can point the customer AT that order rather than stranding them on the
@@ -1173,11 +1176,15 @@ export default function CartPage() {
     setError('');
     // Fresh check right before proceeding - the cafe could have gone offline
     // any time between opening the menu and tapping this button.
-    const accepting = await fetch(`/api/proxy/grabit/cafes/${slug}/status`)
-      .then((r) => (r.ok ? r.json() : { acceptingOrders: true }))
-      .then((d) => d.acceptingOrders !== false)
-      .catch(() => true); // fail open, same as the server-side check
-    if (!accepting) { setCheckingAuth(false); setShowOfflineModal(true); return; }
+    const status = await fetch(`/api/proxy/grabit/cafes/${slug}/status`)
+      .then((r) => (r.ok ? r.json() : { acceptingOrders: true, reopensAt: null }))
+      .catch(() => ({ acceptingOrders: true, reopensAt: null })); // fail open, same as the server-side check
+    if (status.acceptingOrders === false) {
+      setCheckingAuth(false);
+      setOfflineReopensAt(status.reopensAt ?? null);
+      setShowOfflineModal(true);
+      return;
+    }
     if (dineInTable || delivering) {
       sessionStorage.removeItem('grabbit_slot');
       sessionStorage.removeItem('grabbit_slot_asap');
@@ -1283,6 +1290,7 @@ export default function CartPage() {
           return;
         }
         if (data.code === 'CAFE_OFFLINE') {
+          setOfflineReopensAt(null);
           setShowOfflineModal(true);
           return;
         }
@@ -2088,7 +2096,14 @@ export default function CartPage() {
             </div>
             <div className="gb-serif" style={{ fontSize: 20, fontWeight: 500, marginTop: 14 }}>Cafe is offline</div>
             <div style={{ fontSize: 13.5, color: 'var(--gb-muted)', fontWeight: 500, marginTop: 6, lineHeight: 1.4 }}>
-              This cafe isn&apos;t accepting orders right now. Please check back shortly.
+              {(() => {
+                const minutesLeft = offlineReopensAt
+                  ? Math.ceil((new Date(offlineReopensAt).getTime() - Date.now()) / 60_000)
+                  : 0;
+                return minutesLeft > 0
+                  ? `This cafe is temporarily closed. It reopens in about ${minutesLeft} min.`
+                  : "This cafe isn't accepting orders right now. Please check back shortly.";
+              })()}
             </div>
             <button
               onClick={() => setShowOfflineModal(false)}

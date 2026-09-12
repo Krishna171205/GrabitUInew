@@ -11,6 +11,7 @@ import { useFavoriteCafe } from './favorites';
 import { directionsUrl, distanceLabel } from './maps';
 import { getSavedCoords } from './location';
 import { useCart } from '@/store/cart';
+import { openStatusLabel } from '@/lib/utils';
 
 /** A real café from GET /api/grabit/cafes (honest fields only — every one of them is real
     data the backend computed, never a fabricated distance/ETA/rating). */
@@ -26,6 +27,8 @@ export interface RealCafe {
   hours?: DayHours[] | null;
   /** Server-fetched Omega store-status, so the card renders correct on first paint (no flash). */
   acceptingOrders?: boolean;
+  /** Set only while a "temporarily unavailable" pause has a timer running. */
+  reopensAt?: string | null;
   /** Only set by the nearby-cafes search; absent everywhere else. */
   distanceKm?: number | null;
   /** The owner's pin from Omega. Null until they drop one. */
@@ -42,11 +45,12 @@ export function RealCafeCard({ cafe, cta = 'View menu', coverHeight = 132 }: { c
   // Omega's store-status toggle, on top of scheduled hours. Seeded server-side (cafe.acceptingOrders)
   // so the card is correct on first paint; only re-fetch client-side if the server didn't know.
   const [acceptingOrders, setAcceptingOrders] = useState(cafe.acceptingOrders !== false);
+  const [reopensAt, setReopensAt] = useState<string | null>(cafe.reopensAt ?? null);
   useEffect(() => {
     if (cafe.acceptingOrders !== undefined) return;
     fetch(`/api/proxy/grabit/cafes/${cafe.slug}/status`)
       .then(res => res.ok ? res.json() : null)
-      .then(d => { if (d) setAcceptingOrders(d.acceptingOrders !== false); })
+      .then(d => { if (d) { setAcceptingOrders(d.acceptingOrders !== false); setReopensAt(d.reopensAt ?? null); } })
       .catch(() => {});
   }, [cafe.slug, cafe.acceptingOrders]);
   // Same staleness as MenuClient's own accepting-orders fix: a customer sitting on a
@@ -58,7 +62,7 @@ export function RealCafeCard({ cafe, cta = 'View menu', coverHeight = 132 }: { c
     const refetchStatus = () => {
       fetch(`/api/proxy/grabit/cafes/${cafe.slug}/status`)
         .then(res => res.ok ? res.json() : null)
-        .then(d => { if (d) setAcceptingOrders(d.acceptingOrders !== false); })
+        .then(d => { if (d) { setAcceptingOrders(d.acceptingOrders !== false); setReopensAt(d.reopensAt ?? null); } })
         .catch(() => {});
     };
     const poll = setInterval(refetchStatus, 45000);
@@ -103,7 +107,7 @@ export function RealCafeCard({ cafe, cta = 'View menu', coverHeight = 132 }: { c
         )}
         <div style={{ position: 'absolute', top: 12, left: 12, display: 'inline-flex', alignItems: 'center', gap: 5, background: 'rgba(255,255,255,.94)', padding: '5px 10px', borderRadius: 999 }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', background: open ? 'var(--gb-green)' : 'var(--gb-muted-2)' }} />
-          <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--gb-ink)' }}>{open ? 'Open now' : 'Closed'}</span>
+          <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--gb-ink)' }}>{openStatusLabel(open, reopensAt)}</span>
         </div>
         <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggle(); }} aria-label={favorite ? 'Remove bookmark' : 'Bookmark'} style={{ position: 'absolute', top: 12, right: 12, width: 30, height: 30, border: 'none', borderRadius: '50%', background: 'rgba(255,255,255,.92)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
           <MS name="bookmark" size={17} fill={favorite} color={favorite ? 'var(--gb-primary)' : 'var(--gb-ink)'} />

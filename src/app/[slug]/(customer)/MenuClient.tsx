@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { AnimatePresence } from 'framer-motion';
 import type { GrabbitCafe, GrabbitMenuItem, GrabbitMenuCategory, GrabbitMenuAddon, GrabbitMenuVariation, GrabbitMenuOptionGroup } from '@gradient365/gradient-commons';
 import { useCart, cartLineKey } from '@/store/cart';
+import { openStatusLabel } from '@/lib/utils';
 import { pushViewItem, pushAddToCart } from '@/lib/ecommerceEvents';
 import { MS, Veg } from '@/components/gb/kit';
 import { VoiceSearch } from '@/components/gb/VoiceSearch';
@@ -76,9 +77,10 @@ interface Props {
   table?: string | null;
   initialQuery?: string | null;
   initialAcceptingOrders?: boolean;
+  initialReopensAt?: string | null;
 }
 
-export default function MenuClient({ slug, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders }: Props) {
+export default function MenuClient({ slug, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders, initialReopensAt = null }: Props) {
   const [favIds, setFavIds] = useState<Set<number>>(new Set(favorites.map(f => f.menu_item_id)));
 
   // A staff member marking an item out of stock (or back in) mid-browse had no way to
@@ -117,11 +119,12 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
   // (initialAcceptingOrders) so the page renders open/closed correct on first paint; only
   // re-fetch client-side if the server didn't know. Defaults true (fail-open) otherwise.
   const [acceptingOrders, setAcceptingOrders] = useState(initialAcceptingOrders !== false);
+  const [reopensAt, setReopensAt] = useState<string | null>(initialReopensAt);
   useEffect(() => {
     if (initialAcceptingOrders !== undefined) return;
     fetch(`/api/proxy/grabit/cafes/${slug}/status`)
       .then(res => res.ok ? res.json() : null)
-      .then(d => { if (d) setAcceptingOrders(d.acceptingOrders !== false); })
+      .then(d => { if (d) { setAcceptingOrders(d.acceptingOrders !== false); setReopensAt(d.reopensAt ?? null); } })
       .catch(() => {});
   }, [slug, initialAcceptingOrders]);
 
@@ -136,7 +139,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
     const refetchStatus = () => {
       fetch(`/api/proxy/grabit/cafes/${slug}/status`)
         .then(res => res.ok ? res.json() : null)
-        .then(d => { if (d) setAcceptingOrders(d.acceptingOrders !== false); })
+        .then(d => { if (d) { setAcceptingOrders(d.acceptingOrders !== false); setReopensAt(d.reopensAt ?? null); } })
         .catch(() => {});
     };
     const poll = setInterval(refetchStatus, 45000);
@@ -559,7 +562,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
       <div style={{ background: '#fff', margin: '-14px 16px 0', position: 'relative', borderRadius: 'var(--gb-r-md)', border: '1px solid var(--gb-line-2)', boxShadow: 'var(--gb-elev-2)', display: 'flex', padding: '14px 6px' }}>
         <div style={{ flex: 1, textAlign: 'center', borderRight: '1px solid var(--gb-line-2)' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 14.5, fontWeight: 800, color: open ? 'var(--gb-green)' : 'var(--gb-muted-2)' }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: open ? 'var(--gb-green)' : 'var(--gb-muted-2)', flex: 'none' }} />{open ? 'Open now' : 'Closed'}
+            <span style={{ width: 7, height: 7, borderRadius: '50%', background: open ? 'var(--gb-green)' : 'var(--gb-muted-2)', flex: 'none' }} />{openStatusLabel(open, reopensAt)}
           </div>
           <div style={{ fontSize: 10.5, color: 'var(--gb-muted-2)', fontWeight: 600, marginTop: 2 }}>{today ? `Today ${hours}` : hours}</div>
         </div>
