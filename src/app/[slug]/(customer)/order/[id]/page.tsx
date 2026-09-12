@@ -197,6 +197,14 @@ export default function OrderPage() {
     ];
     const onEvent = () => refresh(true);
     eventTypes.forEach(type => stream.addEventListener(type, onEvent));
+
+    // Cashfree now tells the backend about a declined or abandoned attempt the moment
+    // it happens, and the backend relays it here. refresh() would only re-read our own
+    // database, which still says "pending" (deliberately - the order stays payable), so
+    // this has to verify against Cashfree to learn what actually went wrong. This is the
+    // path that gets a customer from "verifying your payment" to "payment failed, retry"
+    // without them touching anything or waiting for the next poll.
+    stream.addEventListener('PAYMENT_ATTEMPT_FAILED', () => { verify(); });
     // Do NOT close() on error: native EventSource auto-reconnects with backoff and
     // resends Last-Event-ID (server replays missed events). Closing here would kill
     // that and silently degrade to polling. On reconnect, refetch to reconcile.
