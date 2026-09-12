@@ -9,7 +9,7 @@ import { downloadReceipt } from '@/components/gb/receipt';
 import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
-import { launchCashfreeCheckout as launchCheckout } from '@/components/gb/cashfree';
+import { resumePayment, PENDING_ORDER_KEY } from '@/lib/cashfree';
 
 function stepIndex(s: GrabbitOrderStatus): number {
   const map: Record<GrabbitOrderStatus, number> = {
@@ -140,6 +140,8 @@ export default function OrderPage() {
     if (!order) return;
     if (order.payment_method === 'online' && order.payment_status !== 'paid') return;
     clearCart();
+    // The cart offers to resume an unpaid order; this one is paid, so drop the stash.
+    sessionStorage.removeItem(PENDING_ORDER_KEY);
     sessionStorage.removeItem('grabbit_slot');
     sessionStorage.removeItem('grabbit_table');
     sessionStorage.removeItem('grabbit_notes');
@@ -303,19 +305,11 @@ export default function OrderPage() {
    */
   const [retrying, setRetrying] = useState(false);
   const retryPayment = async () => {
+    setRetryError(null);
     setRetrying(true);
-    try {
-      const r = await fetch(`/api/proxy/grabit/orders/${id}/payment-session?t=${encodeURIComponent(token)}`, { method: 'POST' });
-      const data = await r.json().catch(() => null);
-      if (!r.ok || !data?.payment_session_id) {
-        throw new Error(data?.error || 'Could not start the payment. Please try again.');
-      }
-      await launchCheckout(data, `/${slug}/order/${id}?t=${encodeURIComponent(token)}`);
-    } catch (e) {
-      setRetryError(e instanceof Error ? e.message : 'Could not start the payment.');
-    } finally {
-      setRetrying(false);
-    }
+    const err = await resumePayment(order!.id, token, `/${slug}/order/${id}?t=${encodeURIComponent(token)}`);
+    // No else branch: on success the browser is already navigating to Cashfree.
+    if (err) { setRetryError(err); setRetrying(false); }
   };
 
   // Same verify+refresh the page already does automatically on landing, exposed as
