@@ -26,6 +26,7 @@ import { AddressSheet } from '@/components/gb/AddressSheet';
 import { getPickedAddress, listAddresses, quoteDelivery, saveAddress, setPickedAddress, shortAddress, type DeliveryQuote, type DraftAddress } from '@/components/gb/delivery';
 import GrabbitCup3D from '@/components/cup3d/GrabbitCup3D';
 import type { LoyaltyBalance } from '@/lib/loyalty';
+import { launchCashfreeCheckout, resumePayment, PENDING_ORDER_KEY, type CashfreeSession } from '@/lib/cashfree';
 
 interface SlotsData { slots: GrabbitAvailableSlot[]; label: string | null; }
 
@@ -528,6 +529,27 @@ function PayOnlineIcon({ size = 19 }: { size?: number }) {
   );
 }
 
+/** Cashfree order_expiry_time is 20 minutes; past that the session cannot be resumed. */
+const PENDING_ORDER_TTL_MS = 20 * 60 * 1000;
+
+type PendingOrder = { orderId: number; token: string; total: number; at: number };
+
+function readPendingOrder(): PendingOrder | null {
+  try {
+    const raw = sessionStorage.getItem(PENDING_ORDER_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as PendingOrder;
+    if (!p?.orderId || !p?.token) return null;
+    if (Date.now() - p.at > PENDING_ORDER_TTL_MS) {
+      sessionStorage.removeItem(PENDING_ORDER_KEY);
+      return null;
+    }
+    return p;
+  } catch {
+    return null;
+  }
+}
+
 export default function CartPage() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
@@ -562,6 +584,40 @@ export default function CartPage() {
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   const [showOfflineModal, setShowOfflineModal] = useState(false);
   const [pendingCashfree, setPendingCashfree] = useState<{ data: { order_id: number; payable: number | null; cashfree: { env: string; payment_session_id: string; cashfree_order_id: string } }; orderUrl: string } | null>(null);
+  // Set the moment an order row exists server-side, so a payment step that then
+  // fails can point the customer AT that order rather than stranding them on the
+  // cart. Cleared when a fresh attempt starts.
+  const [strandedOrderUrl, setStrandedOrderUrl] = useState<string | null>(null);
+  const [resumable, setResumable] = useState<PendingOrder | null>(null);
+  const [resuming, setResuming] = useState(false);
+  // A customer who bounced back from Cashfree without paying has an order sitting
+  // unpaid on the server. Offer to finish it. Without this the only way forward was
+  // Place Order again, which created a second row and left the first to expire as
+  // failed: 51 of production's 172 failed orders to 2026-08-18 are that exact shape.
+  useEffect(() => {
+    const p = readPendingOrder();
+    if (!p) return;
+    let live = true;
+    (async () => {
+      try {
+        const r = await fetch(`/api/proxy/grabit/orders/${p.orderId}?t=${encodeURIComponent(p.token)}`);
+        if (!r.ok) { sessionStorage.removeItem(PENDING_ORDER_KEY); return; }
+        const o = await r.json();
+        // Already paid: nothing to resume, and the order page owns it from here.
+        if (o?.payment_status === 'paid') { sessionStorage.removeItem(PENDING_ORDER_KEY); return; }
+        // Cart edited since: that order is for a different basket, so placing a new
+        // one is the correct behaviour and resuming would charge the wrong total.
+        if (Math.abs(Number(o?.total_amount ?? 0) - p.total) > 0.5) {
+          sessionStorage.removeItem(PENDING_ORDER_KEY);
+          return;
+        }
+        if (live) setResumable(p);
+      } catch {
+        // Offline: stay quiet rather than offering a resume we cannot honour.
+      }
+    })();
+    return () => { live = false; };
+  }, []);
   const [checkingAuth, setCheckingAuth] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [dineInTable, setDineInTable] = useState<string | null>(null);
@@ -1148,36 +1204,13 @@ export default function CartPage() {
   // Loads and launches the Cashfree SDK for an already-created order. Split out
   // of createOrder so the price-mismatch confirmation below can call it after
   // the customer explicitly agrees to the server-corrected total.
-  async function launchCashfreeCheckout(data: { order_id: number; cashfree: { env: string; payment_session_id: string; cashfree_order_id: string } }, orderUrl: string) {
-    await new Promise<void>((resolve, reject) => {
-      if (document.getElementById('cashfree-sdk')) { resolve(); return; }
-      const script = document.createElement('script');
-      script.id = 'cashfree-sdk';
-      script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error('Failed to load Cashfree SDK'));
-      document.head.appendChild(script);
-    });
-    // redirectTarget: '_self' (not '_modal') - the UPI app-intent (PayTM/PhonePe)
-    // has to launch from a top-level page. A full-page redirect to Cashfree's
-    // hosted checkout doesn't have the iframe app-intent problem.
-    // @ts-ignore
-    const result = await Cashfree({ mode: data.cashfree.env === 'production' ? 'production' : 'sandbox' })
-      .checkout({
-        paymentSessionId: data.cashfree.payment_session_id,
-        returnUrl: `${window.location.origin}${orderUrl}`,
-        redirectTarget: '_self',
-      });
-    // result.error here is a pre-navigation SDK/network failure (the browser never
-    // left this page). Actual payment success/failure is decided server-side.
-    if (result?.error) {
-      Sentry.captureMessage('cashfree_checkout_error', {
-        level: 'warning',
-        tags: { feature: 'checkout', order_id: String(data.order_id), cashfree_order_id: data.cashfree.cashfree_order_id },
-        extra: { error: result.error },
-      });
-      setError('Payment was not completed. Please try again.');
-    }
+  async function launchCashfree(data: { order_id: number; cashfree: CashfreeSession }, orderUrl: string) {
+    const err = await launchCashfreeCheckout(data.cashfree, orderUrl, data.order_id);
+    // A non-null error means the browser never left this page (SDK or network failure
+    // before navigation). Payment success or failure is decided server-side, never here.
+    // Sentry reporting for this lives in @/lib/cashfree, so the cart's first attempt
+    // and the order page's retry are recorded identically rather than only one of them.
+    if (err) setError(err);
   }
 
   // Order creation + payment (moved from the deleted /checkout page).
@@ -1187,6 +1220,7 @@ export default function CartPage() {
   async function createOrder(dropOffer?: null, dropLoyalty?: null) {
     if (!cafeId) { setError('Could not load the café. Please try again.'); return; }
     if (submitting.current) return;
+    setStrandedOrderUrl(null);
     submitting.current = true;
     setPlacing(true);
     setError('');
@@ -1283,6 +1317,12 @@ export default function CartPage() {
 
       const token = data.access_token as string;
       const orderUrl = `/${slug}/order/${data.order_id}?t=${token}`;
+      // From here on the order EXISTS server-side. Every failure below is a failure
+      // to start paying for a real order, not a failure to place one - so the error
+      // banner has to hand the customer a way to that order instead of leaving them
+      // on a full cart believing nothing happened while a pending row sits in the
+      // database with their name on it.
+      setStrandedOrderUrl(orderUrl);
 
       // Cash on delivery: the order is already confirmed server-side (like a counter
       // order) - there is no payment step to launch, just go straight to it.
@@ -1303,12 +1343,20 @@ export default function CartPage() {
       // dropped above, or eligibility changed underneath), don't launch
       // payment on a total the customer never agreed to.
       const serverPayable = data.payable != null ? Number(data.payable) : subtotal;
+
+      // Remember the order we are about to pay for. If the customer bounces back here
+      // without completing (backed out of Cashfree, app-switched away and returned),
+      // the resume banner offers to finish THIS order rather than letting them place
+      // the same cart again and leaving this row to expire as failed.
+      sessionStorage.setItem(PENDING_ORDER_KEY, JSON.stringify({
+        orderId: data.order_id, token, total: serverPayable, at: Date.now(),
+      }));
       if (Math.abs(serverPayable - toPay) > 0.5) {
         setPendingCashfree({ data, orderUrl });
         return;
       }
 
-      await launchCashfreeCheckout(data, orderUrl);
+      await launchCashfree(data, orderUrl);
       // result.redirect: true - the browser is navigating to Cashfree's hosted page.
       // The order page (return_url) picks up from here and clears the cart itself.
     } catch (e) {
@@ -1395,6 +1443,51 @@ export default function CartPage() {
           onRemove={removeAppliedOffer}
           onOpenPicker={() => setShowOfferPicker(true)}
         />
+      )}
+
+      {/* An order already exists and is still payable. Offering to finish it is the
+          difference between one order and two: 51 of production's 172 failed orders to
+          2026-08-18 were this same cart placed again minutes later, the first row left
+          to expire and be counted as a failure. */}
+      {resumable && (
+        <div style={{ margin: '14px 16px 0', padding: '13px 14px', background: 'var(--gb-primary-soft)', border: '1px solid #EEE5D8', borderRadius: 14 }}>
+          <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--gb-text)' }}>You have a payment in progress</div>
+          <div style={{ fontSize: 12.5, color: 'var(--gb-muted)', fontWeight: 500, marginTop: 2, lineHeight: 1.45 }}>
+            Order #{resumable.orderId} for {inr(resumable.total)} is waiting to be paid. Finish that one
+            instead of placing it again.
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 11 }}>
+            <button
+              disabled={resuming}
+              onClick={async () => {
+                setError('');
+                setResuming(true);
+                const err = await resumePayment(
+                  resumable.orderId, resumable.token,
+                  `/${slug}/order/${resumable.orderId}?t=${resumable.token}`,
+                );
+                if (err) {
+                  // Most likely the webhook landed while they were deciding. Send them
+                  // to the order page, which shows the truth either way.
+                  setError(err);
+                  setResuming(false);
+                  setResumable(null);
+                  sessionStorage.removeItem(PENDING_ORDER_KEY);
+                }
+              }}
+              style={{ flex: 1, border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 13.5, fontWeight: 800, padding: 11, borderRadius: 11, cursor: resuming ? 'default' : 'pointer', opacity: resuming ? 0.6 : 1 }}
+            >
+              {resuming ? 'Starting…' : 'Finish payment'}
+            </button>
+            <button
+              disabled={resuming}
+              onClick={() => { sessionStorage.removeItem(PENDING_ORDER_KEY); setResumable(null); }}
+              style={{ border: '1px solid #E7DCCC', background: '#fff', color: 'var(--gb-ink)', fontSize: 13.5, fontWeight: 700, padding: '11px 14px', borderRadius: 11, cursor: 'pointer' }}
+            >
+              Start over
+            </button>
+          </div>
+        </div>
       )}
 
       {/* items */}
@@ -1809,7 +1902,22 @@ export default function CartPage() {
       </div>
 
       {error && (
-        <div style={{ margin: '14px 16px 0', color: 'var(--gb-danger)', fontSize: 13.5, fontWeight: 600, padding: '12px 14px', background: '#FDECEA', borderRadius: 14 }}>{error}</div>
+        <div style={{ margin: '14px 16px 0', color: 'var(--gb-danger)', fontSize: 13.5, fontWeight: 600, padding: '12px 14px', background: '#FDECEA', borderRadius: 14 }}>
+          {error}
+          {strandedOrderUrl && (
+            <>
+              <div style={{ fontWeight: 500, marginTop: 6, lineHeight: 1.45 }}>
+                Your order was created but payment didn&apos;t start, so nothing has been charged.
+              </div>
+              <Link
+                href={strandedOrderUrl}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 10, background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 13, fontWeight: 800, padding: '9px 16px', borderRadius: 999, textDecoration: 'none' }}
+              >
+                Open the order<MS name="arrow_forward" size={15} />
+              </Link>
+            </>
+          )}
+        </div>
       )}
 
       {/* Cash on delivery: a per-cafe opt-in, offered on pickup and delivery both -
@@ -2008,7 +2116,15 @@ export default function CartPage() {
               onClick={() => {
                 const p = pendingCashfree;
                 setPendingCashfree(null);
-                if (p) launchCashfreeCheckout(p.data, p.orderUrl);
+                // Un-awaited and uncaught, this was the worst button in the app: if
+                // the SDK failed to load, the modal was already dismissed, so the
+                // rejection went nowhere and the customer just watched the screen
+                // return to the cart. Their order existed the whole time.
+                if (p) {
+                  setStrandedOrderUrl(p.orderUrl);
+                  launchCashfree(p.data, p.orderUrl)
+                    .catch(e => setError(e instanceof Error ? e.message : 'Payment could not be started.'));
+                }
               }}
               style={{ display: 'block', width: '100%', marginTop: 18, background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', border: 'none', borderRadius: 14, padding: '13px', fontSize: 15, fontWeight: 800, cursor: 'pointer' }}
             >

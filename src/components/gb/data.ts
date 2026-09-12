@@ -67,17 +67,6 @@ export const CATEGORIES: GbCategory[] = [
   { label: 'Maggi', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/raydee/menu/cheese-maggi.png', query: 'maggi' },
 ];
 
-export interface GbNotif {
-  icon: string; iconColor: string; iconBg: string; title: string; body: string; time: string;
-  unread?: boolean; group: 'Today' | 'Earlier';
-}
-export const NOTIFICATIONS: GbNotif[] = [
-  { group: 'Today', icon: 'restaurant', iconColor: 'var(--gb-primary)', iconBg: '#F3D9C8', title: 'Your order is being prepared', body: "The Raydee Cafe · pickup at 9:45 AM. We'll ping you when it's ready.", time: '2 min ago', unread: true },
-  { group: 'Today', icon: 'local_offer', iconColor: 'var(--gb-gold)', iconBg: '#EDE4D6', title: '20% off your next cold coffee', body: 'Valid at The Raydee Cafe till Sunday. Tap to view.', time: '3 hours ago' },
-  { group: 'Earlier', icon: 'check_circle', iconColor: 'var(--gb-green)', iconBg: '#DFEAD9', title: 'Order picked up', body: 'Classic Cold Coffee from The Raydee Cafe. Enjoy!', time: '28 Jun' },
-  { group: 'Earlier', icon: 'workspace_premium', iconColor: '#720DB5', iconBg: '#EAE0F2', title: 'Try Grabbit Gold free for 7 days', body: 'Priority pickup & member-only prices.', time: '24 Jun' },
-];
-
 export const USER = {
   name: 'Aditi Rao',
   first: 'Aditi',

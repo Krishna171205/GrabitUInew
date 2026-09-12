@@ -9,6 +9,7 @@ import { downloadReceipt } from '@/components/gb/receipt';
 import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
+import { resumePayment, PENDING_ORDER_KEY } from '@/lib/cashfree';
 
 function stepIndex(s: GrabbitOrderStatus): number {
   const map: Record<GrabbitOrderStatus, number> = {
@@ -34,6 +35,28 @@ function cafeRowDeliverySub(status: string, distanceKm: number | null | undefine
   if (status === 'delivered') return distanceKm != null ? `${distanceKm} km · delivered` : 'Delivered';
   if (status === 'failed') return distanceKm != null ? `${distanceKm} km · delivery not completed` : 'Delivery not completed';
   return distanceKm != null ? `${distanceKm} km away · bringing it to you` : 'Bringing it to you';
+}
+
+/**
+ * The specific mistake the payment screens exist to prevent.
+ *
+ * A customer told their payment failed reaches for the UPI app they just used, finds our
+ * payee sitting in its history, and pays it directly. That money arrives with no checkout
+ * session attached, so it cannot be matched to any order: Cashfree refunds it days later
+ * and the customer is left having paid for an order that was never placed. It is how
+ * order 2693 lost Rs. 410, and no retry button on its own stops someone who has already
+ * decided the app is broken. Naming the mistake is what stops it.
+ */
+function PayHereOnlyNote({ style }: { style?: React.CSSProperties }) {
+  return (
+    <div style={{ display: 'flex', gap: 9, alignItems: 'flex-start', padding: '11px 13px', background: '#FDF3E0', border: '1px solid #F0DFBE', borderRadius: 13, textAlign: 'left', ...style }}>
+      <MS name="info" size={17} color="#9A6400" />
+      <div style={{ fontSize: 12.5, lineHeight: 1.45, color: '#7A5200', fontWeight: 600 }}>
+        Please pay only from here. A payment sent straight from your UPI app can&apos;t be
+        linked to this order, so it gets refunded instead of placing it.
+      </div>
+    </div>
+  );
 }
 
 type NodeState = 'done' | 'current' | 'upcoming';
@@ -77,6 +100,15 @@ export default function OrderPage() {
   // stop implying an imminent auto-redirect and offer a manual check + support.
   const [pendingTooLong, setPendingTooLong] = useState(false);
   const [manualChecking, setManualChecking] = useState(false);
+  // What Cashfree says became of the customer's last payment attempt, when the order
+  // itself is still pending. A declined attempt leaves the order ACTIVE (and so
+  // retriable) for ~30 minutes, so this is the only thing that can tell the customer
+  // their payment failed before that expires. See OrderController#verifyPayment.
+  const [lastAttempt, setLastAttempt] = useState<{ status: string; reason: string } | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
+  // Read by the verify poll, which lives in an effect that deliberately does not
+  // re-subscribe when the order changes.
+  const awaitingPayment = useRef(false);
   // The order carries the cafe's name but not where it is, and there is no
   // single-cafe endpoint. The list is two rows today and the browser already has
   // it from the screens before this one.
@@ -108,6 +140,8 @@ export default function OrderPage() {
     if (!order) return;
     if (order.payment_method === 'online' && order.payment_status !== 'paid') return;
     clearCart();
+    // The cart offers to resume an unpaid order; this one is paid, so drop the stash.
+    sessionStorage.removeItem(PENDING_ORDER_KEY);
     sessionStorage.removeItem('grabbit_slot');
     sessionStorage.removeItem('grabbit_table');
     sessionStorage.removeItem('grabbit_notes');
@@ -137,8 +171,14 @@ export default function OrderPage() {
     const refresh = (isPoll: boolean) =>
       fetch(`/api/proxy/grabit/orders/${id}?t=${encodeURIComponent(token)}`)
         .then(r => {
+          // Only an actual authorization verdict means the order isn't theirs. Any
+          // other non-ok (a 502 while the API restarts, a dropped connection, a
+          // gateway blip) used to land here too and pin the customer on "You don't
+          // have access to this order" for good - the 60s poll below would recover
+          // the data but nothing ever cleared the flag. Leave the screen as it is
+          // and let the next poll sort it out.
           if (r.status === 401 || r.status === 403) { setDenied(true); return null; }
-          if (!r.ok) { setDenied(true); return null; }
+          if (!r.ok) return null;
           return r.json();
         })
         .then(d => { if (d) setOrder(d); if (!isPoll) setLoading(false); })
@@ -151,11 +191,18 @@ export default function OrderPage() {
     // Without this the cafe's POS can sit blind for minutes on an order that is already
     // paid, which defeats the point of pre-ordering. Backend ignores the call unless the
     // order is genuinely online+pending, so a refresh or remount costs nothing.
-    // Fire-and-forget: refresh() below renders whatever the truth turns out to be.
-    fetch(`/api/proxy/grabit/orders/${id}/verify-payment?t=${encodeURIComponent(token)}`, { method: 'POST' })
-      .catch(() => { /* cron remains the backstop */ })
-      .finally(() => refresh(true));
+    //
+    // The response also carries last_attempt when the order is still pending because
+    // the customer's last attempt was declined or abandoned - the only way this page
+    // learns that, since the order itself stays pending and retriable for ~30 minutes.
+    const verify = () =>
+      fetch(`/api/proxy/grabit/orders/${id}/verify-payment?t=${encodeURIComponent(token)}`, { method: 'POST' })
+        .then(r => (r.ok ? r.json() : null))
+        .then(d => { setLastAttempt(d?.last_attempt ?? null); })
+        .catch(() => { /* cron remains the backstop */ })
+        .finally(() => refresh(true));
 
+    verify();
     refresh(false);
 
     // Pass the per-order token so magic-link visitors (no cookie) still get live
@@ -174,6 +221,14 @@ export default function OrderPage() {
     ];
     const onEvent = () => refresh(true);
     eventTypes.forEach(type => stream.addEventListener(type, onEvent));
+
+    // Cashfree now tells the backend about a declined or abandoned attempt the moment
+    // it happens, and the backend relays it here. refresh() would only re-read our own
+    // database, which still says "pending" (deliberately - the order stays payable), so
+    // this has to verify against Cashfree to learn what actually went wrong. This is the
+    // path that gets a customer from "verifying your payment" to "payment failed, retry"
+    // without them touching anything or waiting for the next poll.
+    stream.addEventListener('PAYMENT_ATTEMPT_FAILED', () => { verify(); });
     // Do NOT close() on error: native EventSource auto-reconnects with backoff and
     // resends Last-Event-ID (server replays missed events). Closing here would kill
     // that and silently degrade to polling. On reconnect, refetch to reconcile.
@@ -182,13 +237,33 @@ export default function OrderPage() {
     // Reconciliation remains the source of correctness after reconnects/deploys.
     const poll = setInterval(() => refresh(true), 60000);
 
+    // refresh() only re-reads our own database, which says "pending" for the entire
+    // ~30 minutes Cashfree keeps a declined order ACTIVE. Only verify() asks Cashfree
+    // what actually happened, so a customer whose payment just failed needs this to
+    // find out - 5s for the first two minutes, which is the window a failure lands in.
+    // After that the 60s poll, SSE and the manual check below take over, so a tab left
+    // open overnight is not sitting on Cashfree's rate limit.
+    let verifyTicks = 0;
+    const verifyPoll = setInterval(() => {
+      if (!awaitingPayment.current || document.visibilityState !== 'visible') return;
+      if (++verifyTicks > 24) { clearInterval(verifyPoll); return; }
+      verify();
+    }, 5000);
+
     // Mobile browsers throttle/suspend timers and the SSE connection while the tab
     // is backgrounded (screen locked, app-switched away) - exactly the window during
     // which the order is most likely to actually complete. Without this, a customer
     // reopening the tab keeps looking at whatever state it froze on until the next
     // tick fires, which may be a long time after they're already looking at the
     // screen. Force a reconcile the moment the page is visible again.
-    const onVisible = () => { if (document.visibilityState === 'visible') refresh(true); };
+    //
+    // While payment is outstanding this has to be verify(), not refresh(): coming back
+    // from the UPI app is the single most likely moment for the customer to have just
+    // been declined, and our own database will not know that for another half hour.
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (awaitingPayment.current) verify(); else refresh(true);
+    };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('pageshow', onVisible);
 
@@ -196,6 +271,7 @@ export default function OrderPage() {
       eventTypes.forEach(type => stream.removeEventListener(type, onEvent));
       stream.close();
       clearInterval(poll);
+      clearInterval(verifyPoll);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('pageshow', onVisible);
     };
@@ -204,7 +280,8 @@ export default function OrderPage() {
   // Starts counting the moment we're actually showing "pending" to this customer,
   // not from mount - a customer who lands here already paid never sees it at all.
   useEffect(() => {
-    if (order?.payment_method !== 'online' || order?.payment_status !== 'pending') {
+    awaitingPayment.current = order?.payment_method === 'online' && order?.payment_status === 'pending';
+    if (!awaitingPayment.current) {
       setPendingTooLong(false);
       return;
     }
@@ -212,12 +289,37 @@ export default function OrderPage() {
     return () => clearTimeout(timer);
   }, [order?.payment_method, order?.payment_status]);
 
+  /**
+   * Pay for THIS order again, rather than sending the customer back to the cart.
+   *
+   * The cart is the wrong instrument here. It lives in localStorage, it holds one
+   * cafe at a time, and a WhatsApp link opens in WhatsApp's own in-app browser -
+   * a different storage jar entirely, where the cart is empty and there is no
+   * session. "Retry payment" would have dropped them on an empty cart.
+   *
+   * The order already carries the exact items, variations, add-ons, offer and
+   * total, and the backend will mint a fresh Cashfree session for any unpaid
+   * order (reCreatePaymentSession refuses only a PAID one) authorised by the
+   * per-order access token this page already holds. So retrying needs no cart, no
+   * login, and cannot drift from what the customer originally ordered.
+   */
+  const [retrying, setRetrying] = useState(false);
+  const retryPayment = async () => {
+    setRetryError(null);
+    setRetrying(true);
+    const err = await resumePayment(order!.id, token, `/${slug}/order/${id}?t=${encodeURIComponent(token)}`);
+    // No else branch: on success the browser is already navigating to Cashfree.
+    if (err) { setRetryError(err); setRetrying(false); }
+  };
+
   // Same verify+refresh the page already does automatically on landing, exposed as
   // a manual retry for the "still stuck" fallback below - re-polls Cashfree
   // server-to-server rather than trusting anything client-side.
   const checkNow = () => {
     setManualChecking(true);
     fetch(`/api/proxy/grabit/orders/${id}/verify-payment?t=${encodeURIComponent(token)}`, { method: 'POST' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { setLastAttempt(d?.last_attempt ?? null); })
       .catch(() => {})
       .finally(() =>
         fetch(`/api/proxy/grabit/orders/${id}?t=${encodeURIComponent(token)}`)
@@ -230,7 +332,24 @@ export default function OrderPage() {
   const center = { display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: 'var(--gb-muted)', fontSize: 16, background: 'var(--gb-surface)' } as const;
   if (loading) return <div style={center}>Loading…</div>;
   if (denied) return <div style={center}>You don&apos;t have access to this order</div>;
-  if (!order) return <div style={center}>Order not found</div>;
+  // Reached when the very first load didn't come back - almost always a blip, not a
+  // missing order, and telling a customer who just paid that their order does not
+  // exist is the single most alarming thing this screen could say. The poll behind
+  // this recovers on its own; say so, and give them a button rather than a verdict.
+  if (!order) {
+    return (
+      <div style={{ ...center, flexDirection: 'column', gap: 14, padding: '0 32px', textAlign: 'center' }}>
+        <div>We couldn&apos;t load this order just now. Your order and any payment are safe.</div>
+        <button
+          onClick={() => location.reload()}
+          style={{ border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14, fontWeight: 800, padding: '11px 24px', borderRadius: 999, cursor: 'pointer' }}
+        >
+          Try again
+        </button>
+        <a href="mailto:hello@unifiednexgrade.com" style={{ fontSize: 13, fontWeight: 700, color: 'var(--gb-primary)' }}>Contact us</a>
+      </div>
+    );
+  }
 
   // Support link on the failed/pending screens: the WhatsApp Business number is
   // template-only outbound messaging (order updates), nobody is watching for
@@ -315,24 +434,45 @@ export default function OrderPage() {
   // payment. Counter orders have no online payment step and start confirmed, so
   // only online orders need this gate; pending/failed here is the real order state
   // (see OrderService.create + PaymentReconciliationService), not a client guess.
-  if (order.payment_method === 'online' && order.payment_status === 'failed') {
+  //
+  // Two different facts reach this screen. payment_status === 'failed' is the order
+  // itself being over, which Cashfree only reports once its ~30 minute order TTL
+  // expires. lastAttempt is the verdict on the attempt the customer just made, which
+  // is final within seconds - and until we showed it, a declined customer (sometimes
+  // already debited) watched a "verifying your payment" spinner for that entire half
+  // hour with no idea anything had gone wrong. The order deliberately stays pending
+  // and retriable underneath; this only stops the screen from lying about it.
+  const attemptOver = order.payment_status === 'pending' && lastAttempt !== null;
+  // USER_DROPPED/CANCELLED means they closed the checkout, not that a payment broke.
+  // No money moved, so promising them a refund would be its own small lie.
+  const abandoned = lastAttempt?.status === 'USER_DROPPED' || lastAttempt?.status === 'CANCELLED';
+  if (order.payment_method === 'online' && (order.payment_status === 'failed' || attemptOver)) {
     return (
       <div style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: 32 }}>
         <div style={{ background: 'linear-gradient(158deg,#9E2A2B 0%,#C13B3C 100%)', paddingTop: 'calc(32px + env(safe-area-inset-top))', paddingLeft: 20, paddingRight: 20, paddingBottom: 26, color: '#fff', textAlign: 'center' }}>
           <div style={{ width: 50, height: 50, borderRadius: '50%', background: 'rgba(255,255,255,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
             <MS name="close" size={26} color="#fff" />
           </div>
-          <div className="gb-serif" style={{ fontSize: 21, fontWeight: 500, marginTop: 12 }}>Payment failed</div>
+          <div className="gb-serif" style={{ fontSize: 21, fontWeight: 500, marginTop: 12 }}>
+            {abandoned ? 'Payment not completed' : 'Payment failed'}
+          </div>
           <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.82)', fontWeight: 500, marginTop: 3 }}>
-            Your order wasn&apos;t placed. If any amount was debited, it&apos;s auto-refunded within 5-7 business days.
+            {abandoned
+              ? "You closed the payment before it went through, so nothing was charged. Your cart is still saved."
+              : "Your order wasn't placed. If any amount was debited, it's auto-refunded within 5-7 business days."}
           </div>
         </div>
+        <PayHereOnlyNote style={{ margin: '14px 16px 0' }} />
         <button
-          onClick={() => router.replace(`/${slug}/cart`)}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '16px 16px 0', border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14.5, fontWeight: 800, padding: 13, borderRadius: 13, cursor: 'pointer', boxShadow: '0 10px 20px -10px rgba(177,90,50,.6)' }}
+          onClick={retryPayment}
+          disabled={retrying}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '12px 16px 0', border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14.5, fontWeight: 800, padding: 13, borderRadius: 13, cursor: retrying ? 'default' : 'pointer', opacity: retrying ? 0.7 : 1, boxShadow: '0 10px 20px -10px rgba(177,90,50,.6)' }}
         >
-          Retry payment<MS name="arrow_forward" size={17} />
+          {retrying ? 'Starting payment…' : <>Retry payment<MS name="arrow_forward" size={17} /></>}
         </button>
+        {retryError && (
+          <div style={{ margin: '10px 16px 0', color: 'var(--gb-danger)', fontSize: 13, fontWeight: 600, textAlign: 'center' }}>{retryError}</div>
+        )}
         <a
           href={supportEmailUrl}
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '10px 16px 0', border: '1.5px solid #EEE4D6', background: '#fff', color: 'var(--gb-ink)', fontSize: 14, fontWeight: 700, padding: 12, borderRadius: 13, textDecoration: 'none' }}
@@ -371,6 +511,7 @@ export default function OrderPage() {
           <span className="gb-pulse-ring" style={{ display: 'inline-block', width: 34, height: 34, marginTop: 18, borderRadius: '50%', border: '3px solid var(--gb-line-3)', borderTopColor: 'var(--gb-primary)' }} />
           {pendingTooLong && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', marginTop: 22 }}>
+              <PayHereOnlyNote />
               <button
                 onClick={checkNow}
                 disabled={manualChecking}

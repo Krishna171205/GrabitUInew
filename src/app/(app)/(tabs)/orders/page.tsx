@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MS, NavSpacer } from '@/components/gb/kit';
 import { inr } from '@/components/gb/format';
-import { isRealOrder } from '@/components/gb/orders';
+import { isRealOrder, isAwaitingPayment } from '@/components/gb/orders';
 import type { RealCafe } from '@/components/gb/cards';
 import { useCart } from '@/store/cart';
 
@@ -23,11 +23,10 @@ interface Order {
   delivery?: { status?: string | null; charge?: number | null } | null;
 }
 
-// A pending online checkout never reaches here at all - isRealOrder drops it
-// before this runs. A failed one does reach here (see isRealOrder) - and
-// markFailed only ever touches payment_status, never order.status (which stays
-// stuck at 'pending' forever - see OrderRepository), so it needs its own check
-// here or it would misread as still active.
+// A failed online order reaches here (see isRealOrder) - and markFailed only ever
+// touches payment_status, never order.status (which stays stuck at 'pending'
+// forever - see OrderRepository), so it needs its own check here or it would
+// misread as still active.
 function isActive(o: Order) {
   if (o.payment_method === 'online' && o.payment_status === 'failed') return false;
   return o.status !== 'completed' && o.status !== 'cancelled';
@@ -37,6 +36,10 @@ function statusLabel(o: Order): { text: string; color: string; bg: string; icon:
   const delivering = !!o.delivery;
   if (o.payment_method === 'online' && o.payment_status === 'failed')
     return { text: 'Payment failed', color: 'var(--gb-danger)', bg: '#FDECEA', icon: 'error' };
+  // Started, not paid for. The card links to the order screen, which is where the
+  // customer finds out whether their payment was declined or simply never finished.
+  if (o.payment_method === 'online' && o.payment_status === 'pending')
+    return { text: 'Payment not completed', color: '#9A6400', bg: '#FDF3E0', icon: 'error' };
   switch (o.status) {
     case 'pending': return { text: 'Awaiting confirmation', color: 'var(--gb-muted-2)', bg: 'var(--gb-surface)', icon: 'schedule' };
     case 'new_order': case 'confirmed': return { text: 'Confirmed', color: 'var(--gb-green)', bg: '#E9F5EC', icon: 'check_circle' };
@@ -178,19 +181,29 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [cafes, setCafes] = useState<RealCafe[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
+    // An empty list and a failed request are not the same thing. Swallowing the
+    // error here rendered "No active orders right now" at a customer whose orders
+    // exist perfectly well and whose request just hit a restarting API - the most
+    // alarming possible way to say "we couldn't reach the server".
     Promise.all([
-      fetch('/api/proxy/grabit/orders/mine').then((r) => (r.ok ? r.json() : [])),
+      fetch('/api/proxy/grabit/orders/mine').then((r) => { if (!r.ok) throw new Error('orders'); return r.json(); }),
       fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/cafes`).then((r) => (r.ok ? r.json() : [])),
     ])
-      .then(([o, c]) => { setOrders(o); setCafes(c); })
+      .then(([o, c]) => { setOrders(o); setCafes(c); setLoadFailed(false); })
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
   }, []);
 
   const cafeById = new Map(cafes.map((c) => [c.id, c]));
   const realOrders = orders.filter(isRealOrder);
-  const active = realOrders.filter(isActive);
+  // Unpaid checkouts are not history, but they are the customer's only route back
+  // to the order screen that explains a declined payment - so they lead Active,
+  // newest first, rather than being filtered out of the app entirely.
+  const awaitingPayment = orders.filter(isAwaitingPayment);
+  const active = [...awaitingPayment, ...realOrders.filter(isActive)];
   const past = realOrders.filter((o) => !isActive(o));
   const q = query.trim().toLowerCase();
   const matchesQuery = (o: Order) => {
@@ -233,6 +246,18 @@ export default function OrdersPage() {
       <div style={{ padding: '18px 16px 0' }}>
         {loading ? (
           <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--gb-muted)', fontSize: 13.5, fontWeight: 600 }}>Loading…</div>
+        ) : loadFailed ? (
+          <div style={{ padding: '24px 0', textAlign: 'center' }}>
+            <div style={{ color: 'var(--gb-muted)', fontSize: 13.5, fontWeight: 600 }}>
+              Couldn&apos;t load your orders. They&apos;re safe - this is a connection problem.
+            </div>
+            <button
+              onClick={() => location.reload()}
+              style={{ marginTop: 14, border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 13.5, fontWeight: 800, padding: '10px 22px', borderRadius: 999, cursor: 'pointer' }}
+            >
+              Try again
+            </button>
+          </div>
         ) : shown.length === 0 ? (
           <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--gb-muted)', fontSize: 13.5, fontWeight: 600 }}>
             {q ? 'No orders match your search.' : tab === 'active' ? 'No active orders right now.' : 'No past orders yet.'}
