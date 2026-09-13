@@ -10,9 +10,11 @@ export const dynamic = 'force-dynamic';
 
 export function GET() {
   const buildId = process.env.NEXT_PUBLIC_BUILD_ID ?? 'dev';
+  const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? '';
   const body = `// build ${buildId}
 const SHELL_CACHE = 'grabbit-shell-${buildId}';
 const STATIC_CACHE = 'grabbit-static-${buildId}';
+const VAPID_PUBLIC_KEY = ${JSON.stringify(vapidPublicKey)};
 
 // Take over immediately rather than waiting for every existing tab/web-clip to
 // close on its own - a home-screen web clip can sit open for days, so "wait for
@@ -68,6 +70,68 @@ self.addEventListener('fetch', (event) => {
       }
     })());
   }
+});
+
+// The one path that reaches a home-screen web clip while it is fully suspended -
+// push delivery is OS-level, independent of whether this page's own JS is
+// running at all. A visible notification is not optional: Push subscriptions are
+// userVisibleOnly, and a push that never surfaces one risks the browser revoking
+// the permission outright.
+self.addEventListener('push', (event) => {
+  let data = { title: 'Grabbit updated', body: 'Tap to get the latest version.' };
+  try {
+    if (event.data) data = { ...data, ...event.data.json() };
+  } catch {}
+  event.waitUntil((async () => {
+    await self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: 'grabbit-update',
+    });
+    // Best-effort: warm the shell cache now, so the customer's next open is
+    // already fresh even before the browser gets around to swapping this worker
+    // out for whatever build sent the push.
+    try {
+      const cache = await caches.open(SHELL_CACHE);
+      const res = await fetch('/');
+      if (res.ok) cache.put('/', res.clone());
+    } catch {}
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (clients.length > 0) await clients[0].focus();
+    else await self.clients.openWindow('/');
+  })());
+});
+
+function urlBase64ToUint8Array(base64) {
+  const padding = '='.repeat((4 - (base64.length % 4)) % 4);
+  const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+
+// A push subscription can be invalidated and silently replaced by the browser
+// (key rotation, long dormancy) - the old endpoint just stops working with no
+// error the page would ever see, since this fires on the worker, not any open
+// page. Re-subscribe and tell the backend about the new one right here.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  if (!VAPID_PUBLIC_KEY) return;
+  event.waitUntil((async () => {
+    const sub = await self.registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+    });
+    await fetch('/api/proxy/grabit/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sub.toJSON()),
+    });
+  })());
 });
 `;
   return new NextResponse(body, {

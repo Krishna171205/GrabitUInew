@@ -10,6 +10,7 @@
  * may not navigate again for days.
  */
 import { useEffect } from 'react';
+import { subscribeToPush } from '@/lib/push';
 
 /** Flows where a reload would cost the customer money or an order. */
 const NEVER_RELOAD = /\/(cart|checkout|order|wallet)(\/|$)/;
@@ -29,6 +30,14 @@ export function RegisterServiceWorker() {
     // of the one file whose freshness this entire mechanism depends on.
     navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
       if (cancelled) return;
+
+      // Already granted from a previous visit - resync silently every load rather
+      // than only at the moment permission was first asked (EnablePushPrompt).
+      // subscribe() with an unchanged key is idempotent (returns the existing
+      // subscription), so this is cheap even when nothing has changed.
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        subscribeToPush(reg).catch(() => {});
+      }
 
       // The spec-guaranteed check is "on navigation, at most every 24h" - too
       // slow for a web clip that can sit frozen for days. .update() is cheap (one

@@ -40,6 +40,11 @@ pipeline {
         // these render the meta-tag method so a DNS change is not required.
         NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION = ''
         NEXT_PUBLIC_BING_SITE_VERIFICATION = ''
+        // A VAPID public key is meant to be public (it's how a push service
+        // verifies WE hold the matching private key, not a secret in itself) -
+        // same reasoning as NEXT_PUBLIC_SENTRY_DSN above. The private key lives
+        // only in preorderservice's env (GRABIT_VAPID_PRIVATE_KEY), never here.
+        NEXT_PUBLIC_VAPID_PUBLIC_KEY = 'BFqXRTDfQAUW_XnFCzSrFmrOMqGZ3V_aSh3RIYOY_cKmueZruD__smZz64dElfGzOOBIwsm1T11URuIa0AMbqh0'
     }
 
     stages {

@@ -5,6 +5,7 @@ import './globals.css';
 import { SeoScripts } from '@/components/SEOScripts';
 import { Analytics } from '@/components/Analytics';
 import { RegisterServiceWorker } from '@/components/gb/RegisterServiceWorker';
+import { EnablePushPrompt } from '@/components/gb/EnablePushPrompt';
 import AnimatedFavicon from '@/components/cup3d/AnimatedFavicon';
 import { SITE_URL, SITE_NAME, DESCRIPTION } from '@/lib/seo';
 
@@ -173,6 +174,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <Analytics />
         <RegisterServiceWorker />
+        <EnablePushPrompt />
         <AnimatedFavicon />
       </body>
     </html>
