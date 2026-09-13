@@ -693,7 +693,10 @@ export default function OrderPage() {
             )}
           </>
         ) : (
-          <TimelineNode state={idx >= 2 ? (idx >= 3 ? 'done' : 'current') : 'upcoming'} icon="shopping_bag" title="Ready for pickup" sub="We'll ping you, skip the queue" last />
+          <>
+            <TimelineNode state={idx >= 2 ? (idx >= 3 ? 'done' : 'current') : 'upcoming'} icon="shopping_bag" title="Ready for pickup" sub="We'll ping you, skip the queue" />
+            <TimelineNode state={idx >= 3 ? 'done' : 'upcoming'} icon="task_alt" title="Handed over" sub="Collected at the counter" last />
+          </>
         )}
       </div>
 
