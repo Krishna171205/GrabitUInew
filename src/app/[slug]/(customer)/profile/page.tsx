@@ -10,6 +10,7 @@ import type { LoyaltyBalance } from '@/lib/loyalty';
 import { TopBar, Card, Button, Icon } from '@/components/ui/kit';
 import { GeneratedAvatar } from '@/components/gb/GeneratedAvatar';
 import { useBackTo } from '@/lib/useBackTo';
+import { apiJsonOr } from '@/lib/api';
 
 interface TopItem {
   menu_item_id: number;
@@ -42,11 +43,11 @@ export default function ProfilePage() {
 
     Promise.all([
       fetch('/api/proxy/grabit/auth/me'),
-      fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/menu/${slug}`)
+      apiJsonOr<{ cafe?: { id?: number; name?: string } }>(`/api/grabit/menu/${slug}`, {}),
     ])
-      .then(([meRes, menuRes]) => {
+      .then(([meRes, menu]) => {
         if (meRes.status === 401) { router.replace(`/login?next=/${slug}/profile`); throw new Error('unauth'); }
-        return Promise.all([meRes.json(), menuRes.json()]);
+        return Promise.all([meRes.json(), menu]);
       })
       .then(([meData, menuData]) => {
         setName(meData.name ?? '');

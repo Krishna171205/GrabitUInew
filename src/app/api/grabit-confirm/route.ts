@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
+import { apiFetch } from '@/lib/api';
 
 // Server-side-only route, INTERNAL_SECRET is never exposed to the client.
 // This route sits between the frontend and the Express /recharge/confirm endpoint,
@@ -35,19 +36,28 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Server misconfiguration' }, { status: 500 });
   }
 
-  const expressUrl = `${process.env.NEXT_PUBLIC_API_URL}/api/grabit/wallet/recharge/confirm`;
-
-  const res = await fetch(expressUrl, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-internal-secret': secret,
-    },
-    body: JSON.stringify({
-      rechargeId: body.rechargeId,
-      cashfreeOrderId: body.cashfreeOrderId,
-    }),
-  });
+  let res: Response;
+  try {
+    // 20s: this confirms a wallet recharge against Cashfree, so the API may be waiting on
+    // Cashfree itself (which it bounds at 15s of its own).
+    res = await apiFetch('/api/grabit/wallet/recharge/confirm', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-secret': secret,
+      },
+      body: JSON.stringify({
+        rechargeId: body.rechargeId,
+        cashfreeOrderId: body.cashfreeOrderId,
+      }),
+      timeoutMs: 20_000,
+    });
+  } catch {
+    // Money path: say plainly that the result is unknown rather than throwing an HTML
+    // error page at the browser. The recharge may still have been credited, and the
+    // wallet page reads the real balance on its next load.
+    return NextResponse.json({ error: 'Could not reach the server' }, { status: 504 });
+  }
 
   const data = await res.json().catch(() => ({ error: 'Invalid response from API' }));
   return NextResponse.json(data, { status: res.status });

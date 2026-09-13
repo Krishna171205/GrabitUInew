@@ -38,7 +38,28 @@ async function proxyRequest(req: NextRequest, pathParts: string[], method: strin
 
   const body = ['POST', 'PATCH'].includes(method) ? await req.text() : undefined;
 
-  const res = await fetch(url, { method, headers, body });
+  // Every client-component call in this app arrives here, so this one fetch is the
+  // outbound call for ~98 of them. It had no timeout: an API that accepted the connection
+  // and then stopped answering held this route open, and the browser's own fetch waited on
+  // it with nothing to cancel it. Bounding it here bounds all of them at once.
+  //
+  // 30s rather than the API's own 15s: that 15s is what the API allows ITS dependencies
+  // (Cashfree and the SMS provider), so a legitimate order-create can spend that long
+  // downstream and still owe us a response afterwards. This is the outer bound, not a
+  // duplicate of the inner one.
+  let res: Response;
+  try {
+    res = await fetch(url, { method, headers, body, signal: AbortSignal.timeout(30_000) });
+  } catch (e) {
+    // Nothing came back at all: timed out, refused, DNS. Previously this threw out of the
+    // route handler and Next answered with its own 500 page, so a client component doing
+    // `r.ok ? r.json() : null` got an HTML body where it expected JSON.
+    const timedOut = e instanceof DOMException && e.name === 'TimeoutError';
+    return NextResponse.json(
+      { error: timedOut ? 'Upstream timed out' : 'Upstream unavailable' },
+      { status: timedOut ? 504 : 502 },
+    );
+  }
   // Null-body statuses (204/205/304): the Response constructor throws if a body
   // is passed alongside one of these, so forward status with no body untouched.
   if (res.status === 204 || res.status === 205 || res.status === 304) {

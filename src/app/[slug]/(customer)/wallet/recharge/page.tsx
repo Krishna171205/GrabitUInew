@@ -7,6 +7,7 @@ import { formatPaise } from '@/lib/utils';
 import type { GrabbitWallet } from '@gradient365/gradient-commons';
 import { WALLET_SLABS } from '@gradient365/gradient-commons';
 import { TopBar, Button } from '@/components/ui/kit';
+import { apiJsonOr } from '@/lib/api';
 
 type WalletSlab = { readonly amountPaise: number; readonly bonusPaise: number; readonly expiryDays: number };
 
@@ -36,8 +37,7 @@ export default function RechargePage() {
       (() => {
         const cached = sessionStorage.getItem(`grabbit_cafe_id_${slug}`);
         if (cached) return Promise.resolve(Number(cached));
-        return fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/menu/${slug}`)
-          .then(r => r.json())
+        return apiJsonOr<{ cafe?: { id?: number } }>(`/api/grabit/menu/${slug}`, {})
           .then(d => {
             const id = d.cafe?.id ?? null;
             if (id) sessionStorage.setItem(`grabbit_cafe_id_${slug}`, String(id));

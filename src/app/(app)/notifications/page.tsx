@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MS, TopBar, Eyebrow } from '@/components/gb/kit';
 import type { RealCafe } from '@/components/gb/cards';
+import { apiJsonOr } from '@/lib/api';
 
 /**
  * Built from the customer's own orders.
@@ -107,7 +108,7 @@ export default function NotificationsPage() {
   useEffect(() => {
     Promise.all([
       fetch('/api/proxy/grabit/orders/mine').then(r => { if (!r.ok) throw new Error('orders'); return r.json(); }),
-      fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/cafes`).then(r => (r.ok ? r.json() : [])),
+      apiJsonOr<RealCafe[]>('/api/grabit/cafes', []),
     ])
       .then(([orders, cafes]: [Order[], RealCafe[]]) => {
         const byId = new Map(cafes.map(c => [c.id, c]));
