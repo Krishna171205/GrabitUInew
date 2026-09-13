@@ -10,6 +10,7 @@
 import type { MetadataRoute } from 'next';
 import { SITE_URL, INDEXED_ROUTES, canonicalUrl, sitemapDate } from '@/lib/seo';
 import { GUIDES } from '@/content/guides';
+import { apiJsonOr } from '@/lib/api';
 
 export const revalidate = 86400; // regenerate once per day
 
@@ -25,14 +26,8 @@ const PRIORITY: Record<string, { priority: number; changeFrequency: MetadataRout
 const DEFAULT_PRIORITY = { priority: 0.3, changeFrequency: 'monthly' as const };
 
 async function getCafeSlugs(): Promise<string[]> {
-  try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/cafes`, { next: { revalidate: 3600 } });
-    if (!res.ok) return [];
-    const cafes: { slug?: string }[] = await res.json();
-    return cafes.map((c) => c.slug).filter((s): s is string => !!s);
-  } catch {
-    return [];
-  }
+  const cafes = await apiJsonOr<{ slug?: string }[]>('/api/grabit/cafes', [], { next: { revalidate: 3600 } });
+  return cafes.map((c) => c.slug).filter((s): s is string => !!s);
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

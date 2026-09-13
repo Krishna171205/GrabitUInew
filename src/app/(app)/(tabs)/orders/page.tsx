@@ -7,6 +7,7 @@ import { inr } from '@/components/gb/format';
 import { isRealOrder, isAwaitingPayment } from '@/components/gb/orders';
 import type { RealCafe } from '@/components/gb/cards';
 import { useCart } from '@/store/cart';
+import { apiJsonOr } from '@/lib/api';
 
 interface OrderItem {
   id: number; menu_item_id: number; menu_item_name: string; quantity: number; unit_price: number;
@@ -190,7 +191,7 @@ export default function OrdersPage() {
     // alarming possible way to say "we couldn't reach the server".
     Promise.all([
       fetch('/api/proxy/grabit/orders/mine').then((r) => { if (!r.ok) throw new Error('orders'); return r.json(); }),
-      fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/cafes`).then((r) => (r.ok ? r.json() : [])),
+      apiJsonOr<RealCafe[]>('/api/grabit/cafes', []),
     ])
       .then(([o, c]) => { setOrders(o); setCafes(c); setLoadFailed(false); })
       .catch(() => setLoadFailed(true))

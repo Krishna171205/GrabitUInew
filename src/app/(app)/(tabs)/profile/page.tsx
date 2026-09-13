@@ -9,6 +9,7 @@ import { isRealOrder } from '@/components/gb/orders';
 import { StreakCard } from '@/components/gb/StreakCard';
 import type { RealCafe } from '@/components/gb/cards';
 import type { StreakView } from '@/types/grabbit';
+import { apiJsonOr } from '@/lib/api';
 
 interface Me { customerId: number; name: string | null; email: string | null; phone: string; avatar_url: string | null; }
 interface OrderView { status: string; payment_method: string; payment_status: string; total_amount: number; created_at: string; }
@@ -62,7 +63,7 @@ export default function ProfilePage() {
   useEffect(() => {
     Promise.all([
       fetch('/api/proxy/grabit/auth/me').then((r) => (r.ok ? r.json() : null)),
-      fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/cafes`).then((r) => (r.ok ? r.json() : [])),
+      apiJsonOr<RealCafe[]>('/api/grabit/cafes', []),
     ]).then(([meData, cafes]: [Me | null, RealCafe[]]) => {
       if (meData) { setMe(meData); setName(meData.name ?? ''); setEmail(meData.email ?? ''); }
       const cafe = cafes[0];

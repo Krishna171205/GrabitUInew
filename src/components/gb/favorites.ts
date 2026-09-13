@@ -7,6 +7,7 @@
  */
 import { useEffect } from 'react';
 import { create } from 'zustand';
+import { apiJsonOr } from '@/lib/api';
 
 const KEY = 'grabbit_favorite_cafes';
 
@@ -65,9 +66,7 @@ export const useSavedCafes = create<SavedCafesState>((set, get) => ({
       // Lift bookmarks made before login (or before this was server-backed).
       const pending = readLocal().filter((s) => !slugs.includes(s));
       if (pending.length) {
-        const all: CafeRef[] = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/cafes`)
-          .then((r) => (r.ok ? r.json() : []))
-          .catch(() => []);
+        const all = await apiJsonOr<CafeRef[]>('/api/grabit/cafes', []);
         for (const slug of pending) {
           const cafe = all.find((c) => c.slug === slug);
           if (!cafe) continue;

@@ -4,6 +4,7 @@ import LandingFooter from '@/components/landing/LandingFooter';
 import { type RealCafe } from '@/components/gb/cards';
 import { SITE_URL, canonicalUrl, cafeSchema, breadcrumbList, safeJsonLd, type CafeSeoInput } from '@/lib/seo';
 import CafeListing from './CafeListing';
+import { apiJsonOr } from '@/lib/api';
 
 export const metadata: Metadata = {
   title: 'Cafes on Grabbit | LetsGrabbit — Cafe Pre-order Platform',
@@ -13,25 +14,9 @@ export const metadata: Metadata = {
 };
 
 async function getCafes(): Promise<RealCafe[]> {
-  // Without this guard, a missing NEXT_PUBLIC_API_URL produces the malformed URL
-  // "undefined/api/grabit/cafes". A real absolute URL that never responds is bounded by
-  // the AbortSignal below - but Next's own fetch instrumentation for `next: {revalidate}`
-  // does not honor that signal for a malformed URL during `next build`'s static
-  // generation: the promise never settles at all, confirmed by reproducing it locally
-  // (fetch started, never resolved or rejected) against the exact env this repo's CI runs
-  // with, where the var is genuinely unset. Not relying on a signal here; not calling
-  // fetch at all is what actually bounds it.
-  if (!process.env.NEXT_PUBLIC_API_URL) return [];
-  try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/cafes`, {
-      next: { revalidate: 300 },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) return [];
-    return res.json();
-  } catch {
-    return [];
-  }
+  // The missing-env guard and the timeout both live in apiFetch now; see the comment
+  // there for why the env check has to happen before fetch is called rather than after.
+  return apiJsonOr<RealCafe[]>('/api/grabit/cafes', [], { next: { revalidate: 300 } });
 }
 
 export default async function CafesPage() {

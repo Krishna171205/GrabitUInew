@@ -9,6 +9,7 @@ import { LocationHeader } from '@/components/gb/LocationHeader';
 import { HeroCupWatermark } from '@/components/gb/HeroCupWatermark';
 import { CafesNearYou } from '@/components/gb/CafesNearYou';
 import { POPULAR, CATEGORIES } from '@/components/gb/data';
+import { apiJsonOr, authHeader } from '@/lib/api';
 
 // ponytail: feature flag, re-enable when ready
 const POPULAR_NEAR_YOU_ENABLED = false;
@@ -16,28 +17,16 @@ const POPULAR_NEAR_YOU_ENABLED = false;
 interface Me { name: string | null; phone: string | null; avatar_url: string | null; }
 
 async function getCafeStatus(slug: string): Promise<{ acceptingOrders: boolean; reopensAt: string | null } | undefined> {
-  try {
-    if (!process.env.NEXT_PUBLIC_API_URL) return undefined;
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/cafes/${slug}/status`, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) return undefined;
-    const d = await res.json();
-    return { acceptingOrders: d.acceptingOrders !== false, reopensAt: d.reopensAt ?? null };
-  } catch { return undefined; }
+  const d = await apiJsonOr<{ acceptingOrders?: boolean; reopensAt?: string | null } | null>(
+    `/api/grabit/cafes/${slug}/status`, null, { cache: 'no-store' });
+  if (!d) return undefined;
+  return { acceptingOrders: d.acceptingOrders !== false, reopensAt: d.reopensAt ?? null };
 }
 
 // Real, live cafés — honest data, no fabricated marketplace stats.
 async function getCafes(): Promise<RealCafe[]> {
   try {
-    // See the matching guard + comment in src/app/cafes/page.tsx: a missing
-    // NEXT_PUBLIC_API_URL produces a malformed URL that Next's build-time fetch
-    // instrumentation hangs on indefinitely rather than rejecting, signal or not.
-    if (!process.env.NEXT_PUBLIC_API_URL) return [];
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/cafes`, {
-      next: { revalidate: 300 },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) return [];
-    const cafes: RealCafe[] = await res.json();
+    const cafes = await apiJsonOr<RealCafe[]>('/api/grabit/cafes', [], { next: { revalidate: 300 } });
     // Status is fetched fresh per cafe (not cached with the list) so the "Open now"/"Closed"
     // badge and colour render correct on first paint, no client-side flash after mount.
     const statuses = await Promise.all(cafes.map((c) => getCafeStatus(c.slug)));
@@ -46,11 +35,7 @@ async function getCafes(): Promise<RealCafe[]> {
 }
 
 async function getMe(token: string): Promise<Me | null> {
-  try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/auth/me`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
-    if (!res.ok) return null;
-    return res.json();
-  } catch { return null; }
+  return apiJsonOr<Me | null>('/api/grabit/auth/me', null, { headers: authHeader(token), cache: 'no-store' });
 }
 
 /**
@@ -61,14 +46,11 @@ async function getMe(token: string): Promise<Me | null> {
  * contract, and just takes whichever address that puts first.
  */
 async function getDefaultAddress(token: string): Promise<{ label: string; shortText: string } | null> {
-  try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/addresses`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
-    if (!res.ok) return null;
-    const rows: { label: string; line1: string; line2: string | null; formatted_address: string | null }[] = await res.json();
-    const a = rows[0];
-    if (!a) return null;
-    return { label: a.label, shortText: [a.line1, a.line2].filter(Boolean).join(', ') || a.formatted_address || a.label };
-  } catch { return null; }
+  const rows = await apiJsonOr<{ label: string; line1: string; line2: string | null; formatted_address: string | null }[]>(
+    '/api/grabit/addresses', [], { headers: authHeader(token), cache: 'no-store' });
+  const a = rows[0];
+  if (!a) return null;
+  return { label: a.label, shortText: [a.line1, a.line2].filter(Boolean).join(', ') || a.formatted_address || a.label };
 }
 
 // Hero: design uses 60px top to clear the status bar; we clear the real notch instead.

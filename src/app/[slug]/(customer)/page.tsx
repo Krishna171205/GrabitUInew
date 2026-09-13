@@ -4,32 +4,43 @@ import Link from 'next/link';
 import MenuClient from './MenuClient';
 import { MS } from '@/components/gb/kit';
 import { SITE_NAME, canonicalUrl, cafeSchema, breadcrumbList, safeJsonLd, type CafeSeoInput } from '@/lib/seo';
+import { apiJson, apiJsonOr, authHeader, ApiError } from '@/lib/api';
+import type { GrabbitCafe, GrabbitMenuItem, GrabbitMenuAddon, GrabbitMenuVariation, GrabbitMenuOptionGroup } from '@gradient365/gradient-commons';
 
-async function getCafeMenu(slug: string) {
+/**
+ * The menu endpoint's payload. Mirrors MenuClient's own Props, which is where every one
+ * of these fields ends up; `res.json()` used to hand this back as `any`, so nothing
+ * checked that the page and the component agreed on it.
+ */
+type CafeMenuResponse = {
+  cafe: (GrabbitCafe & { avg_rating?: number | null; review_count?: number }) | null;
+  error?: string;
+  items: (GrabbitMenuItem & { highly_reordered?: boolean })[];
+  addons: GrabbitMenuAddon[];
+  variations: GrabbitMenuVariation[];
+  option_groups: GrabbitMenuOptionGroup[];
+};
+
+async function getCafeMenu(slug: string): Promise<CafeMenuResponse> {
   try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/menu/${slug}`, {
-      next: { revalidate: 300 }
-    });
-    // A 404 means this slug genuinely has no cafe; anything else that isn't ok
-    // (500, timeout upstream, etc.) is a server problem, not a missing cafe -
-    // the empty state needs to tell those two apart so "try again" only shows
-    // when trying again could actually help.
-    if (!res.ok) return { cafe: null, error: res.status === 404 ? 'not_found' : 'server_error', items: [], addons: [], variations: [], option_groups: [] };
-    return res.json();
-  } catch {
-    return { cafe: null, error: 'server_error', items: [], addons: [], variations: [], option_groups: [] };
+    return await apiJson<CafeMenuResponse>(`/api/grabit/menu/${slug}`, { next: { revalidate: 300 } });
+  } catch (e) {
+    // A 404 means this slug genuinely has no cafe; anything else (500, a timeout, the
+    // API unreachable) is a server problem, not a missing cafe. The empty state needs to
+    // tell those two apart so "try again" only shows when trying again could help.
+    // ApiError carries the status for exactly this, and uses 0 when no response arrived.
+    const notFound = e instanceof ApiError && e.status === 404;
+    return { cafe: null, error: notFound ? 'not_found' : 'server_error', items: [], addons: [], variations: [], option_groups: [] };
   }
 }
 
 // Fetched fresh (not cached with the menu) so the page renders open/closed correct on
 // first paint — no client-side flip after mount.
 async function getCafeStatus(slug: string): Promise<{ acceptingOrders: boolean; reopensAt: string | null } | undefined> {
-  try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/cafes/${slug}/status`, { cache: 'no-store' });
-    if (!res.ok) return undefined;
-    const d = await res.json();
-    return { acceptingOrders: d.acceptingOrders !== false, reopensAt: d.reopensAt ?? null };
-  } catch { return undefined; }
+  const d = await apiJsonOr<{ acceptingOrders?: boolean; reopensAt?: string | null } | null>(
+    `/api/grabit/cafes/${slug}/status`, null, { cache: 'no-store' });
+  if (!d) return undefined;
+  return { acceptingOrders: d.acceptingOrders !== false, reopensAt: d.reopensAt ?? null };
 }
 
 // Public, and fresh rather than cached with the menu: an offer that just ended must
@@ -39,47 +50,26 @@ async function getCafeStatus(slug: string): Promise<{ acceptingOrders: boolean; 
 // incentive to sign up), since the server independently re-checks eligibility at
 // checkout regardless of what this listing showed (see OfferService.listActiveForSlug).
 async function getOffers(slug: string, token: string | null) {
-  try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/offers/${slug}`, {
-      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
-      cache: 'no-store',
-    });
-    if (!res.ok) return [];
-    return res.json();
-  } catch { return []; }
+  return apiJsonOr(`/api/grabit/offers/${slug}`, [], {
+    headers: authHeader(token ?? undefined),
+    cache: 'no-store',
+  });
 }
 
 async function getTopItems(cafeId: number, token: string) {
-  try {
-    const res = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/api/grabit/orders/top-items?cafeId=${cafeId}`,
-      { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }
-    );
-    if (!res.ok) return [];
-    return res.json();
-  } catch { return []; }
+  return apiJsonOr(`/api/grabit/orders/top-items?cafeId=${cafeId}`, [],
+    { headers: authHeader(token), cache: 'no-store' });
 }
 
 async function getFavorites(cafeId: number, token: string) {
-  try {
-    const res = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/api/grabit/favorites?cafeId=${cafeId}`,
-      { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }
-    );
-    if (!res.ok) return [];
-    return res.json();
-  } catch { return []; }
+  return apiJsonOr(`/api/grabit/favorites?cafeId=${cafeId}`, [],
+    { headers: authHeader(token), cache: 'no-store' });
 }
 
 async function getCustomerProfile(token: string) {
-  try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` }, cache: 'no-store'
-    });
-    if (!res.ok) return { name: null, isProfileComplete: false };
-    const d = await res.json();
-    return { name: d.name ?? null, isProfileComplete: !!(d.name && d.email) };
-  } catch { return { name: null, isProfileComplete: false }; }
+  const d = await apiJsonOr<{ name?: string | null; email?: string | null } | null>(
+    '/api/grabit/auth/me', null, { headers: authHeader(token), cache: 'no-store' });
+  return { name: d?.name ?? null, isProfileComplete: !!(d?.name && d?.email) };
 }
 
 /**

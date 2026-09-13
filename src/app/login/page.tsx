@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MS } from '@/components/gb/kit';
 import GrabbitCup3D from '@/components/cup3d/GrabbitCup3D';
+import { apiJson, apiJsonOr, ApiError } from '@/lib/api';
 
 type Step = 'phone' | 'otp';
 type Mode = 'login' | 'signup';
@@ -41,20 +42,30 @@ function LoginForm() {
     setLoading(true); setError(''); setOtpError(false);
     try {
       if (mode === 'login') {
-        const existsRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/auth/customer-exists?phone=${phone}`);
-        const existsData = await existsRes.json();
-        if (existsRes.ok && !existsData.exists) {
+        // Falls back to `exists: true` so a failed check sends the OTP anyway, which is
+        // what the old `existsRes.ok &&` guard did: never strand a real customer on
+        // "no account" because this lookup timed out.
+        const existsData = await apiJsonOr<{ exists?: boolean }>(
+          `/api/grabit/auth/customer-exists?phone=${phone}`, { exists: true });
+        if (!existsData.exists) {
           setLoading(false);
           setShowNoAccount(true);
           return;
         }
       }
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/auth/send-otp`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, type: 'customer' }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
+      // 20s, not the module default: this one waits on the SMS provider, and the API
+      // allows its own outbound calls 15s before giving up.
+      try {
+        await apiJson('/api/grabit/auth/send-otp', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, type: 'customer' }),
+          timeoutMs: 20_000,
+        });
+      } catch (e) {
+        // The API's own message when it sent one. A timeout reads as
+        // "Timed out after 20000ms", which is not something to show a customer.
+        throw new Error(e instanceof ApiError && e.body?.error ? e.body.error : 'Failed to send OTP');
+      }
       setSends((n) => n + 1);
       setStep('otp');
     } catch (e) {

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatPaise } from '@/lib/utils';
 import { TopBar, Card } from '@/components/ui/kit';
+import { apiJsonOr } from '@/lib/api';
 
 interface ReferralData {
   referralCode: string;
@@ -30,8 +31,7 @@ export default function ReferralPage() {
       (() => {
         const cached = sessionStorage.getItem(`grabbit_cafe_id_${slug}`);
         if (cached) return Promise.resolve(Number(cached));
-        return fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/menu/${slug}`)
-          .then(r => r.json())
+        return apiJsonOr<{ cafe?: { id?: number } }>(`/api/grabit/menu/${slug}`, {})
           .then(d => {
             const id = d.cafe?.id ?? null;
             if (id) sessionStorage.setItem(`grabbit_cafe_id_${slug}`, String(id));

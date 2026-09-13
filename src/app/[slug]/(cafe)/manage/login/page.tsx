@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Button, GrabbitLogo } from '@/components/ui/kit';
+import { apiJson, ApiError } from '@/lib/api';
 
 type Step = 'phone' | 'otp';
 
@@ -18,13 +19,18 @@ export default function StaffLoginPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/auth/send-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, type: 'staff', slug }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to send OTP');
+      // 20s, not the module default: this one waits on the SMS provider, and the API
+      // allows its own outbound calls 15s before giving up.
+      try {
+        await apiJson('/api/grabit/auth/send-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, type: 'staff', slug }),
+          timeoutMs: 20_000,
+        });
+      } catch (e) {
+        throw new Error(e instanceof ApiError && e.body?.error ? e.body.error : 'Failed to send OTP');
+      }
       setStep('otp');
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Something went wrong');

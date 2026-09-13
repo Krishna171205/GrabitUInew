@@ -16,6 +16,12 @@ export interface GrabbitCafe {
   closing_time: string;
   is_active: boolean;
   image_url: string | null;
+  /**
+   * The wide banner, as opposed to image_url's thumbnail. The cafe page has always read
+   * this for its OpenGraph image and the API has always returned it; it was missing here
+   * and went unnoticed because that payload was typed `any` on the way in.
+   */
+  cover_url?: string | null;
 }
 
 export interface GrabbitMenuItem {
