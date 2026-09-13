@@ -1,0 +1,72 @@
+'use client';
+/**
+ * Registers /sw.js and reloads once a new deploy's worker takes over.
+ *
+ * Replaces the old fetch-and-compare-buildId approach (UpdateOnResume): a real
+ * service worker gets its update check for free from the browser (it refetches
+ * and byte-compares the script on every navigation, at minimum every 24h even
+ * without one), instead of us reimplementing that by hand. The nudges below just
+ * make that check happen sooner than "eventually" for a home-screen web clip that
+ * may not navigate again for days.
+ */
+import { useEffect } from 'react';
+
+/** Flows where a reload would cost the customer money or an order. */
+const NEVER_RELOAD = /\/(cart|checkout|order|wallet)(\/|$)/;
+
+const NUDGE_INTERVAL_MS = 3 * 60_000;
+
+export function RegisterServiceWorker() {
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+
+    let cancelled = false;
+    let reloaded = false;
+    let cleanup: (() => void) | undefined;
+
+    // updateViaCache: 'none' - belt and braces alongside sw.js's own Cache-Control:
+    // no-cache, so nothing between here and the origin can hand back a stale copy
+    // of the one file whose freshness this entire mechanism depends on.
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
+      if (cancelled) return;
+
+      // The spec-guaranteed check is "on navigation, at most every 24h" - too
+      // slow for a web clip that can sit frozen for days. .update() is cheap (one
+      // conditional GET of the worker script), so ask for it eagerly whenever the
+      // app has any sign of life at all.
+      const nudge = () => { if (document.visibilityState === 'visible') reg.update(); };
+      document.addEventListener('visibilitychange', nudge);
+      window.addEventListener('focus', nudge);
+      window.addEventListener('pageshow', nudge);
+      const interval = setInterval(nudge, NUDGE_INTERVAL_MS);
+
+      cleanup = () => {
+        document.removeEventListener('visibilitychange', nudge);
+        window.removeEventListener('focus', nudge);
+        window.removeEventListener('pageshow', nudge);
+        clearInterval(interval);
+      };
+    });
+
+    // Fires once the moment a newly-activated worker starts controlling this
+    // page. It has already taken over fetches by then, so this reload is purely
+    // to get the currently-running (old) JS off the page - not on a sensitive
+    // flow, where the reload would otherwise cost the customer an order or a
+    // payment already in flight.
+    const onControllerChange = () => {
+      if (reloaded) return;
+      if (NEVER_RELOAD.test(window.location.pathname)) return;
+      reloaded = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+    };
+  }, []);
+
+  return null;
+}

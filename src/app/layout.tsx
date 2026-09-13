@@ -4,7 +4,7 @@ import localFont from 'next/font/local';
 import './globals.css';
 import { SeoScripts } from '@/components/SEOScripts';
 import { Analytics } from '@/components/Analytics';
-import { UpdateOnResume } from '@/components/gb/UpdateOnResume';
+import { RegisterServiceWorker } from '@/components/gb/RegisterServiceWorker';
 import AnimatedFavicon from '@/components/cup3d/AnimatedFavicon';
 import { SITE_URL, SITE_NAME, DESCRIPTION } from '@/lib/seo';
 
@@ -105,6 +105,14 @@ export const metadata: Metadata = {
     icon: [{ url: '/favicon-icon.png', sizes: '315x315', type: 'image/png' }],
     apple: [{ url: '/favicon-icon.png', sizes: '315x315' }],
   },
+  // Without this, "Add to Home Screen" on iOS just bookmarks the page into
+  // ordinary Safari - no standalone window, no home-screen icon under this
+  // title. manifest.ts covers Android's own install prompt the same way.
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: SITE_NAME,
+  },
   verification: {
     ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
       ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
@@ -164,7 +172,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <Analytics />
-        <UpdateOnResume />
+        <RegisterServiceWorker />
         <AnimatedFavicon />
       </body>
     </html>
