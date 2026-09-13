@@ -74,7 +74,13 @@ j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNo
         // Microsoft Clarity: heatmaps + session recordings. Separate concern from
         // GTM/GA4 (which track named events, not raw clicks/scroll/attention), so
         // it's gated on its own env var rather than piggybacking on GTM_ID.
-        <Script id="clarity" strategy="afterInteractive">
+        //
+        // id must NOT be "clarity": an element with id="clarity" and no matching
+        // name is auto-exposed as window.clarity per the HTML spec's named-access-
+        // on-window behavior, clobbering the actual queue function this snippet
+        // assigns to window.clarity below - Clarity looked installed (script tag
+        // present, 200 response) but never actually recorded anything, silently.
+        <Script id="ms-clarity" strategy="afterInteractive">
           {`(function(c,l,a,r,i,t,y){
 c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
 t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
