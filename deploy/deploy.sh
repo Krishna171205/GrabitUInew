@@ -71,6 +71,16 @@ nginx -t
 systemctl reload nginx
 echo "flipped to $target($target_port)"
 
+# Wakes every installed home-screen PWA even while fully suspended (push
+# delivery is OS-level, not dependent on the page's own JS running at all) - see
+# preorderservice's InternalPushController/PushSenderService. Best-effort: a
+# failure here does not roll back an otherwise-successful deploy, the app just
+# updates for those users on their next natural resume/reload instead.
+build_id=$(basename "$ARTIFACT_S3" .tar.gz | sed 's/^grabitui-//')
+curl -s -o /dev/null -X POST "https://api.grabit365.com/api/grabit/internal/push/notify-deploy?buildId=$build_id" \
+  -H "X-Internal-Secret: $internal_secret" \
+  || echo "push notify-deploy failed (non-fatal)"
+
 sleep 5
 systemctl stop "grabitui@$active" || true
 systemctl disable "grabitui@$active" >/dev/null 2>&1 || true
