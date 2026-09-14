@@ -66,7 +66,15 @@ pipeline {
                 // Confirmed on grabitui-prod-1: NEXT_PUBLIC_GTM_ID/NEXT_PUBLIC_CLARITY_ID
                 // shipped as a live process.env lookup instead of the literal string, so
                 // both were silently undefined in the browser. Force a clean compile.
-                sh 'rm -rf .next/cache'
+                //
+                // Same reused-workspace problem bit .next/types: `checkout scm` only
+                // touches tracked files, and .next/ is entirely gitignored, so a route
+                // that existed when an EARLIER build (a different branch, or a commit
+                // since removed) last ran `next build` here leaves its generated
+                // .next/types/app/.../route.ts stub behind. The next build - on a commit
+                // that never had that route - fails `tsc --noEmit` on a module that
+                // doesn't exist in this checkout at all. Wipe both.
+                sh 'rm -rf .next/cache .next/types'
 
                 // Typecheck before build, not after: `next build` does its own type check but
                 // only over the module graph it actually bundles, so a broken type in a file
