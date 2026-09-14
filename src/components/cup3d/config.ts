@@ -71,12 +71,19 @@ export const VARIANTS: Record<CupVariant, CupConfig> = {
   },
   // Browser-tab icon: tiny, no shadow (invisible at that size), spins fast enough
   // to read as motion even though it's only sampled a few times a second.
+  //
+  // sway, not a full turn: at 16px a cup silhouette edge-on (or back-facing) is a
+  // thin sliver with no recognisable cup shape at all - a full spin sampled at a
+  // random instant was showing that sliver as often as the front, which read as
+  // a random blob/letter in the tab rather than a cup. Same swing radius as
+  // `spot`, which keeps the wordmark-facing side toward the camera the whole time.
   favicon: {
     camera: 5.6,
     scale: 1.3,
     yOffset: 0,
     tilt: 0,
     secondsPerTurn: 7,
+    sway: 0.35,
     shadowY: -1.33,
     shadowOpacity: 0,
     minHeight: 48,
