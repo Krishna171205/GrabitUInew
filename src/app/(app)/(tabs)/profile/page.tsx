@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Sentry from '@sentry/nextjs';
 import { MS, NavSpacer } from '@/components/gb/kit';
+import { inr } from '@/components/gb/format';
 import { GeneratedAvatar } from '@/components/gb/GeneratedAvatar';
 import { isRealOrder } from '@/components/gb/orders';
 import { StreakCard } from '@/components/gb/StreakCard';
@@ -59,6 +60,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [ordersCount, setOrdersCount] = useState<number | null>(null);
   const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null);
+  const [duesPaise, setDuesPaise] = useState<number | null>(null);
   const [streak, setStreak] = useState<StreakView | null>(null);
   const [favouritesCount, setFavouritesCount] = useState<number | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -94,6 +96,9 @@ export default function ProfilePage() {
         // Loyalty lives at the primary cafe (Omega points are per outlet). Inactive
         // there, or any failure, hides the stat rather than showing a zero that
         // reads as "you earned nothing".
+        // Khata likewise: what this phone owes at the primary cafe. Zero (or any
+        // failure) hides the row - it only earns its place when there is something
+        // to pay.
         if (cafe) {
           fetch(`/api/proxy/grabit/loyalty?cafeId=${cafe.id}`)
             .then((r) => (r.ok ? r.json() : null))
@@ -102,6 +107,13 @@ export default function ProfilePage() {
               setLoyaltyPoints(Number.isFinite(pts) ? pts : null);
             })
             .catch(() => setLoyaltyPoints(null));
+          fetch(`/api/proxy/grabit/credit?customerId=${meData.customerId}&cafeId=${cafe.id}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d: { owed_paise?: number } | null) => {
+              const owed = Number(d?.owed_paise ?? 0);
+              setDuesPaise(Number.isFinite(owed) && owed > 0 ? owed : null);
+            })
+            .catch(() => setDuesPaise(null));
         }
         // Derived server-side over the whole history, in the cafe's timezone: the browser
         // saw only the last 50 orders and judged the week by the device clock.
@@ -301,6 +313,20 @@ export default function ProfilePage() {
           </div>
         )}
       </div>
+
+      {/* dues — only when the primary cafe's tab actually holds money */}
+      {duesPaise !== null && primaryCafe && (
+        <div style={{ margin: '16px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 18, padding: '15px 16px', display: 'flex', alignItems: 'center', gap: 13 }}>
+          <div style={{ width: 44, height: 44, borderRadius: 12, background: '#FDECEA', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+            <MS name="receipt_long" size={23} fill color="var(--gb-danger)" />
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--gb-text)' }}>{inr(duesPaise / 100)} due at {primaryCafe.name}</div>
+            <div style={{ fontSize: 12.5, color: 'var(--gb-muted-2)', fontWeight: 600 }}>Settle your tab in the app</div>
+          </div>
+          <Link href={`/${primaryCafe.slug}/dues`} style={{ background: 'var(--gb-ink)', color: '#fff', fontSize: 12.5, fontWeight: 800, padding: '9px 18px', borderRadius: 11, textDecoration: 'none' }}>Pay</Link>
+        </div>
+      )}
 
       {/* wallet — top-up not live yet */}
       {primaryCafe && (
