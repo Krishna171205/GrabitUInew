@@ -60,7 +60,8 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [ordersCount, setOrdersCount] = useState<number | null>(null);
   const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null);
-  const [duesPaise, setDuesPaise] = useState<number | null>(null);
+  /** The primary cafe's khata line, null when none was ever granted (or it failed to load). */
+  const [credit, setCredit] = useState<{ owedPaise: number; limitPaise: number } | null>(null);
   const [streak, setStreak] = useState<StreakView | null>(null);
   const [favouritesCount, setFavouritesCount] = useState<number | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -96,9 +97,8 @@ export default function ProfilePage() {
         // Loyalty lives at the primary cafe (Omega points are per outlet). Inactive
         // there, or any failure, hides the stat rather than showing a zero that
         // reads as "you earned nothing".
-        // Khata likewise: what this phone owes at the primary cafe. Zero (or any
-        // failure) hides the row - it only earns its place when there is something
-        // to pay.
+        // Khata: the primary cafe's credit line. Only a granted line earns the
+        // block - otherwise the wallet's own "coming soon" stays below.
         if (cafe) {
           fetch(`/api/proxy/grabit/loyalty?cafeId=${cafe.id}`)
             .then((r) => (r.ok ? r.json() : null))
@@ -109,11 +109,16 @@ export default function ProfilePage() {
             .catch(() => setLoyaltyPoints(null));
           fetch(`/api/proxy/grabit/credit?customerId=${meData.customerId}&cafeId=${cafe.id}`)
             .then((r) => (r.ok ? r.json() : null))
-            .then((d: { owed_paise?: number } | null) => {
+            .then((d: { owed_paise?: number; limit_paise?: number } | null) => {
               const owed = Number(d?.owed_paise ?? 0);
-              setDuesPaise(Number.isFinite(owed) && owed > 0 ? owed : null);
+              const limit = Number(d?.limit_paise ?? 0);
+              setCredit(
+                Number.isFinite(owed) && Number.isFinite(limit) && (owed > 0 || limit > 0)
+                  ? { owedPaise: owed, limitPaise: limit }
+                  : null,
+              );
             })
-            .catch(() => setDuesPaise(null));
+            .catch(() => setCredit(null));
         }
         // Derived server-side over the whole history, in the cafe's timezone: the browser
         // saw only the last 50 orders and judged the week by the device clock.
@@ -314,21 +319,10 @@ export default function ProfilePage() {
         )}
       </div>
 
-      {/* dues — only when the primary cafe's tab actually holds money */}
-      {duesPaise !== null && primaryCafe && (
-        <div style={{ margin: '16px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 18, padding: '15px 16px', display: 'flex', alignItems: 'center', gap: 13 }}>
-          <div style={{ width: 44, height: 44, borderRadius: 12, background: '#FDECEA', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-            <MS name="receipt_long" size={23} fill color="var(--gb-danger)" />
-          </div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--gb-text)' }}>{inr(duesPaise / 100)} due at {primaryCafe.name}</div>
-            <div style={{ fontSize: 12.5, color: 'var(--gb-muted-2)', fontWeight: 600 }}>Settle your tab in the app</div>
-          </div>
-          <Link href={`/${primaryCafe.slug}/dues`} style={{ background: 'var(--gb-ink)', color: '#fff', fontSize: 12.5, fontWeight: 800, padding: '9px 18px', borderRadius: 11, textDecoration: 'none' }}>Pay</Link>
-        </div>
-      )}
-
-      {/* wallet — top-up not live yet */}
+      {/* Grabbit Credits is the cafe's khata line: how much credit this phone
+          holds at the primary cafe, what is owed on it, and the way to pay.
+          No granted line (or a failed read) falls back to the wallet's own
+          coming-soon, which is a different facility that genuinely isn't live. */}
       {primaryCafe && (
         <div style={{ margin: '16px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 18, padding: '15px 16px', display: 'flex', alignItems: 'center', gap: 13 }}>
           <div style={{ width: 44, height: 44, borderRadius: 12, background: '#F4EBDF', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
@@ -336,10 +330,23 @@ export default function ProfilePage() {
           </div>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--gb-text)' }}>Grabbit Credits</div>
-            <div style={{ fontSize: 12.5, color: 'var(--gb-muted-2)', fontWeight: 600 }}>Pay from your balance, soon</div>
+            <div style={{ fontSize: 12.5, color: 'var(--gb-muted-2)', fontWeight: 600 }}>
+              {credit
+                ? credit.owedPaise > 0
+                  ? credit.limitPaise > 0
+                    ? `${inr(credit.owedPaise / 100)} due · ${inr(credit.limitPaise / 100)} line`
+                    : `${inr(credit.owedPaise / 100)} due`
+                  : `${inr(credit.limitPaise / 100)} line · all clear`
+                : 'Pay from your balance, soon'}
+            </div>
           </div>
-          {/* Wallet top-up is not live yet, so no Add money entry point. */}
-          <span style={{ border: '1.5px solid var(--gb-line-2)', color: 'var(--gb-muted-2)', fontSize: 12.5, fontWeight: 800, padding: '9px 14px', borderRadius: 11 }}>Coming soon</span>
+          {credit ? (
+            <Link href={`/${primaryCafe.slug}/dues`} style={{ background: 'var(--gb-ink)', color: '#fff', fontSize: 12.5, fontWeight: 800, padding: '9px 18px', borderRadius: 11, textDecoration: 'none' }}>
+              {credit.owedPaise > 0 ? 'Pay' : 'View'}
+            </Link>
+          ) : (
+            <span style={{ border: '1.5px solid var(--gb-line-2)', color: 'var(--gb-muted-2)', fontSize: 12.5, fontWeight: 800, padding: '9px 14px', borderRadius: 11 }}>Coming soon</span>
+          )}
         </div>
       )}
 
