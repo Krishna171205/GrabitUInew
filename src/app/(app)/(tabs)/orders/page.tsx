@@ -146,7 +146,7 @@ function OrderRow({ o, cafeName, cafeSlug, cafeLogo }: { o: Order; cafeName: str
             {/* Where the order was placed: the app, or the cafe counter. POS rows
                 look identical otherwise, and staff ask "was this an app order". */}
             <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--gb-muted-2)' }}>
-              {o.source === 'pos' ? '· Counter' : '· GrabIt'}
+              {o.source === 'pos' ? '· Counter' : '· Grabbit'}
             </span>
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
