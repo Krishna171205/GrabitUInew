@@ -572,10 +572,13 @@ html.lenis, html.lenis body {
   margin: 0 auto;
 }
 /* The nav spans the full width, so it takes the hairline on its top edge only:
-   a boxed border on a full-bleed bar reads as a stray rectangle. */
+   a boxed border on a full-bleed bar reads as a stray rectangle. Nearly opaque,
+   unlike the shared glass: at the shared .72 the scrolling rows showed straight
+   through and collided with the tabs. */
 .gb-app .gb-bottomnav.gb-glass {
   border: none;
-  border-top: 1px solid var(--gb-glass-edge);
+  border-top: 1px solid var(--gb-line-2);
+  background: rgba(255, 251, 243, .94);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 -14px 34px -24px rgba(46,32,25,.5);
 }
 
