@@ -327,7 +327,7 @@ export default function ProfilePage() {
         </Link>
         {loyaltyPoints !== null && (
           <div style={{ flex: 1, textAlign: 'center' }}>
-            <Stat icon="stars" iconColor="#B8860B" iconBg="#FBF3DC" value={fmtPoints(loyaltyPoints)} label="Loyalty pts" color="var(--gb-text)" />
+            <Stat icon="star" iconColor="#B8860B" iconBg="#FBF3DC" value={fmtPoints(loyaltyPoints)} label="Loyalty pts" color="var(--gb-text)" />
           </div>
         )}
       </div>
