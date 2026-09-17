@@ -610,6 +610,10 @@ html.lenis, html.lenis body {
     align-items: start;
   }
   .gb-card-grid > * { margin-left: 0 !important; margin-right: 0 !important; }
+  /* Mobile-first half of .gb-cafe-grid: on phones the cafe lists are one stacked
+     column, and without this the cards below have no gap at all (the desktop grid
+     inside the min-width query never applies). Desktop widens it below. */
+  .gb-cafe-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   /* List rows that become grid cells need to look like cards, since the divider
      that separated them in a column has nothing to separate any more. */
   .gb-row-cards > * {

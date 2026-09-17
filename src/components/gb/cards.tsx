@@ -189,7 +189,7 @@ export function RealCafeCard({
         </div>
 
         {/* Card Body */}
-        <div className="p-4 sm:p-5 flex flex-col gap-1.5">
+        <div className="p-4 sm:p-5 flex flex-col gap-1">
           <h3 className="text-[18px] sm:text-[20px] font-bold text-[#0F172A] tracking-tight leading-snug group-hover:text-[#0055D4] transition-colors" style={{ fontFamily: 'var(--font-ui)' }}>
             {cafe.name}
           </h3>
@@ -204,7 +204,7 @@ export function RealCafeCard({
           )}
 
           {/* Interactive CTA Footnote */}
-          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
+          <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
             <span className="text-[11px] font-bold tracking-wider uppercase text-[#64748B]">
               {open ? 'Available for pickup' : 'Opens tomorrow'}
             </span>
