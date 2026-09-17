@@ -139,8 +139,15 @@ function OrderRow({ o, cafeName, cafeSlug, cafeLogo }: { o: Order; cafeName: str
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 700, color: s.color, background: s.bg, padding: '4px 9px', borderRadius: 999 }}>
-            <MS name={s.icon} size={13} fill />{s.text}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 700, color: s.color, background: s.bg, padding: '4px 9px', borderRadius: 999 }}>
+              <MS name={s.icon} size={13} fill />{s.text}
+            </span>
+            {/* Where the order was placed: the app, or the cafe counter. POS rows
+                look identical otherwise, and staff ask "was this an app order". */}
+            <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--gb-muted-2)' }}>
+              {o.source === 'pos' ? '· Counter' : '· GrabIt'}
+            </span>
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {cafeSlug && (
