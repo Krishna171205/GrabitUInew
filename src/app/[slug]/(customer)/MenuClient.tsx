@@ -610,6 +610,66 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
         </div>
       )}
 
+      {/* search + filter chips, one sticky group at the top of the content so the
+          search bar is the first thing under the offers, and it doesn't scroll away
+          on its own - it used to sit below the favourites and disappear first,
+          leaving no way to search once you'd scrolled a little. */}
+      <div style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--gb-surface)' }}>
+      {/* menu search */}
+      <div style={{ padding: '18px 16px 0' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid #ECE2D4', borderRadius: 'var(--gb-r-sm)', padding: '12px 14px', boxShadow: 'var(--gb-elev-1)' }}>
+          <MS name="search" size={20} color="#B0A08C" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu, flat white, croissant…" style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, color: 'var(--gb-text)', background: 'transparent', fontFamily: 'var(--gb-sans)', fontWeight: 500 }} />
+          {query
+            ? <button type="button" onClick={() => setQuery('')} aria-label="Clear search" style={{ display: 'flex', border: 'none', background: 'none', padding: 0, cursor: 'pointer' }}><MS name="close" size={20} color="#B0A08C" /></button>
+            : <VoiceSearch onResult={setQuery} />}
+        </div>
+      </div>
+
+      {/* filter chips, in the same sticky group as the search bar above.
+          Subcategories share the same row as categories (Zomato-style), with a "+More"
+          chip opening a sheet once there are more than fit on one line.
+          A back button rides along at the start of this row, outside the scrolling
+          chip strip so it can't scroll off sideways with them. Once this group has
+          stuck to the top, it's the only back affordance on screen - the cover
+          photo's own back button (above) has long since scrolled away by then, the
+          reason for having this one at all. */}
+      <div style={{ boxShadow: '0 6px 10px -8px rgba(15,23,42,.35)', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px' }}>
+        <button onClick={() => router.push('/home')} aria-label="Back" style={{ flex: 'none', width: 34, height: 34, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+          <MS name="arrow_back" size={19} color="var(--gb-ink)" />
+        </button>
+        <div className="gb-scroll" style={{ display: 'flex', alignItems: 'center', gap: 9, overflowX: 'auto', flex: 1, minWidth: 0 }}>
+        <button style={chip(sortMode !== 'recommended')} onClick={() => setShowSortSheet(true)} aria-label="Sort and filter menu">
+          <MS name="tune" size={17} color={sortMode !== 'recommended' ? '#fff' : 'var(--gb-primary)'} />Filters
+        </button>
+        <div className="gb-cat-chips">
+        <button style={chip(activeCat === 'all')} onClick={() => { setActiveCat('all'); setActiveSubs(new Set()); }}>All</button>
+        {categoriesPresent.map(c => (
+          <button key={c} style={chip(activeCat === c)} onClick={() => { setActiveCat(c); setActiveSubs(new Set()); }}>{CATEGORY_LABELS[c]}</button>
+        ))}
+        {subsPresent.length > 0 && (
+          <>
+            <span style={{ width: 1, height: 22, background: 'var(--gb-line-3)', flex: 'none' }} />
+            {/* Pick any number at once (Zomato-style) - selected ones sort to the front
+                (orderedSubs) so picking a 4th+ filter never bumps an already-active one
+                out of view behind "+more". */}
+            {orderedSubs.slice(0, VISIBLE_SUBS).map(s => (
+              <button key={s} style={chip(activeSubs.has(s))} onClick={() => toggleSub(s)}>
+                {s}{activeSubs.has(s) && <MS name="close" size={15} />}
+              </button>
+            ))}
+            {orderedSubs.length > VISIBLE_SUBS && (
+              <button style={chip(false)} onClick={() => setShowSubSheet(true)}>
+                +{orderedSubs.length - VISIBLE_SUBS} more<MS name="expand_more" size={16} />
+              </button>
+            )}
+          </>
+        )}
+        </div>
+        </div>
+      </div>
+      </div>
+
       <div style={{ filter: open ? 'none' : 'grayscale(1)' }}>
       {/* greeting + your usuals (returning users) */}
       {isLoggedIn && customerName && (
@@ -719,65 +779,6 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
       </aside>
 
       <div>
-      {/* search + filter chips, one sticky group so the search bar doesn't scroll away
-          on its own - it used to sit above the sticky chip row and disappear first,
-          leaving no way to search once you'd scrolled a little. */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--gb-surface)' }}>
-      {/* menu search */}
-      <div style={{ padding: '18px 16px 0' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid #ECE2D4', borderRadius: 'var(--gb-r-sm)', padding: '12px 14px', boxShadow: 'var(--gb-elev-1)' }}>
-          <MS name="search" size={20} color="#B0A08C" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu, flat white, croissant…" style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, color: 'var(--gb-text)', background: 'transparent', fontFamily: 'var(--gb-sans)', fontWeight: 500 }} />
-          {query
-            ? <button type="button" onClick={() => setQuery('')} aria-label="Clear search" style={{ display: 'flex', border: 'none', background: 'none', padding: 0, cursor: 'pointer' }}><MS name="close" size={20} color="#B0A08C" /></button>
-            : <VoiceSearch onResult={setQuery} />}
-        </div>
-      </div>
-
-      {/* filter chips, in the same sticky group as the search bar above.
-          Subcategories share the same row as categories (Zomato-style), with a "+More"
-          chip opening a sheet once there are more than fit on one line.
-          A back button rides along at the start of this row, outside the scrolling
-          chip strip so it can't scroll off sideways with them. Once this group has
-          stuck to the top, it's the only back affordance on screen - the cover
-          photo's own back button (above) has long since scrolled away by then, the
-          reason for having this one at all. */}
-      <div style={{ boxShadow: '0 6px 10px -8px rgba(15,23,42,.35)', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px' }}>
-        <button onClick={() => router.push('/home')} aria-label="Back" style={{ flex: 'none', width: 34, height: 34, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-          <MS name="arrow_back" size={19} color="var(--gb-ink)" />
-        </button>
-        <div className="gb-scroll" style={{ display: 'flex', alignItems: 'center', gap: 9, overflowX: 'auto', flex: 1, minWidth: 0 }}>
-        <button style={chip(sortMode !== 'recommended')} onClick={() => setShowSortSheet(true)} aria-label="Sort and filter menu">
-          <MS name="tune" size={17} color={sortMode !== 'recommended' ? '#fff' : 'var(--gb-primary)'} />Filters
-        </button>
-        <div className="gb-cat-chips">
-        <button style={chip(activeCat === 'all')} onClick={() => { setActiveCat('all'); setActiveSubs(new Set()); }}>All</button>
-        {categoriesPresent.map(c => (
-          <button key={c} style={chip(activeCat === c)} onClick={() => { setActiveCat(c); setActiveSubs(new Set()); }}>{CATEGORY_LABELS[c]}</button>
-        ))}
-        {subsPresent.length > 0 && (
-          <>
-            <span style={{ width: 1, height: 22, background: 'var(--gb-line-3)', flex: 'none' }} />
-            {/* Pick any number at once (Zomato-style) - selected ones sort to the front
-                (orderedSubs) so picking a 4th+ filter never bumps an already-active one
-                out of view behind "+more". */}
-            {orderedSubs.slice(0, VISIBLE_SUBS).map(s => (
-              <button key={s} style={chip(activeSubs.has(s))} onClick={() => toggleSub(s)}>
-                {s}{activeSubs.has(s) && <MS name="close" size={15} />}
-              </button>
-            ))}
-            {orderedSubs.length > VISIBLE_SUBS && (
-              <button style={chip(false)} onClick={() => setShowSubSheet(true)}>
-                +{orderedSubs.length - VISIBLE_SUBS} more<MS name="expand_more" size={16} />
-              </button>
-            )}
-          </>
-        )}
-        </div>
-        </div>
-      </div>
-      </div>
-
       {/* menu */}
       <div style={{ padding: '6px 16px 0' }}>
         {sections.length === 0 && (
