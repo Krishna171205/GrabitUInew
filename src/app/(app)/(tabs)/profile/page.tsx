@@ -33,6 +33,10 @@ function Stat({ icon, iconColor, iconBg, value, label, color }: { icon: string; 
   );
 }
 
+function fmtPoints(n: number): string {
+  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+}
+
 function MenuRow({ icon, label, href, badge, last }: { icon: string; label: string; href?: string; badge?: string; last?: boolean }) {
   const inner: ReactNode = (
     <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '15px 16px', borderBottom: last ? 'none' : '1px solid #F5EFE6' }}>
@@ -54,6 +58,7 @@ export default function ProfilePage() {
   const [email, setEmail] = useState('');
   const [saving, setSaving] = useState(false);
   const [ordersCount, setOrdersCount] = useState<number | null>(null);
+  const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null);
   const [streak, setStreak] = useState<StreakView | null>(null);
   const [favouritesCount, setFavouritesCount] = useState<number | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -86,6 +91,18 @@ export default function ProfilePage() {
             setOrdersCount(orders.filter(isRealOrder).length);
           })
           .catch(() => setOrdersCount(0));
+        // Loyalty lives at the primary cafe (Omega points are per outlet). Inactive
+        // there, or any failure, hides the stat rather than showing a zero that
+        // reads as "you earned nothing".
+        if (cafe) {
+          fetch(`/api/proxy/grabit/loyalty?cafeId=${cafe.id}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((b: { active?: boolean; points?: number | string } | null) => {
+              const pts = b && b.active ? Number(b.points) : NaN;
+              setLoyaltyPoints(Number.isFinite(pts) ? pts : null);
+            })
+            .catch(() => setLoyaltyPoints(null));
+        }
         // Derived server-side over the whole history, in the cafe's timezone: the browser
         // saw only the last 50 orders and judged the week by the device clock.
         fetch('/api/proxy/grabit/streak/mine')
@@ -275,9 +292,14 @@ export default function ProfilePage() {
         <Link href="/orders" style={{ flex: 1, textAlign: 'center', borderRight: '1px solid var(--gb-line)', textDecoration: 'none' }}>
           <Stat icon="shopping_bag" iconColor="var(--gb-primary)" iconBg="var(--gb-primary-soft)" value={ordersCount === null ? '—' : String(ordersCount)} label="Orders" color="var(--gb-text)" />
         </Link>
-        <Link href="/favourites" style={{ flex: 1, textAlign: 'center', textDecoration: 'none' }}>
+        <Link href="/favourites" style={{ flex: 1, textAlign: 'center', borderRight: loyaltyPoints === null ? 'none' : '1px solid var(--gb-line)', textDecoration: 'none' }}>
           <Stat icon="favorite" iconColor="#F4623A" iconBg="#FFEDE8" value={favouritesCount === null ? '—' : String(favouritesCount)} label="Favourites" color="#F4623A" />
         </Link>
+        {loyaltyPoints !== null && (
+          <div style={{ flex: 1, textAlign: 'center' }}>
+            <Stat icon="stars" iconColor="#B8860B" iconBg="#FBF3DC" value={fmtPoints(loyaltyPoints)} label="Loyalty pts" color="var(--gb-text)" />
+          </div>
+        )}
       </div>
 
       {/* wallet — top-up not live yet */}
