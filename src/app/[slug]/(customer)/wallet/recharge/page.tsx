@@ -45,7 +45,7 @@ export default function RechargePage() {
           });
       })(),
     ])
-      .then(([me, cid]) => { setCustomerId(me.id); setCafeId(cid); })
+      .then(([me, cid]) => { setCustomerId(me.customerId); setCafeId(cid); })
       .catch(() => {});
   }, [slug, router]);
 

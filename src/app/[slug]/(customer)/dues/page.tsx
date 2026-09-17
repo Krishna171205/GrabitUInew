@@ -36,11 +36,11 @@ export default function DuesPage() {
     ])
       .then(async ([me, menu]) => {
         const cid = menu.cafe?.id ?? null;
-        setCustomerId(me.id);
+        setCustomerId(me.customerId);
         setCafeId(cid);
         setCafeName(menu.cafe?.name ?? '');
         if (!cid) { setPhase('error'); setError('Could not load the café.'); return; }
-        const d = await apiJsonOr<DuesData>(`/api/proxy/grabit/credit?customerId=${me.id}&cafeId=${cid}`, { owed_paise: 0, limit_paise: 0, outlet_name: '' });
+        const d = await apiJsonOr<DuesData>(`/api/proxy/grabit/credit?customerId=${me.customerId}&cafeId=${cid}`, { owed_paise: 0, limit_paise: 0, outlet_name: '' });
         setOwedPaise(d.owed_paise ?? 0);
         setAmountRs(d.owed_paise > 0 ? String(d.owed_paise / 100) : '');
         // Back from Cashfree's checkout: verify and settle, never trust the return alone.
