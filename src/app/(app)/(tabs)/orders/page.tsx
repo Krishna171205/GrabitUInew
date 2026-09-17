@@ -17,6 +17,13 @@ interface Order {
   id: number; cafe_id: number; status: string; payment_method: string; payment_status: string;
   total_amount: number; created_at: string; items: OrderItem[];
   /**
+   * "grabit" for app orders, "pos" for counter bills merged in from the POS. POS rows
+   * carry no Grabit id (id is 0, the POS id rides in pos_order_id), no reorder mapping
+   * and no details page - the card hides all three.
+   */
+  source: string;
+  pos_order_id: number | null;
+  /**
    * Present only on delivery orders, which are never collected from the counter.
    * The list endpoint sends a thin version of the leg - status and charge, no
    * address or rider - which is all a card needs. See OrderService's list mapping.
@@ -69,7 +76,10 @@ function OrderRow({ o, cafeName, cafeSlug, cafeLogo }: { o: Order; cafeName: str
   const [menuOpen, setMenuOpen] = useState(false);
   const s = statusLabel(o);
   const initial = cafeName.trim().charAt(0).toUpperCase() || '?';
-  const canReorder = cafeSlug && o.items.length > 0;
+  // Counter bills have no reorder mapping (menu ids don't cross the counter gap).
+  const canReorder = o.source !== 'pos' && cafeSlug && o.items.length > 0;
+  // ...and no details page behind them, so the card itself isn't a link either.
+  const cardHref = o.source !== 'pos' && cafeSlug ? `/${cafeSlug}/order/${o.id}` : null;
 
   // Nested inside the card's Link, so this has to be a button: the card opens the
   // order, this opens the cafe's menu, which is what the label always claimed.
@@ -100,10 +110,9 @@ function OrderRow({ o, cafeName, cafeSlug, cafeLogo }: { o: Order; cafeName: str
     }
   }
 
-  return (
-    <div style={{ background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', marginBottom: 12, overflow: 'hidden', boxShadow: 'var(--gb-elev-2)', position: 'relative' }}>
-      <Link href={cafeSlug ? `/${cafeSlug}/order/${o.id}` : '#'} style={{ display: 'block', padding: '14px 14px 12px' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+  const cardBody = (
+    <>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
           {cafeLogo ? (
             <div style={{ width: 44, height: 44, borderRadius: '50%', flex: 'none', background: '#fff', border: '1px solid var(--gb-line-2)', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -117,7 +126,7 @@ function OrderRow({ o, cafeName, cafeSlug, cafeLogo }: { o: Order; cafeName: str
           <div style={{ flex: 1, minWidth: 0 }}>
             {/* The kebab is positioned absolutely at the top right of the card, so this
                 row keeps its 28px (plus the 12px inset) clear of anything. */}
-            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--gb-text)', paddingRight: cafeSlug ? 30 : 0 }}>{cafeName}</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--gb-text)', paddingRight: cardHref ? 30 : 0 }}>{cafeName}</div>
             <div style={{ fontSize: 12, color: 'var(--gb-muted-2)', fontWeight: 600, marginTop: 3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
               {o.items.map((i) => i.quantity > 1 ? `${i.menu_item_name} ×${i.quantity}` : i.menu_item_name).join(', ')}
             </div>
@@ -146,9 +155,22 @@ function OrderRow({ o, cafeName, cafeSlug, cafeLogo }: { o: Order; cafeName: str
             )}
           </div>
         </div>
-      </Link>
+      </>
+    );
 
-      {cafeSlug && (
+  return (
+    <div style={{ background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', marginBottom: 12, overflow: 'hidden', boxShadow: 'var(--gb-elev-2)', position: 'relative' }}>
+      {cardHref ? (
+        <Link href={cardHref} style={{ display: 'block', padding: '14px 14px 12px' }}>
+          {cardBody}
+        </Link>
+      ) : (
+        <div style={{ display: 'block', padding: '14px 14px 12px' }}>
+          {cardBody}
+        </div>
+      )}
+
+      {cardHref && (
         <>
           <button
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMenuOpen((v) => !v); }}
@@ -267,7 +289,7 @@ export default function OrdersPage() {
           /* One order per row on a phone, a grid of them on a laptop. */
           <div className="gb-card-grid">
             {shown.map((o) => (
-              <OrderRow key={o.id} o={o} cafeName={cafeById.get(o.cafe_id)?.name ?? 'Grabbit'} cafeSlug={cafeById.get(o.cafe_id)?.slug} cafeLogo={cafeById.get(o.cafe_id)?.logo_url} />
+              <OrderRow key={o.source === 'pos' ? `pos-${o.pos_order_id}` : `gb-${o.id}`} o={o} cafeName={cafeById.get(o.cafe_id)?.name ?? 'Grabbit'} cafeSlug={cafeById.get(o.cafe_id)?.slug} cafeLogo={cafeById.get(o.cafe_id)?.logo_url} />
             ))}
           </div>
         )}
