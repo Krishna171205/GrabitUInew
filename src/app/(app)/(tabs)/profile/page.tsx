@@ -60,8 +60,10 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [ordersCount, setOrdersCount] = useState<number | null>(null);
   const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null);
-  /** The primary cafe's khata line, null when none was ever granted (or it failed to load). */
-  const [credit, setCredit] = useState<{ owedPaise: number; limitPaise: number } | null>(null);
+  /** Khata lines with something to show, across every linked cafe (not just the
+      first in the list): usually zero or one, but a regular at two cafes must see
+      both. Empty until the reads land, and empty when nothing is owed anywhere. */
+  const [credits, setCredits] = useState<{ owedPaise: number; limitPaise: number; cafeName: string; cafeSlug: string }[]>([]);
   const [streak, setStreak] = useState<StreakView | null>(null);
   const [favouritesCount, setFavouritesCount] = useState<number | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -94,32 +96,43 @@ export default function ProfilePage() {
             setOrdersCount(orders.filter(isRealOrder).length);
           })
           .catch(() => setOrdersCount(0));
-        // Loyalty lives at the primary cafe (Omega points are per outlet). Inactive
-        // there, or any failure, hides the stat rather than showing a zero that
-        // reads as "you earned nothing".
-        // Khata: the primary cafe's credit line. Only a granted line earns the
-        // block - otherwise the wallet's own "coming soon" stays below.
-        if (cafe) {
-          fetch(`/api/proxy/grabit/loyalty?cafeId=${cafe.id}`)
-            .then((r) => (r.ok ? r.json() : null))
-            .then((b: { active?: boolean; points?: number | string } | null) => {
-              const pts = b && b.active ? Number(b.points) : NaN;
-              setLoyaltyPoints(Number.isFinite(pts) ? pts : null);
-            })
-            .catch(() => setLoyaltyPoints(null));
-          fetch(`/api/proxy/grabit/credit?customerId=${meData.customerId}&cafeId=${cafe.id}`)
-            .then((r) => (r.ok ? r.json() : null))
-            .then((d: { owed_paise?: number; limit_paise?: number } | null) => {
-              const owed = Number(d?.owed_paise ?? 0);
-              const limit = Number(d?.limit_paise ?? 0);
-              setCredit(
-                Number.isFinite(owed) && Number.isFinite(limit) && (owed > 0 || limit > 0)
-                  ? { owedPaise: owed, limitPaise: limit }
-                  : null,
-              );
-            })
-            .catch(() => setCredit(null));
-        }
+        // Loyalty and khata both live per outlet, but the customer doesn't know or
+        // care which cafe is "primary": ask the first few cafes and take the first
+        // live answer. One cafe's empty tab must never hide another's dues, which is
+        // exactly what the old primary-cafe-only reads did.
+        const targets = cafes.slice(0, 8);
+        Promise.all(
+          targets.map((c) =>
+            fetch(`/api/proxy/grabit/loyalty?cafeId=${c.id}`)
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null)
+              .then((b: { active?: boolean; points?: number | string } | null) => ({
+                active: !!b?.active,
+                points: Number(b?.points),
+              })),
+          ),
+        ).then((rows) => {
+          const hit = rows.find((r) => r.active && Number.isFinite(r.points));
+          setLoyaltyPoints(hit ? hit.points : null);
+        });
+        Promise.all(
+          targets.map((c) =>
+            fetch(`/api/proxy/grabit/credit?customerId=${meData.customerId}&cafeId=${c.id}`)
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null)
+              .then((d: { owed_paise?: number; limit_paise?: number } | null) => ({
+                cafe: c,
+                owed: Number(d?.owed_paise ?? 0),
+                limit: Number(d?.limit_paise ?? 0),
+              })),
+          ),
+        ).then((rows) => {
+          setCredits(
+            rows
+              .filter((r) => Number.isFinite(r.owed) && Number.isFinite(r.limit) && (r.owed > 0 || r.limit > 0))
+              .map((r) => ({ owedPaise: r.owed, limitPaise: r.limit, cafeName: r.cafe.name, cafeSlug: r.cafe.slug })),
+          );
+        });
         // Derived server-side over the whole history, in the cafe's timezone: the browser
         // saw only the last 50 orders and judged the week by the device clock.
         fetch('/api/proxy/grabit/streak/mine')
@@ -319,36 +332,42 @@ export default function ProfilePage() {
         )}
       </div>
 
-      {/* Grabbit Credits is the cafe's khata line: how much credit this phone
-          holds at the primary cafe, what is owed on it, and the way to pay.
-          No granted line (or a failed read) falls back to the wallet's own
-          coming-soon, which is a different facility that genuinely isn't live. */}
-      {primaryCafe && (
+      {/* Grabbit Credits is each cafe's khata line: how much credit this phone
+          holds there, what is owed on it, and the way to pay. No granted line
+          anywhere falls back to the wallet's own coming-soon, which is a different
+          facility that genuinely isn't live. */}
+      {primaryCafe && credits.length === 0 && (
         <div style={{ margin: '16px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 18, padding: '15px 16px', display: 'flex', alignItems: 'center', gap: 13 }}>
           <div style={{ width: 44, height: 44, borderRadius: 12, background: '#F4EBDF', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
             <MS name="account_balance_wallet" size={23} fill color="var(--gb-primary)" />
           </div>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--gb-text)' }}>Grabbit Credits</div>
-            <div style={{ fontSize: 12.5, color: 'var(--gb-muted-2)', fontWeight: 600 }}>
-              {credit
-                ? credit.owedPaise > 0
-                  ? credit.limitPaise > 0
-                    ? `${inr(credit.owedPaise / 100)} due · ${inr(credit.limitPaise / 100)} line`
-                    : `${inr(credit.owedPaise / 100)} due`
-                  : `${inr(credit.limitPaise / 100)} line · all clear`
-                : 'Pay from your balance, soon'}
-            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--gb-muted-2)', fontWeight: 600 }}>Pay from your balance, soon</div>
           </div>
-          {credit ? (
-            <Link href={`/${primaryCafe.slug}/dues`} style={{ background: 'var(--gb-ink)', color: '#fff', fontSize: 12.5, fontWeight: 800, padding: '9px 18px', borderRadius: 11, textDecoration: 'none' }}>
-              {credit.owedPaise > 0 ? 'Pay' : 'View'}
-            </Link>
-          ) : (
-            <span style={{ border: '1.5px solid var(--gb-line-2)', color: 'var(--gb-muted-2)', fontSize: 12.5, fontWeight: 800, padding: '9px 14px', borderRadius: 11 }}>Coming soon</span>
-          )}
+          <span style={{ border: '1.5px solid var(--gb-line-2)', color: 'var(--gb-muted-2)', fontSize: 12.5, fontWeight: 800, padding: '9px 14px', borderRadius: 11 }}>Coming soon</span>
         </div>
       )}
+      {credits.map((c) => (
+        <div key={c.cafeSlug} style={{ margin: '16px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 18, padding: '15px 16px', display: 'flex', alignItems: 'center', gap: 13 }}>
+          <div style={{ width: 44, height: 44, borderRadius: 12, background: '#F4EBDF', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+            <MS name="account_balance_wallet" size={23} fill color="var(--gb-primary)" />
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--gb-text)' }}>Grabbit Credits · {c.cafeName}</div>
+            <div style={{ fontSize: 12.5, color: 'var(--gb-muted-2)', fontWeight: 600 }}>
+              {c.owedPaise > 0
+                ? c.limitPaise > 0
+                  ? `${inr(c.owedPaise / 100)} due · ${inr(c.limitPaise / 100)} line`
+                  : `${inr(c.owedPaise / 100)} due`
+                : `${inr(c.limitPaise / 100)} line · all clear`}
+            </div>
+          </div>
+          <Link href={`/${c.cafeSlug}/dues`} style={{ background: 'var(--gb-ink)', color: '#fff', fontSize: 12.5, fontWeight: 800, padding: '9px 18px', borderRadius: 11, textDecoration: 'none' }}>
+            {c.owedPaise > 0 ? 'Pay' : 'View'}
+          </Link>
+        </div>
+      ))}
 
       {/* menu list */}
       <div style={{ margin: '20px 16px 16px', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 18, overflow: 'hidden' }}>
