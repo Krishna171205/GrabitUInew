@@ -1875,35 +1875,37 @@ export default function CartPage() {
             Add {inr(nearMissOffer.min_order_value! - earnedSubtotal)} more to unlock {nearMissOffer.description || nearMissOffer.title}
           </div>
         )}
-        {loyaltyBalance && loyaltyApplied && (
-          <div className="gb-rise-in" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--gb-green)', fontWeight: 700, padding: '4px 0' }}>
-            <span>{loyaltyPreview.pointsUsed} points redeemed</span>
-            <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              -{inr(loyaltyPreview.discount)}
-              <button onClick={() => setRedeemLoyalty(false)} aria-label="Remove points redemption" style={{ display: 'flex', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>
-                <MS name="close" size={14} color="var(--gb-green)" />
-              </button>
-            </span>
-          </div>
-        )}
-        {loyaltyBalance && !loyaltyApplied && (
+        {loyaltyBalance && (loyaltyApplied || loyaltyPreview.discount > 0) && (
           <button
-            onClick={() => loyaltyPreview.discount > 0 && setRedeemLoyalty(true)}
-            disabled={loyaltyPreview.discount === 0}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', background: 'transparent', border: 'none', padding: '4px 0', cursor: loyaltyPreview.discount > 0 ? 'pointer' : 'default', textAlign: 'left' }}
+            onClick={() => setRedeemLoyalty(!loyaltyApplied)}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', background: 'transparent', border: 'none', padding: '4px 0', cursor: 'pointer', textAlign: 'left' }}
           >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: loyaltyPreview.discount > 0 ? '#6E6155' : 'var(--gb-muted)' }}>
-              <MS name="redeem" size={15} color={loyaltyPreview.discount > 0 ? 'var(--gb-green)' : 'var(--gb-muted)'} />
-              {loyaltyPreview.discount > 0
-                ? `Redeem ${loyaltyBalance.points} points`
-                : loyaltyPreview.blockedReason ?? `${loyaltyBalance.points} points - not eligible on this order`}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: loyaltyApplied ? 'var(--gb-green)' : '#6E6155' }}>
+              <MS name="redeem" size={15} color={loyaltyApplied ? 'var(--gb-green)' : 'var(--gb-green)'} />
+              {loyaltyApplied
+                ? `${loyaltyPreview.pointsUsed} points redeemed (-${inr(loyaltyPreview.discount)})`
+                : `Redeem ${loyaltyBalance.points} points`}
             </span>
-            {loyaltyPreview.discount > 0 && (
-              <span style={{ flex: 'none', fontSize: 12.5, fontWeight: 700, color: 'var(--gb-muted)' }}>
-                Tap to redeem
-              </span>
-            )}
+            {/* A checkbox, not a text link: the same on/off control every combo option
+                on this app uses (see CustomizeSheet's Row) - "Tap to redeem" read like a
+                label, not something to interact with. */}
+            <span
+              aria-hidden
+              style={{
+                flex: 'none', width: 20, height: 20, borderRadius: 6, display: 'grid', placeItems: 'center',
+                border: `2px solid ${loyaltyApplied ? 'var(--gb-green)' : 'var(--gb-line-3)'}`,
+                background: loyaltyApplied ? 'var(--gb-green)' : 'transparent',
+              }}
+            >
+              {loyaltyApplied && <MS name="check" size={13} color="#fff" />}
+            </span>
           </button>
+        )}
+        {loyaltyBalance && !loyaltyApplied && loyaltyPreview.discount === 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--gb-muted)', padding: '4px 0' }}>
+            <MS name="redeem" size={15} color="var(--gb-muted)" />
+            {loyaltyPreview.blockedReason ?? `${loyaltyBalance.points} points - not eligible on this order`}
+          </div>
         )}
         <div style={{ height: 1, background: 'var(--gb-line)', margin: '8px 0' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, fontWeight: 800, color: 'var(--gb-text)' }}><span>To pay</span><span>{inr(toPay)}</span></div>
