@@ -671,14 +671,16 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
       </div>
 
       <div style={{ filter: open ? 'none' : 'grayscale(1)' }}>
-      {/* greeting + your usuals (returning users) */}
-      {isLoggedIn && customerName && (
+      {/* greeting + your usuals (returning users) - none of this is a search result, so
+          it has no business sitting above (or burying) whatever the customer actually
+          searched for. Hidden for the duration of an active query. */}
+      {!q && isLoggedIn && customerName && (
         <div style={{ padding: '18px 16px 0' }}>
           <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--gb-primary)' }}>Welcome back</div>
           <div className="gb-serif" style={{ fontSize: 20, fontWeight: 500, marginTop: 2 }}>Hey {customerName}, the usual?</div>
         </div>
       )}
-      {isLoggedIn && liveTopItems.length > 0 && (
+      {!q && isLoggedIn && liveTopItems.length > 0 && (
         <div style={{ padding: '14px 0 4px' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '0 16px', marginBottom: 10 }}>
             <span className="gb-serif" style={{ fontSize: 16, fontWeight: 500 }}>Your usuals</span>
@@ -711,7 +713,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
           </div>
         </div>
       )}
-      {isLoggedIn && favoriteItems.length > 0 && (
+      {!q && isLoggedIn && favoriteItems.length > 0 && (
         <div ref={favSectionRef} style={{ padding: '14px 0 4px' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '0 16px', marginBottom: 10 }}>
             <span className="gb-serif" style={{ fontSize: 16, fontWeight: 500 }}>Your favourites</span>
