@@ -59,7 +59,11 @@ export default function ProfilePage() {
   const [email, setEmail] = useState('');
   const [saving, setSaving] = useState(false);
   const [ordersCount, setOrdersCount] = useState<number | null>(null);
-  const [loyaltyPoints, setLoyaltyPoints] = useState<number | null>(null);
+  /** Loyalty is per-cafe, not pooled — a customer with 50 pts at Cafe A and
+      20 at Cafe B has two separate balances, not 70 to spend anywhere. Keep
+      every cafe with a real balance so the stat tile can show the true total
+      while the breakdown below shows where it actually lives. */
+  const [loyaltyRows, setLoyaltyRows] = useState<{ cafeName: string; cafeSlug: string; points: number }[]>([]);
   /** Khata lines with something to show, across every linked cafe (not just the
       first in the list): usually zero or one, but a regular at two cafes must see
       both. Empty until the reads land, and empty when nothing is owed anywhere. */
@@ -107,13 +111,17 @@ export default function ProfilePage() {
               .then((r) => (r.ok ? r.json() : null))
               .catch(() => null)
               .then((b: { active?: boolean; points?: number | string } | null) => ({
+                cafe: c,
                 active: !!b?.active,
                 points: Number(b?.points),
               })),
           ),
         ).then((rows) => {
-          const hit = rows.find((r) => r.active && Number.isFinite(r.points));
-          setLoyaltyPoints(hit ? hit.points : null);
+          setLoyaltyRows(
+            rows
+              .filter((r) => r.active && Number.isFinite(r.points) && r.points > 0)
+              .map((r) => ({ cafeName: r.cafe.name, cafeSlug: r.cafe.slug, points: r.points })),
+          );
         });
         Promise.all(
           targets.map((c) =>
@@ -322,15 +330,36 @@ export default function ProfilePage() {
         <Link href="/orders" style={{ flex: 1, textAlign: 'center', borderRight: '1px solid var(--gb-line)', textDecoration: 'none' }}>
           <Stat icon="shopping_bag" iconColor="var(--gb-primary)" iconBg="var(--gb-primary-soft)" value={ordersCount === null ? '—' : String(ordersCount)} label="Orders" color="var(--gb-text)" />
         </Link>
-        <Link href="/favourites" style={{ flex: 1, textAlign: 'center', borderRight: loyaltyPoints === null ? 'none' : '1px solid var(--gb-line)', textDecoration: 'none' }}>
+        <Link href="/favourites" style={{ flex: 1, textAlign: 'center', borderRight: loyaltyRows.length === 0 ? 'none' : '1px solid var(--gb-line)', textDecoration: 'none' }}>
           <Stat icon="favorite" iconColor="#F4623A" iconBg="#FFEDE8" value={favouritesCount === null ? '—' : String(favouritesCount)} label="Favourites" color="#F4623A" />
         </Link>
-        {loyaltyPoints !== null && (
+        {loyaltyRows.length > 0 && (
           <div style={{ flex: 1, textAlign: 'center' }}>
-            <Stat icon="star" iconColor="#B8860B" iconBg="#FBF3DC" value={fmtPoints(loyaltyPoints)} label="Loyalty pts" color="var(--gb-text)" />
+            <Stat icon="star" iconColor="#B8860B" iconBg="#FBF3DC" value={fmtPoints(loyaltyRows.reduce((sum, r) => sum + r.points, 0))} label="Loyalty pts" color="var(--gb-text)" />
           </div>
         )}
       </div>
+
+      {/* Points live per cafe, not in one pool — shown only once there's more
+          than one balance to explain, so the common one-cafe case stays as
+          just the stat tile above with nothing extra to read. */}
+      {loyaltyRows.length > 1 && (
+        <div style={{ margin: '16px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 18, padding: '14px 16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+            <MS name="star" size={17} fill color="#B8860B" />
+            <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--gb-text)' }}>Loyalty points by cafe</span>
+          </div>
+          {loyaltyRows.map((r, i) => (
+            <div key={r.cafeSlug} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 0', borderTop: i === 0 ? 'none' : '1px solid #F5EFE6' }}>
+              <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--gb-muted-2)' }}>{r.cafeName}</span>
+              <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--gb-text)' }}>{fmtPoints(r.points)} pts</span>
+            </div>
+          ))}
+          <div style={{ fontSize: 11.5, color: 'var(--gb-muted-2)', fontWeight: 600, marginTop: 8 }}>
+            Points are earned and redeemed per cafe, not shared across them.
+          </div>
+        </div>
+      )}
 
       {/* Grabbit Credits is each cafe's khata line: how much credit this phone
           holds there, what is owed on it, and the way to pay. No granted line
