@@ -34,7 +34,15 @@ export default function AnimatedFavicon() {
       }
       timer = setInterval(() => {
         try {
-          link.href = canvas.toDataURL('image/png');
+          const frame = canvas.toDataURL('image/png');
+          // useGLTF suspends the whole scene until the model downloads and parses,
+          // so the canvas exists (and this loop starts) well before anything is
+          // actually drawn into it - every tick until then encodes to a tiny,
+          // near-empty transparent PNG. Pushing that as the tab icon is what shows
+          // up as a browser's generic fallback glyph instead of the real logo.
+          // Real cup frames run several KB; skip anything under this and keep the
+          // static logo until the first real frame lands.
+          if (frame.length > 2000) link.href = frame;
         } catch {
           // Not ready yet on this tick - next interval will catch it.
         }
