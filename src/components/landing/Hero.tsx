@@ -106,7 +106,7 @@ export default function Hero() {
 
         {/* LAYER 2: VISUAL ARTWORK (Video) */}
         <motion.div
-          className="relative z-20 w-full max-w-[1400px] lg:max-w-[560px] h-[26vh] sm:h-[50vh] lg:h-[32vh] flex items-center justify-center mt-2 lg:mt-2 mb-1 sm:mb-2 lg:mb-2 order-3 lg:order-3"
+          className="relative z-20 w-full max-w-[1400px] h-[40vh] sm:h-[50vh] lg:h-[65vh] flex items-center justify-center mt-2 lg:mt-2 mb-1 sm:mb-2 lg:mb-2 order-3 lg:order-3"
           initial={{ opacity: 0, y: -220, scale: 0.92 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ type: 'spring', stiffness: 120, damping: 15, mass: 0.9, delay: 0.45, opacity: { duration: 0.25, delay: 0.45 } }}
@@ -116,7 +116,11 @@ export default function Hero() {
           <div className="absolute inset-0 bg-[#0055D4]/10 blur-[80px] rounded-[50%] scale-75 -z-10" />
 
           <div
-            className="w-full h-full relative [mask-image:radial-gradient(ellipse_65%_65%_at_50%_50%,black_20%,transparent_80%)] [-webkit-mask-image:radial-gradient(ellipse_65%_65%_at_50%_50%,black_20%,transparent_80%)] lg:[mask-image:radial-gradient(ellipse_60%_300%_at_50%_50%,black_30%,transparent_95%)] lg:[-webkit-mask-image:radial-gradient(ellipse_60%_300%_at_50%_50%,black_30%,transparent_95%)]"
+            className="w-full h-full relative"
+            style={{
+              WebkitMaskImage: 'radial-gradient(ellipse 65% 65% at 50% 50%, black 20%, transparent 80%)',
+              maskImage: 'radial-gradient(ellipse 65% 65% at 50% 50%, black 20%, transparent 80%)',
+            }}
           >
             {/* Gentle continuous float animation on the video element itself */}
             <motion.video
@@ -135,7 +139,7 @@ export default function Hero() {
                 repeat: Infinity,
                 ease: "easeInOut"
               }}
-              className="w-full h-full object-cover object-[50%_60%] lg:object-contain lg:object-center absolute inset-0"
+              className="w-full h-full object-cover object-[50%_60%] absolute inset-0"
             />
           </div>
         </motion.div>
