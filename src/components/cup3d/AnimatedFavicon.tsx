@@ -15,10 +15,6 @@ export default function AnimatedFavicon() {
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (!link) return;
-    const original = link.href;
-
     let cancelled = false;
     let findCanvasFrame: number;
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -33,6 +29,13 @@ export default function AnimatedFavicon() {
         return;
       }
       timer = setInterval(() => {
+        // Re-queried every tick rather than captured once: Next.js swaps in a
+        // brand new <link rel="icon"> element on every client-side route change
+        // (metadata resolves per segment), so a reference grabbed once at mount
+        // goes stale after the first navigation - every write after that lands
+        // on a detached node the tab never shows again, and the icon freezes.
+        const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+        if (!link) return;
         try {
           const frame = canvas.toDataURL('image/png');
           // useGLTF suspends the whole scene until the model downloads and parses,
@@ -54,7 +57,6 @@ export default function AnimatedFavicon() {
       cancelled = true;
       cancelAnimationFrame(findCanvasFrame);
       if (timer) clearInterval(timer);
-      link.href = original;
     };
   }, []);
 
