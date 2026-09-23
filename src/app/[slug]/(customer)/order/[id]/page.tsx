@@ -118,6 +118,12 @@ export default function OrderPage() {
   // tab is open. Held in a ref because the first fetch can resolve before the stream
   // below is even constructed.
   const streamRef = useRef<EventSource | null>(null);
+  // Order pages ride on the public code (GRB-7K4P); old numeric links keep working.
+  const codeParam = /^GRB-[A-Z0-9]{4}$/i.test(id) ? id.toUpperCase() : null;
+  const fetchPath = codeParam ? `/api/proxy/grabit/orders/code/${codeParam}` : `/api/proxy/grabit/orders/${id}`;
+  // Payment verify, retry and the live stream all address the numeric id - resolved
+  // from the loaded order on code URLs, straight from the param otherwise.
+  const numericId = order?.id != null ? String(order.id) : (codeParam ? null : id);
   // The order carries the cafe's name but not where it is, and there is no
   // single-cafe endpoint. The list is two rows today and the browser already has
   // it from the screens before this one.
@@ -178,12 +184,15 @@ export default function OrderPage() {
 
   useEffect(() => {
     const refresh = (isPoll: boolean): Promise<void> => {
+      // Code URL before the order has loaded: nothing numeric to ask for yet. The
+      // effect re-runs once the id arrives (see numericId below).
+      if (numericId == null) { if (!isPoll) setLoading(false); return Promise.resolve(); }
       // Access is not going to be granted on the next attempt either: the token is
       // wrong or expired, and neither changes while this tab sits open. A stale magic
       // link left open used to poll a 403 every 60s forever, each one a full
       // AccessDeniedException stack trace in the API's log.
       if (deniedRef.current) return Promise.resolve();
-      return fetch(`/api/proxy/grabit/orders/${id}?t=${encodeURIComponent(token)}`)
+      return fetch(`${fetchPath}?t=${encodeURIComponent(token)}`)
         .then(r => {
           // Only an actual authorization verdict means the order isn't theirs. Any
           // other non-ok (a 502 while the API restarts, a dropped connection, a
@@ -216,8 +225,8 @@ export default function OrderPage() {
     // the customer's last attempt was declined or abandoned - the only way this page
     // learns that, since the order itself stays pending and retriable for ~30 minutes.
     const verify = (): Promise<void> => {
-      if (deniedRef.current) return Promise.resolve();
-      return fetch(`/api/proxy/grabit/orders/${id}/verify-payment?t=${encodeURIComponent(token)}`, { method: 'POST' })
+      if (deniedRef.current || numericId == null) return Promise.resolve();
+      return fetch(`/api/proxy/grabit/orders/${numericId}/verify-payment?t=${encodeURIComponent(token)}`, { method: 'POST' })
         .then(r => (r.ok ? r.json() : null))
         .then(d => { setLastAttempt(d?.last_attempt ?? null); })
         .catch(() => { /* cron remains the backstop */ })
@@ -229,36 +238,40 @@ export default function OrderPage() {
 
     // Pass the per-order token so magic-link visitors (no cookie) still get live
     // updates; cookie-authed sessions work with or without it (proxy prefers cookie).
-    const streamUrl = token
-      ? `/api/stream/grabit/orders/order/${id}?t=${encodeURIComponent(token)}`
-      : `/api/stream/grabit/orders/order/${id}`;
-    const stream = new EventSource(streamUrl);
-    streamRef.current = stream;
-    // A denial can land before this line runs, in which case nothing closed the stream
-    // that did not yet exist.
-    if (deniedRef.current) stream.close();
-    const eventTypes = [
-      'PAYMENT_CAPTURED',
-      'ORDER_CONFIRMED',
-      'ORDER_PREPPING',
-      'ORDER_READY',
-      'ORDER_COMPLETED',
-      'ORDER_STATUS_CHANGED',
-    ];
-    const onEvent = () => refresh(true);
-    eventTypes.forEach(type => stream.addEventListener(type, onEvent));
+    // Built once the numeric id is known - on a code URL that is after the load.
+    let stream: EventSource | null = null;
+    if (numericId != null) {
+      const streamUrl = token
+        ? `/api/stream/grabit/orders/order/${numericId}?t=${encodeURIComponent(token)}`
+        : `/api/stream/grabit/orders/order/${numericId}`;
+      stream = new EventSource(streamUrl);
+      streamRef.current = stream;
+      // A denial can land before this line runs, in which case nothing closed the stream
+      // that did not yet exist.
+      if (deniedRef.current) stream.close();
+      const eventTypes = [
+        'PAYMENT_CAPTURED',
+        'ORDER_CONFIRMED',
+        'ORDER_PREPPING',
+        'ORDER_READY',
+        'ORDER_COMPLETED',
+        'ORDER_STATUS_CHANGED',
+      ];
+      const onEvent = () => refresh(true);
+      eventTypes.forEach(type => stream!.addEventListener(type, onEvent));
 
-    // Cashfree now tells the backend about a declined or abandoned attempt the moment
-    // it happens, and the backend relays it here. refresh() would only re-read our own
-    // database, which still says "pending" (deliberately - the order stays payable), so
-    // this has to verify against Cashfree to learn what actually went wrong. This is the
-    // path that gets a customer from "verifying your payment" to "payment failed, retry"
-    // without them touching anything or waiting for the next poll.
-    stream.addEventListener('PAYMENT_ATTEMPT_FAILED', () => { verify(); });
-    // Do NOT close() on error: native EventSource auto-reconnects with backoff and
-    // resends Last-Event-ID (server replays missed events). Closing here would kill
-    // that and silently degrade to polling. On reconnect, refetch to reconcile.
-    stream.onerror = () => { if (!deniedRef.current) refresh(true); };
+      // Cashfree now tells the backend about a declined or abandoned attempt the moment
+      // it happens, and the backend relays it here. refresh() would only re-read our own
+      // database, which still says "pending" (deliberately - the order stays payable), so
+      // this has to verify against Cashfree to learn what actually went wrong. This is the
+      // path that gets a customer from "verifying your payment" to "payment failed, retry"
+      // without them touching anything or waiting for the next poll.
+      stream.addEventListener('PAYMENT_ATTEMPT_FAILED', () => { verify(); });
+      // Do NOT close() on error: native EventSource auto-reconnects with backoff and
+      // resends Last-Event-ID (server replays missed events). Closing here would kill
+      // that and silently degrade to polling. On reconnect, refetch to reconcile.
+      stream.onerror = () => { if (!deniedRef.current) refresh(true); };
+    }
 
     // Reconciliation remains the source of correctness after reconnects/deploys.
     const poll = setInterval(() => refresh(true), 60000);
@@ -294,14 +307,13 @@ export default function OrderPage() {
     window.addEventListener('pageshow', onVisible);
 
     return () => {
-      eventTypes.forEach(type => stream.removeEventListener(type, onEvent));
-      stream.close();
+      stream?.close();
       clearInterval(poll);
       clearInterval(verifyPoll);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('pageshow', onVisible);
     };
-  }, [id, slug, router, token]);
+  }, [fetchPath, numericId, slug, router, token]);
 
   // Starts counting the moment we're actually showing "pending" to this customer,
   // not from mount - a customer who lands here already paid never sees it at all.
@@ -342,13 +354,17 @@ export default function OrderPage() {
   // a manual retry for the "still stuck" fallback below - re-polls Cashfree
   // server-to-server rather than trusting anything client-side.
   const checkNow = () => {
+    // Post-load by construction (the button only renders on a loaded order), so the
+    // numeric id is always at hand - a code param would 404 the id-only endpoints.
+    const oid = order?.id ?? (codeParam ? null : id);
+    if (oid == null) return;
     setManualChecking(true);
-    fetch(`/api/proxy/grabit/orders/${id}/verify-payment?t=${encodeURIComponent(token)}`, { method: 'POST' })
+    fetch(`/api/proxy/grabit/orders/${oid}/verify-payment?t=${encodeURIComponent(token)}`, { method: 'POST' })
       .then(r => (r.ok ? r.json() : null))
       .then(d => { setLastAttempt(d?.last_attempt ?? null); })
       .catch(() => {})
       .finally(() =>
-        fetch(`/api/proxy/grabit/orders/${id}?t=${encodeURIComponent(token)}`)
+        fetch(`/api/proxy/grabit/orders/${oid}?t=${encodeURIComponent(token)}`)
           .then(r => (r.ok ? r.json() : null))
           .then(d => { if (d) setOrder(d); })
           .catch(() => {})
@@ -382,9 +398,9 @@ export default function OrderPage() {
   // inbound replies there, so a customer's message would just sit unread. Email
   // pre-fills the order context so the customer only has to hit send.
   const supportEmailUrl = `mailto:hello@unifiednexgrade.com?subject=${encodeURIComponent(
-    `Help with order #${order.id} — ${order.cafe_name ?? slug}`
+    `Help with order #${order.public_code ?? order.id} — ${order.cafe_name ?? slug}`
   )}&body=${encodeURIComponent(
-    `Order ID: ${order.id}\nCafe: ${order.cafe_name ?? slug}\nAmount: ₹${order.total_amount}\nPayment status: ${order.payment_status}\n\n(Please describe the issue below)\n`
+    `Order ID: ${order.public_code ?? order.id}\nCafe: ${order.cafe_name ?? slug}\nAmount: ₹${order.total_amount}\nPayment status: ${order.payment_status}\n\n(Please describe the issue below)\n`
   )}`;
 
   // The cafe's own name, from the order. Title-casing the URL slug is a guess that reads
@@ -644,7 +660,7 @@ export default function OrderPage() {
       ) : (
         <div style={{ margin: '-16px 16px 0', position: 'relative', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 20, padding: 20, boxShadow: 'var(--gb-shadow-pop)', textAlign: 'center' }}>
           <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--gb-muted-2)' }}>Show this at the counter</div>
-          <div className="gb-serif" style={{ fontSize: 44, fontWeight: 600, letterSpacing: '.16em', color: 'var(--gb-primary)', marginTop: 6 }}>GB-{order.id}</div>
+          <div className="gb-serif" style={{ fontSize: 44, fontWeight: 600, letterSpacing: '.16em', color: 'var(--gb-primary)', marginTop: 6 }}>{order.public_code ?? `GB-${order.id}`}</div>
           <div style={{ fontSize: 12.5, color: 'var(--gb-muted)', fontWeight: 600 }}>Skip the queue, collect &amp; go</div>
         </div>
       )}

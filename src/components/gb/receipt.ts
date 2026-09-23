@@ -48,7 +48,7 @@ export function downloadReceipt(order: GrabbitOrderWithItems, cafeName: string) 
   // it is wide; a stub bill carries a little blank tail instead of losing a column.
   const height = Math.max(end, PAGE_W);
   const { doc } = render(order, cafeName, new jsPDF({ unit: 'pt', format: [PAGE_W, height] }));
-  doc.save(`grabbit-order-GB-${order.id}.pdf`);
+  doc.save(`grabbit-order-${order.public_code ?? `GB-${order.id}`}.pdf`);
 }
 
 function render(order: GrabbitOrderWithItems, cafeName: string, doc: jsPDF): { doc: jsPDF; end: number } {
@@ -91,7 +91,7 @@ function render(order: GrabbitOrderWithItems, cafeName: string, doc: jsPDF): { d
   const placed = new Date(order.created_at).toLocaleString('en-IN', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
   });
-  centre(`Order GB-${order.id} - ${placed}`, 6.5, false, MUTED);
+  centre(`Order ${order.public_code ?? `GB-${order.id}`} - ${placed}`, 6.5, false, MUTED);
   centre(`${order.customer_name || 'Guest'}${order.customer_phone ? ` - ${order.customer_phone}` : ''}`, 6.5, false, MUTED);
   y += 4;
 

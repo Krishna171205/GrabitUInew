@@ -20,7 +20,7 @@ import { apiJsonOr } from '@/lib/api';
 
 interface OrderItem { menu_item_name: string; quantity: number }
 interface Order {
-  id: number; cafe_id: number; status: string; payment_method: string; payment_status: string;
+  id: number; public_code: string | null; cafe_id: number; status: string; payment_method: string; payment_status: string;
   total_amount: number; created_at: string; updated_at?: string; items: OrderItem[];
   delivery?: { status?: string | null } | null;
 }
@@ -39,7 +39,7 @@ const MUTED = { iconColor: 'var(--gb-muted-2)', iconBg: 'var(--gb-surface)' };
 /** The one thing worth telling the customer about this order, as it stands right now. */
 function notifFor(o: Order, cafeName: string, cafeSlug?: string): Notif | null {
   const at = new Date(o.updated_at ?? o.created_at);
-  const href = cafeSlug ? `/${cafeSlug}/order/${o.id}` : undefined;
+  const href = cafeSlug ? `/${cafeSlug}/order/${o.public_code ?? o.id}` : undefined;
   const base = { key: `o${o.id}`, at, href };
   const dish = o.items[0]?.menu_item_name;
   const summary = dish

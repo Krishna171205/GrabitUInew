@@ -14,7 +14,7 @@ interface OrderItem {
   addons?: { id: number; name: string; price: number }[];
 }
 interface Order {
-  id: number; cafe_id: number; status: string; payment_method: string; payment_status: string;
+  id: number; public_code: string | null; cafe_id: number; status: string; payment_method: string; payment_status: string;
   total_amount: number; created_at: string; items: OrderItem[];
   /**
    * "grabit" for app orders, "pos" for counter bills merged in from the POS. POS rows
@@ -79,7 +79,8 @@ function OrderRow({ o, cafeName, cafeSlug, cafeLogo }: { o: Order; cafeName: str
   // Counter bills have no reorder mapping (menu ids don't cross the counter gap).
   const canReorder = o.source !== 'pos' && cafeSlug && o.items.length > 0;
   // ...and no details page behind them, so the card itself isn't a link either.
-  const cardHref = o.source !== 'pos' && cafeSlug ? `/${cafeSlug}/order/${o.id}` : null;
+  // App orders link by their public code - the numeric id never shows in a URL.
+  const cardHref = o.source !== 'pos' && cafeSlug ? `/${cafeSlug}/order/${o.public_code ?? o.id}` : null;
 
   // Nested inside the card's Link, so this has to be a button: the card opens the
   // order, this opens the cafe's menu, which is what the label always claimed.
@@ -193,7 +194,7 @@ function OrderRow({ o, cafeName, cafeSlug, cafeLogo }: { o: Order; cafeName: str
                 <button onClick={share} style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', padding: '11px 14px', border: 'none', background: 'transparent', fontSize: 13, fontWeight: 600, color: 'var(--gb-text)', cursor: 'pointer', textAlign: 'left' }}>
                   <MS name="share" size={17} />Share restaurant
                 </button>
-                <Link href={`/${cafeSlug}/order/${o.id}`} onClick={() => setMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', padding: '11px 14px', fontSize: 13, fontWeight: 600, color: 'var(--gb-text)', borderTop: '1px solid var(--gb-line)' }}>
+                <Link href={`/${cafeSlug}/order/${o.public_code ?? o.id}`} onClick={() => setMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', padding: '11px 14px', fontSize: 13, fontWeight: 600, color: 'var(--gb-text)', borderTop: '1px solid var(--gb-line)' }}>
                   <MS name="receipt_long" size={17} />Order details
                 </Link>
               </div>
