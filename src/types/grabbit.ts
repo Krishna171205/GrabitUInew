@@ -131,6 +131,8 @@ export interface GrabbitOrderDelivery {
 
 export interface GrabbitOrder {
   id: number;
+  /** Customer-facing code, GRB-7K4P. Null on rows written before codes existed. */
+  public_code: string | null;
   cafe_id: number;
   customer_id: number;
   /** Null on dine-in and delivery orders, which have no pickup slot. */

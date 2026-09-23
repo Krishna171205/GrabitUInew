@@ -1324,7 +1324,7 @@ export default function CartPage() {
       }
 
       const token = data.access_token as string;
-      const orderUrl = `/${slug}/order/${data.order_id}?t=${token}`;
+      const orderUrl = `/${slug}/order/${data.public_code ?? data.order_id}?t=${token}`;
       // From here on the order EXISTS server-side. Every failure below is a failure
       // to start paying for a real order, not a failure to place one - so the error
       // banner has to hand the customer a way to that order instead of leaving them
