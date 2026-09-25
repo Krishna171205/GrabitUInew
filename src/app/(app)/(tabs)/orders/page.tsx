@@ -72,42 +72,58 @@ function fmtWhen(iso: string) {
 
 // Counter (POS) orders have no details page on the backend - this reads straight
 // off the row's already-loaded `o`, the same data the card itself renders from.
+// Styled to match the Grabbit order-tracking screen (order/[id]/page.tsx): same
+// gradient header + checkmark + summary card language, so a counter order's
+// history doesn't look like a second, lesser app. It's a full-screen overlay
+// rather than a real page since there's no backend route behind a POS order.
 function PosOrderDetailSheet({ o, cafeName, onClose }: { o: Order; cafeName: string; onClose: () => void }) {
   const s = statusLabel(o);
+  const cancelled = o.status === 'cancelled';
   return (
-    <>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', zIndex: 50 }} />
-      <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 51, background: '#fff', borderRadius: '20px 20px 0 0', padding: '18px 18px calc(18px + env(safe-area-inset-bottom))', maxHeight: '80vh', overflowY: 'auto', boxShadow: '0 -10px 30px rgba(0,0,0,.15)' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--gb-text)' }}>{cafeName}</div>
-            <div style={{ fontSize: 12, color: 'var(--gb-muted-2)', fontWeight: 600, marginTop: 2 }}>{fmtWhen(o.created_at)}</div>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 100, background: 'var(--gb-surface)', overflowY: 'auto' }}>
+      <div style={{ background: cancelled ? 'linear-gradient(158deg,#9E2A2B 0%,#C13B3C 100%)' : 'linear-gradient(158deg,#2A5238 0%,#38743F 100%)', paddingTop: 'calc(40px + env(safe-area-inset-top))', paddingLeft: 22, paddingRight: 22, paddingBottom: 30, color: '#fff', textAlign: 'center', position: 'relative' }}>
+        <button
+          onClick={onClose}
+          aria-label="Close"
+          style={{ position: 'absolute', top: 'env(safe-area-inset-top)', left: 8, width: 38, height: 38, border: 'none', background: 'rgba(255,255,255,.16)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+        >
+          <MS name="arrow_back" size={20} color="#fff" />
+        </button>
+        <div style={{ width: 60, height: 60, borderRadius: '50%', background: 'rgba(255,255,255,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
+          <MS name={s.icon} size={36} fill color="#fff" />
+        </div>
+        <div className="gb-serif" style={{ fontSize: 26, fontWeight: 500, marginTop: 14 }}>{s.text}</div>
+        <div style={{ fontSize: 13.5, color: 'rgba(255,255,255,.82)', fontWeight: 500, marginTop: 4 }}>
+          {cafeName} · {fmtWhen(o.created_at)}
+        </div>
+      </div>
+
+      <div style={{ margin: '-16px 16px 0', position: 'relative', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 20, padding: 18, boxShadow: 'var(--gb-shadow-pop)' }}>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--gb-muted-2)' }}>Placed at the counter</div>
+        <div style={{ fontSize: 12.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 4 }}>No online payment - collected in person</div>
+      </div>
+
+      <div style={{ margin: '16px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 20, padding: 18 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--gb-muted-2)', marginBottom: 10 }}>Order summary</div>
+        {o.items.map((i) => (
+          <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13.5, color: 'var(--gb-text)', padding: '6px 0' }}>
+            <span>{i.menu_item_name}{i.quantity > 1 ? ` ×${i.quantity}` : ''}</span>
+            <span style={{ fontWeight: 700, flex: 'none' }}>{inr(i.unit_price * i.quantity)}</span>
           </div>
-          <button onClick={onClose} aria-label="Close" style={{ border: 'none', background: 'var(--gb-surface)', width: 30, height: 30, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-            <MS name="close" size={17} />
-          </button>
-        </div>
-
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 700, color: s.color, background: s.bg, padding: '4px 9px', borderRadius: 999, marginTop: 10 }}>
-          <MS name={s.icon} size={13} fill />{s.text} · Counter
-        </span>
-
-        <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px dashed var(--gb-line-2)' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--gb-muted-2)', marginBottom: 8 }}>Order summary</div>
-          {o.items.map((i) => (
-            <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13.5, color: 'var(--gb-text)', padding: '5px 0' }}>
-              <span>{i.menu_item_name}{i.quantity > 1 ? ` ×${i.quantity}` : ''}</span>
-              <span style={{ fontWeight: 700, flex: 'none' }}>{inr(i.unit_price * i.quantity)}</span>
-            </div>
-          ))}
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--gb-line-2)', fontSize: 14.5, fontWeight: 800, color: 'var(--gb-text)' }}>
+        ))}
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--gb-line-2)', fontSize: 14.5, fontWeight: 800, color: 'var(--gb-text)' }}>
           <span>Total paid</span>
           <span>{inr(o.total_amount)}</span>
         </div>
       </div>
-    </>
+
+      <button
+        onClick={onClose}
+        style={{ width: 'calc(100% - 32px)', margin: '16px 16px calc(24px + env(safe-area-inset-bottom))', border: '1px solid #E7DCCC', background: '#fff', color: 'var(--gb-ink)', fontSize: 14, fontWeight: 700, padding: 12, borderRadius: 13, textAlign: 'center', cursor: 'pointer' }}
+      >
+        Back to your orders
+      </button>
+    </div>
   );
 }
 
