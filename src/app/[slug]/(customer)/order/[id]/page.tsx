@@ -192,9 +192,14 @@ export default function OrderPage() {
 
   useEffect(() => {
     const refresh = (isPoll: boolean): Promise<void> => {
-      // Code URL before the order has loaded: nothing numeric to ask for yet. The
-      // effect re-runs once the id arrives (see numericId below).
-      if (numericId == null) { if (!isPoll) setLoading(false); return Promise.resolve(); }
+      // fetchPath resolves via codeParam independently of numericId, so a code URL
+      // (GRB-xxxx) must NOT wait on numericId here - numericId only becomes non-null
+      // AFTER order loads, and order only loads via this same refresh(). Gating this
+      // fetch on numericId deadlocked every single code-URL order page: it never
+      // fetched at all, ever, and fell straight to the generic "couldn't load" screen
+      // on the very first render. verify() and the SSE stream below correctly still
+      // wait on numericId - they genuinely need it, and only resolve once refresh()
+      // has actually loaded the order.
       // Access is not going to be granted on the next attempt either: the token is
       // wrong or expired, and neither changes while this tab sits open. A stale magic
       // link left open used to poll a 403 every 60s forever, each one a full
