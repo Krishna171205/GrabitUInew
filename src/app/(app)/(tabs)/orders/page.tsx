@@ -70,16 +70,60 @@ function fmtWhen(iso: string) {
     + ', ' + new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
+// Counter (POS) orders have no details page on the backend - this reads straight
+// off the row's already-loaded `o`, the same data the card itself renders from.
+function PosOrderDetailSheet({ o, cafeName, onClose }: { o: Order; cafeName: string; onClose: () => void }) {
+  const s = statusLabel(o);
+  return (
+    <>
+      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', zIndex: 50 }} />
+      <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 51, background: '#fff', borderRadius: '20px 20px 0 0', padding: '18px 18px calc(18px + env(safe-area-inset-bottom))', maxHeight: '80vh', overflowY: 'auto', boxShadow: '0 -10px 30px rgba(0,0,0,.15)' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--gb-text)' }}>{cafeName}</div>
+            <div style={{ fontSize: 12, color: 'var(--gb-muted-2)', fontWeight: 600, marginTop: 2 }}>{fmtWhen(o.created_at)}</div>
+          </div>
+          <button onClick={onClose} aria-label="Close" style={{ border: 'none', background: 'var(--gb-surface)', width: 30, height: 30, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+            <MS name="close" size={17} />
+          </button>
+        </div>
+
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 700, color: s.color, background: s.bg, padding: '4px 9px', borderRadius: 999, marginTop: 10 }}>
+          <MS name={s.icon} size={13} fill />{s.text} · Counter
+        </span>
+
+        <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px dashed var(--gb-line-2)' }}>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--gb-muted-2)', marginBottom: 8 }}>Order summary</div>
+          {o.items.map((i) => (
+            <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13.5, color: 'var(--gb-text)', padding: '5px 0' }}>
+              <span>{i.menu_item_name}{i.quantity > 1 ? ` ×${i.quantity}` : ''}</span>
+              <span style={{ fontWeight: 700, flex: 'none' }}>{inr(i.unit_price * i.quantity)}</span>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--gb-line-2)', fontSize: 14.5, fontWeight: 800, color: 'var(--gb-text)' }}>
+          <span>Total paid</span>
+          <span>{inr(o.total_amount)}</span>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function OrderRow({ o, cafeName, cafeSlug, cafeLogo }: { o: Order; cafeName: string; cafeSlug?: string; cafeLogo?: string | null }) {
   const router = useRouter();
   const { addItem } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [posDetailOpen, setPosDetailOpen] = useState(false);
   const s = statusLabel(o);
   const initial = cafeName.trim().charAt(0).toUpperCase() || '?';
   // Counter bills have no reorder mapping (menu ids don't cross the counter gap).
   const canReorder = o.source !== 'pos' && cafeSlug && o.items.length > 0;
-  // ...and no details page behind them, so the card itself isn't a link either.
   // App orders link by their public code - the numeric id never shows in a URL.
+  // POS (counter) orders have no such page on the backend, but the list endpoint
+  // already sends everything a details view needs (items, date, total) - opening
+  // it is a local sheet over data already in hand, not a new page or fetch.
   const cardHref = o.source !== 'pos' && cafeSlug ? `/${cafeSlug}/order/${o.public_code ?? o.id}` : null;
 
   // Nested inside the card's Link, so this has to be a button: the card opens the
@@ -173,9 +217,20 @@ function OrderRow({ o, cafeName, cafeSlug, cafeLogo }: { o: Order; cafeName: str
           {cardBody}
         </Link>
       ) : (
-        <div style={{ display: 'block', padding: '14px 14px 12px' }}>
+        // A div, not a button: cardBody already contains its own "View menu" button,
+        // and a button can't nest inside a button.
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setPosDetailOpen(true)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setPosDetailOpen(true); }}
+          style={{ display: 'block', padding: '14px 14px 12px', cursor: 'pointer' }}
+        >
           {cardBody}
         </div>
+      )}
+      {posDetailOpen && (
+        <PosOrderDetailSheet o={o} cafeName={cafeName} onClose={() => setPosDetailOpen(false)} />
       )}
 
       {cardHref && (

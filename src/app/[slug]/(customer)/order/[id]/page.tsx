@@ -81,6 +81,25 @@ function TimelineNode({ state, icon, title, sub, last }: { state: NodeState; ico
   );
 }
 
+// Top-left back button on every terminal header (placed/cancelled/failed). Goes
+// straight to the orders list, not router.back(): this screen's own back-button
+// history is hijacked by useBackTo below (browser back skips the cart/Cashfree
+// entries and lands on /home instead), so a plain back() here would do the same -
+// landing a customer who tapped in from their order history on /home instead of
+// where they came from.
+function BackToOrdersButton() {
+  const router = useRouter();
+  return (
+    <button
+      onClick={() => router.push('/orders')}
+      aria-label="Back to your orders"
+      style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top))', left: 8, width: 38, height: 38, border: 'none', background: 'rgba(255,255,255,.16)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+    >
+      <MS name="arrow_back" size={20} color="#fff" />
+    </button>
+  );
+}
+
 export default function OrderPage() {
   const { id, slug } = useParams<{ slug: string; id: string }>();
   const token = typeof window !== 'undefined'
@@ -470,7 +489,8 @@ export default function OrderPage() {
       && ['paid', 'refund_initiated', 'refunded'].includes(order.payment_status);
     return (
       <div style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: 32 }}>
-        <div style={{ background: 'linear-gradient(158deg,#9E2A2B 0%,#C13B3C 100%)', paddingTop: 'calc(32px + env(safe-area-inset-top))', paddingLeft: 20, paddingRight: 20, paddingBottom: 26, color: '#fff', textAlign: 'center' }}>
+        <div style={{ background: 'linear-gradient(158deg,#9E2A2B 0%,#C13B3C 100%)', paddingTop: 'calc(32px + env(safe-area-inset-top))', paddingLeft: 20, paddingRight: 20, paddingBottom: 26, color: '#fff', textAlign: 'center', position: 'relative' }}>
+          <BackToOrdersButton />
           <div style={{ width: 50, height: 50, borderRadius: '50%', background: 'rgba(255,255,255,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
             <MS name="cancel" size={26} color="#fff" />
           </div>
@@ -522,7 +542,8 @@ export default function OrderPage() {
   if (order.payment_method === 'online' && (order.payment_status === 'failed' || attemptOver)) {
     return (
       <div style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: 32 }}>
-        <div style={{ background: 'linear-gradient(158deg,#9E2A2B 0%,#C13B3C 100%)', paddingTop: 'calc(32px + env(safe-area-inset-top))', paddingLeft: 20, paddingRight: 20, paddingBottom: 26, color: '#fff', textAlign: 'center' }}>
+        <div style={{ background: 'linear-gradient(158deg,#9E2A2B 0%,#C13B3C 100%)', paddingTop: 'calc(32px + env(safe-area-inset-top))', paddingLeft: 20, paddingRight: 20, paddingBottom: 26, color: '#fff', textAlign: 'center', position: 'relative' }}>
+          <BackToOrdersButton />
           <div style={{ width: 50, height: 50, borderRadius: '50%', background: 'rgba(255,255,255,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
             <MS name="close" size={26} color="#fff" />
           </div>
@@ -642,7 +663,8 @@ export default function OrderPage() {
       <div className="gb-track-status">
       {/* success header - or, for a delivery that didn't make it, the same failure
           treatment the payment-failed screen above uses, not a checkmark */}
-      <div style={{ background: deliveryFailed ? 'linear-gradient(158deg,#9E2A2B 0%,#C13B3C 100%)' : 'linear-gradient(158deg,#2A5238 0%,#38743F 100%)', paddingTop: 'calc(40px + env(safe-area-inset-top))', paddingLeft: 22, paddingRight: 22, paddingBottom: 30, color: '#fff', textAlign: 'center' }}>
+      <div style={{ background: deliveryFailed ? 'linear-gradient(158deg,#9E2A2B 0%,#C13B3C 100%)' : 'linear-gradient(158deg,#2A5238 0%,#38743F 100%)', paddingTop: 'calc(40px + env(safe-area-inset-top))', paddingLeft: 22, paddingRight: 22, paddingBottom: 30, color: '#fff', textAlign: 'center', position: 'relative' }}>
+        <BackToOrdersButton />
         <div style={{ width: 60, height: 60, borderRadius: '50%', background: 'rgba(255,255,255,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
           <MS name={deliveryFailed ? 'error' : 'check_circle'} size={36} fill color="#fff" />
         </div>
