@@ -92,6 +92,11 @@ export default function OrderPage() {
   const [order, setOrder] = useState<GrabbitOrderWithItems | null>(null);
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState(false);
+  // A genuine 404 (bad/expired code, or a customer link for an order that was never
+  // created) is permanent, unlike a 502/timeout blip - "Try again" will never recover
+  // it, and telling the customer their payment is safe when nothing was ever found is
+  // actively misleading. Kept separate from `denied` because the copy differs.
+  const [notFound, setNotFound] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   // The pending screen below waits on SSE/poll/verify-payment to move the order
   // out of "pending" - normally seconds. If nothing has moved it after 90s, the
@@ -113,6 +118,9 @@ export default function OrderPage() {
   // see the state; without this it keeps asking for an order it has already been told
   // it cannot have, once a minute, for as long as the tab is open.
   const deniedRef = useRef(false);
+  // Same reasoning as deniedRef, for the 404 case: a code that doesn't exist keeps
+  // not existing, so stop polling it every 60s once we know.
+  const notFoundRef = useRef(false);
   // EventSource retries on its own, forever, with no way to tell it not to. Closing it
   // is the only way to stop a denied page reconnecting to the stream for as long as the
   // tab is open. Held in a ref because the first fetch can resolve before the stream
@@ -191,7 +199,7 @@ export default function OrderPage() {
       // wrong or expired, and neither changes while this tab sits open. A stale magic
       // link left open used to poll a 403 every 60s forever, each one a full
       // AccessDeniedException stack trace in the API's log.
-      if (deniedRef.current) return Promise.resolve();
+      if (deniedRef.current || notFoundRef.current) return Promise.resolve();
       return fetch(`${fetchPath}?t=${encodeURIComponent(token)}`)
         .then(r => {
           // Only an actual authorization verdict means the order isn't theirs. Any
@@ -204,6 +212,16 @@ export default function OrderPage() {
             deniedRef.current = true;
             streamRef.current?.close();
             setDenied(true);
+            return null;
+          }
+          // A 404 is the backend's real, permanent verdict, not a blip - it used to
+          // fall into the generic "couldn't load, try again, payment is safe" bucket
+          // below, which reads as a transient server problem and offers a retry
+          // button that will 404 again forever.
+          if (r.status === 404) {
+            notFoundRef.current = true;
+            streamRef.current?.close();
+            setNotFound(true);
             return null;
           }
           if (!r.ok) return null;
@@ -374,6 +392,14 @@ export default function OrderPage() {
   const center = { display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: 'var(--gb-muted)', fontSize: 16, background: 'var(--gb-surface)' } as const;
   if (loading) return <div style={center}>Loading…</div>;
   if (denied) return <div style={center}>You don&apos;t have access to this order</div>;
+  if (notFound) {
+    return (
+      <div style={{ ...center, flexDirection: 'column', gap: 14, padding: '0 32px', textAlign: 'center' }}>
+        <div>We couldn&apos;t find this order. The link may be wrong or expired.</div>
+        <a href="mailto:hello@unifiednexgrade.com" style={{ fontSize: 13, fontWeight: 700, color: 'var(--gb-primary)' }}>Contact us</a>
+      </div>
+    );
+  }
   // Reached when the very first load didn't come back - almost always a blip, not a
   // missing order, and telling a customer who just paid that their order does not
   // exist is the single most alarming thing this screen could say. The poll behind
