@@ -40,7 +40,15 @@ export default function DuesPage() {
         setCafeId(cid);
         setCafeName(menu.cafe?.name ?? '');
         if (!cid) { setPhase('error'); setError('Could not load the café.'); return; }
-        const d = await apiJsonOr<DuesData>(`/api/proxy/grabit/credit?customerId=${me.customerId}&cafeId=${cid}`, { owed_paise: 0, limit_paise: 0, outlet_name: '' });
+        // A same-origin Next.js route (attaches the auth cookie, forwards to the API) -
+        // plain fetch, same as every other /api/proxy/* call site. apiJsonOr's apiFetch
+        // prepends NEXT_PUBLIC_API_URL, which turned this into a request for
+        // "<api-host>/api/proxy/grabit/credit" - a path that only exists on THIS app, so
+        // it 404'd against the real API every time and silently fell back to "owed ₹0",
+        // no matter what was actually owed.
+        const duesRes = await fetch(`/api/proxy/grabit/credit?customerId=${me.customerId}&cafeId=${cid}`);
+        if (!duesRes.ok) { setPhase('error'); setError('Could not load your balance.'); return; }
+        const d = await duesRes.json() as DuesData;
         setOwedPaise(d.owed_paise ?? 0);
         setAmountRs(d.owed_paise > 0 ? String(d.owed_paise / 100) : '');
         // Back from Cashfree's checkout: verify and settle, never trust the return alone.

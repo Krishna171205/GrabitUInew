@@ -377,6 +377,23 @@ export default function ProfilePage() {
           <span style={{ border: '1.5px solid var(--gb-line-2)', color: 'var(--gb-muted-2)', fontSize: 12.5, fontWeight: 800, padding: '9px 14px', borderRadius: 11 }}>Coming soon</span>
         </div>
       )}
+      {credits.filter((c) => c.owedPaise > 0).length > 1 && (
+        <Link
+          href="/dues"
+          style={{ margin: '16px 16px 0', background: 'var(--gb-ink)', borderRadius: 18, padding: '15px 16px', display: 'flex', alignItems: 'center', gap: 13, textDecoration: 'none' }}
+        >
+          <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(255,255,255,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+            <MS name="account_balance_wallet" size={23} fill color="#fff" />
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 14.5, fontWeight: 700, color: '#fff' }}>
+              {inr(credits.reduce((s, c) => s + c.owedPaise, 0) / 100)} due across {credits.filter((c) => c.owedPaise > 0).length} cafés
+            </div>
+            <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>Pay it all in one go</div>
+          </div>
+          <MS name="chevron_right" size={20} color="#fff" />
+        </Link>
+      )}
       {credits.map((c) => (
         <div key={c.cafeSlug} style={{ margin: '16px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 18, padding: '15px 16px', display: 'flex', alignItems: 'center', gap: 13 }}>
           <div style={{ width: 44, height: 44, borderRadius: 12, background: '#F4EBDF', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>

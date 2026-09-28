@@ -1419,8 +1419,8 @@ export default function CartPage() {
         <FreeItemCelebration offer={chosenOffer.offer} onDismiss={() => setShowFreeItemCelebration(false)} />
       )}
 
-      {/* header */}
-      <div style={{ background: '#fff', padding: 'calc(11px + env(safe-area-inset-top)) 16px 12px', borderBottom: '1px solid var(--gb-line)' }}>
+      {/* header - sticky so the back arrow is always reachable, not just at scroll top */}
+      <div style={{ position: 'sticky', top: 0, zIndex: 20, background: '#fff', padding: 'calc(11px + env(safe-area-inset-top)) 16px 12px', borderBottom: '1px solid var(--gb-line)' }}>
         {/* The bar stays full-bleed; what is written on it lines up with the columns
             below, so the back arrow isn't stranded in the far corner of a wide screen. */}
         <div className="gb-cart-head" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
