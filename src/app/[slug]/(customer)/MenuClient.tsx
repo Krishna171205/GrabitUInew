@@ -813,12 +813,6 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
                   <div key={item.id} onClick={() => setCustomizeItem(item)} style={{ background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', overflow: 'hidden', boxShadow: 'var(--gb-elev-1)', display: 'flex', flexDirection: 'column', height: '100%', cursor: 'pointer' }}>
                     <div style={{ position: 'relative', width: '100%', aspectRatio: '1 / 1' }}>
                       <Image src={menuImageSrc(item.image_url)} alt={item.name} fill sizes="(max-width: 480px) 50vw, 220px" style={{ objectFit: 'cover' }} />
-                      {/* ponytail: grabit_menu_items has no is_veg column at all (items sync
-                          from Omega POS, whose own veg flag isn't mapped over) - item.is_veg
-                          is always null. Every current item genuinely is veg, so hardcoding
-                          the mark is accurate today; add the real column + Omega sync mapping
-                          before this cafe's menu ever adds a non-veg item, or this mark lies. */}
-                      <div style={{ position: 'absolute', top: 8, left: 8 }}><Veg veg={true} /></div>
                       {item.is_bestseller && (
                         <div style={{ position: 'absolute', bottom: 8, left: 8, display: 'flex', alignItems: 'center', gap: 3, // Opaque, not blurred: this badge repeats once per card, and a backdrop-filter
                             // inside a scrolling list forces a GPU repaint per frame on every one of them.
@@ -835,7 +829,15 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
                     </div>
                     <div style={{ padding: '10px 12px 16px', display: 'flex', flexDirection: 'column', flex: 1 }}>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 6, minHeight: 36 }}>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gb-text)', lineHeight: 1.3, flex: 1, minWidth: '60%', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.name}</div>
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, flex: 1, minWidth: '60%' }}>
+                          {/* ponytail: grabit_menu_items has no is_veg column at all (items sync
+                              from Omega POS, whose own veg flag isn't mapped over) - item.is_veg
+                              is always null. Every current item genuinely is veg, so hardcoding
+                              the mark is accurate today; add the real column + Omega sync mapping
+                              before this cafe's menu ever adds a non-veg item, or this mark lies. */}
+                          <div style={{ marginTop: 2, flex: 'none' }}><Veg veg={true} /></div>
+                          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gb-text)', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.name}</div>
+                        </div>
                         {item.highly_reordered && (
                           <div style={{ display: 'flex', alignItems: 'center', gap: 3, flex: 'none', marginTop: 2, background: 'var(--gb-green-tint)', color: 'var(--gb-green)', fontSize: 10.5, fontWeight: 800, padding: '3px 7px', borderRadius: 999 }}>
                             <MS name="autorenew" size={11} fill color="var(--gb-green)" />
