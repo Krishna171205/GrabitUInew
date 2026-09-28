@@ -77,7 +77,10 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
     groups.filter(g => g.min_select > 0 && g.min_select === g.options.length)
       .flatMap(g => g.options.map(o => o.id)),
   ));
-  const [addonIds, setAddonIds] = useState<Set<number>>(new Set());
+  // How many of each addon, not just whether it's picked - "two Dips" is a real,
+  // different order from "one Dip". Zero/absent means not picked; Map, not an
+  // object, so a numeric addon id never collides with a JS object property name.
+  const [addonQty, setAddonQty] = useState<Map<number, number>>(new Map());
   const [quantity, setQuantity] = useState(1);
 
   const priceByName = useMemo(
@@ -123,7 +126,14 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
     () => groups.flatMap(g => g.options.filter(o => optionIds.has(o.id))),
     [groups, optionIds],
   );
-  const chosenAddons = useMemo(() => addons.filter(a => addonIds.has(a.id)), [addons, addonIds]);
+  // Expanded, not deduped: two Dips becomes two entries with the same id, which is
+  // exactly what the cart line and the order backend already expect (see
+  // grabitui#checkbox-fill-color / preorderservice#feat/repeatable-addons -
+  // addonIdsOrEmpty() stopped collapsing repeats for this reason).
+  const chosenAddons = useMemo(
+    () => addons.flatMap(a => Array(addonQty.get(a.id) ?? 0).fill(a)),
+    [addons, addonQty],
+  );
 
   const extrasTotal =
     chosenOptions.reduce((s, o) => s + o.price_delta, 0) + chosenAddons.reduce((s, a) => s + a.price, 0);
@@ -280,21 +290,19 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
           {addons.length > 0 && (
             <Section title="Extras" rule="Add as many as you like">
               {addons.map(a => (
-                <Row
+                <AddonRow
                   key={a.id}
-                  choice={{
-                    id: a.id,
-                    name: a.name,
-                    priceLabel: `+ ${inr(a.price)}`,
-                    selected: addonIds.has(a.id),
-                    onSelect: () =>
-                      setAddonIds(prev => {
-                        const next = new Set(prev);
-                        if (next.has(a.id)) next.delete(a.id); else next.add(a.id);
-                        return next;
-                      }),
-                  }}
+                  name={a.name}
+                  price={a.price}
+                  qty={addonQty.get(a.id) ?? 0}
                   veg={item.is_veg}
+                  onChange={next =>
+                    setAddonQty(prev => {
+                      const map = new Map(prev);
+                      if (next <= 0) map.delete(a.id); else map.set(a.id, next);
+                      return map;
+                    })
+                  }
                 />
               ))}
             </Section>
@@ -388,16 +396,79 @@ function Row({ choice, veg, single, locked }: { choice: Choice; veg?: boolean | 
       {priceLabel && (
         <span style={{ ...S.rowPrice, ...(priceLabel === 'Free' ? S.rowFree : null) }}>{priceLabel}</span>
       )}
-      {/* Thumb reaches the control last, so it sits on the edge it is tapped from. */}
+      {/* Thumb reaches the control last, so it sits on the edge it is tapped from.
+          A radio's "on" state is a red ring with a red dot (deliberately a white
+          gap, see S.controlOn's comment) - the dot itself carries the colour. A
+          checkbox's "on" state is a white check glyph, which needs the box filled
+          with colour behind it or it's invisible on the white card background
+          (which is exactly what was happening: the border went red on tap, the
+          box stayed white, the white check drew on white and nobody could tell
+          anything had been selected). */}
       <span
         aria-hidden
-        style={{ ...S.control, borderRadius: single ? 999 : 6, ...((locked || selected) ? S.controlOn : null) }}
+        style={{
+          ...S.control,
+          borderRadius: single ? 999 : 6,
+          ...((locked || selected) ? (single ? S.controlOn : S.controlOnChecked) : null),
+        }}
       >
         {(locked || selected) && (single
           ? <span style={S.dot} />
           : <MS name="check" size={13} color="var(--gb-on-primary)" />)}
       </span>
     </Tag>
+  );
+}
+
+/**
+ * An addon row, unlike every other row in this sheet, isn't a pick-once choice - "how
+ * many Dips" is a real, orderable quantity (see chosenAddons above, and
+ * preorderservice's addonIdsOrEmpty()). A tap-to-check box can't express that, so this
+ * is its own control: a "+" that turns into a stepper once at least one is added,
+ * matching the footer's own quantity stepper.
+ *
+ * ponytail: capped at 10 client-side as a sane fat-finger guard, not a business rule -
+ * the backend enforces nothing here (same as it doesn't cap option/addon list length
+ * elsewhere). Raise it if a cafe ever has a legitimate reason to sell more per line.
+ */
+const MAX_ADDON_QTY = 10;
+
+function AddonRow({ name, price, qty, veg, onChange }: {
+  name: string; price: number; qty: number; veg?: boolean | null; onChange: (next: number) => void;
+}) {
+  return (
+    <div style={S.row}>
+      <Veg veg={veg} />
+      <span style={S.rowName}>{name}</span>
+      <span style={S.rowPrice}>+ {inr(price)}</span>
+      {qty === 0 ? (
+        // At rest this looks exactly like any other row's unticked checkbox - the
+        // stepper is a reveal, not the default state, so a first-time glance still
+        // reads "tick to add" the same way every other Extras row does.
+        <button
+          type="button"
+          aria-label={`Add ${name}`}
+          onClick={() => onChange(1)}
+          style={{ ...S.control, borderRadius: 6, padding: 0 }}
+        />
+      ) : (
+        <div style={S.addonStepper}>
+          <button type="button" aria-label={`Remove one ${name}`} onClick={() => onChange(qty - 1)} style={S.addonStepBtn}>
+            <MS name="remove" size={14} />
+          </button>
+          <span style={S.addonStepCount}>{qty}</span>
+          <button
+            type="button"
+            aria-label={`Add one more ${name}`}
+            onClick={() => onChange(Math.min(MAX_ADDON_QTY, qty + 1))}
+            disabled={qty >= MAX_ADDON_QTY}
+            style={{ ...S.addonStepBtn, ...(qty >= MAX_ADDON_QTY ? S.addonStepBtnOff : null) }}
+          >
+            <MS name="add" size={14} />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -476,8 +547,24 @@ const S: Record<string, React.CSSProperties> = {
     transition: 'border-color 140ms ease',
   },
   controlOn: { border: `2px solid ${C.pick}` },
+  // A checkbox's check glyph is white, so its "on" state needs a filled box behind
+  // it, unlike the radio ring above.
+  controlOnChecked: { border: `2px solid ${C.pick}`, background: C.pick },
   dot: { width: 9, height: 9, borderRadius: 999, background: C.pick },
   srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' },
+
+  // Same red the checkbox fills with once picked (C.pick / controlOnChecked) - the
+  // stepper is that same "selected" state, just carrying a count instead of a tick.
+  addonStepper: {
+    display: 'flex', alignItems: 'center', gap: 8, flex: 'none',
+    border: `1.5px solid ${C.pick}`, borderRadius: 8, padding: '2px 6px', height: 26,
+  },
+  addonStepBtn: {
+    width: 20, height: 20, border: 'none', background: 'transparent', color: C.pick,
+    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0,
+  },
+  addonStepBtnOff: { color: C.strike, cursor: 'not-allowed' },
+  addonStepCount: { minWidth: 14, textAlign: 'center', fontSize: 13, fontWeight: 700, color: C.pick },
 
   footer: {
     display: 'flex', alignItems: 'center', gap: 11, background: C.card, flex: 'none',
