@@ -22,7 +22,16 @@ import { CafeReviewsSheet } from '@/components/gb/CafeReviewsSheet';
 import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
-import { menuImageSrc } from '@/lib/menu-image';
+import { menuImageSrc, MENU_IMAGE_FALLBACK } from '@/lib/menu-image';
+
+/** The shared mascot illustration is portrait - cropping it with object-fit: cover lops
+ *  off its feet in anything wider than roughly square (the large-list card's photo box,
+ *  a 4:3 landscape, cut it at the ankles). A real photo is fine to crop; this placeholder
+ *  never should be, so it always shows in full instead (letterboxed on the same soft
+ *  background the circle thumbnails already use). */
+function imageFit(imageUrl: string | null | undefined): 'cover' | 'contain' {
+  return menuImageSrc(imageUrl) === MENU_IMAGE_FALLBACK ? 'contain' : 'cover';
+}
 
 const CATEGORIES: GrabbitMenuCategory[] = ['drinks', 'food', 'specials', 'desserts', 'addons'];
 const CATEGORY_LABELS: Record<GrabbitMenuCategory, string> = {
@@ -186,27 +195,55 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
     if (table) sessionStorage.setItem('grabbit_table', table);
     else sessionStorage.removeItem('grabbit_table');
   }, [table]);
-  const [activeCat, setActiveCat] = useState<GrabbitMenuCategory | 'all'>('all');
-  // Subcategory chips are multi-select (Zomato-style: pick Paneer AND Wheat Crust at
-  // once) - category above stays single-select, it's the coarse top-level tab.
-  const [activeSubs, setActiveSubs] = useState<Set<string>>(new Set());
-  function toggleSub(s: string) {
-    setActiveSubs(prev => {
-      const next = new Set(prev);
-      if (next.has(s)) next.delete(s); else next.add(s);
-      return next;
-    });
-  }
+  // Single-select, at subcategory granularity (Cold Coffee, Mojitos, Snacks, ...), not
+  // the coarse 5-value category enum - a real cafe's menu is organized at the
+  // subcategory level (Raydee's actual menu: 3 categories, 11 subcategories), and the
+  // reference app's own rail browses at this level too. An item with no subcategory on
+  // file falls back to its coarse category label, same as `sections` below already does,
+  // so it still lands under something browsable instead of being unreachable.
+  const [activeSubcat, setActiveSubcat] = useState<string>('all');
   // Which menu sections are collapsed (Zomato-style), keyed by section key (see
   // `sections` below) - a set of the collapsed ones, not the open ones, so every section
   // starts expanded without having to know the full list up front.
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
-  const [showSubSheet, setShowSubSheet] = useState(false);
-  const VISIBLE_SUBS = 3;
+  // Grid / compact list / large list, remembered per browser so it reopens the way this
+  // customer last left it. localStorage only - a personal display preference, not
+  // something the cart store or any other customer needs to see.
+  const VIEW_MODE_KEY = 'gb:menu-view-mode';
+  const [viewMode, setViewMode] = useState<'grid' | 'list' | 'list-lg'>('grid');
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(VIEW_MODE_KEY);
+      if (saved === 'grid' || saved === 'list' || saved === 'list-lg') setViewMode(saved);
+    } catch { /* private browsing / storage disabled - just keep the default */ }
+  }, []);
+  const changeViewMode = (m: 'grid' | 'list' | 'list-lg') => {
+    setViewMode(m);
+    try { localStorage.setItem(VIEW_MODE_KEY, m); } catch { /* see above */ }
+  };
+  const [showViewPicker, setShowViewPicker] = useState(false);
   const [sortMode, setSortMode] = useState<SortModeId>('recommended');
   const [showSortSheet, setShowSortSheet] = useState(false);
+  // Veg/Non-Veg: real filter, real field (item.is_veg) - it just happens every item on
+  // every cafe here is veg today (see the Veg-badge comment on the item card), same as
+  // the badge itself, so Non-Veg legitimately shows nothing until a cafe's menu needs it.
+  const [activeDiet, setActiveDiet] = useState<Set<'veg' | 'non_veg'>>(new Set());
+  // In Stock is on by default (a customer opens the menu wanting to order, not to browse
+  // what's sold out) and, unlike New/Rated 4+ below, is a real toggle: removing it reveals
+  // unavailable items instead of doing nothing. "New" and "Rated 4+" aren't offered at
+  // all - nothing on GrabbitMenuItem backs either one (no per-item rating, no created-at
+  // freshness window), and a chip that filters against data that doesn't exist would just
+  // silently show nothing, same trap Non-Veg would be in if item.is_veg didn't exist.
+  const [activeTags, setActiveTags] = useState<Set<'in_stock' | 'bestseller' | 'highly_reordered' | 'on_offer'>>(new Set(['in_stock']));
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [query, setQuery] = useState(initialQuery ?? '');
+  // The search bar used to sit open and full-width every time, permanently eating a row
+  // above the category rail - collapsed to just its icon (matches the compact "Explore
+  // items" header reference) until tapped, or until there's already a query to show.
+  const [searchOpen, setSearchOpen] = useState(!!initialQuery);
+  const [showCategoriesSheet, setShowCategoriesSheet] = useState(false);
+  const categoriesGridRef = useRef<HTMLDivElement>(null);
+  const [categoriesScrollable, setCategoriesScrollable] = useState(false);
   const [customizeItem, setCustomizeItem] = useState<GrabbitMenuItem | null>(null);
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const { addItem: addItemRaw, updateQty, clearCart, items: heldItems, total, cafeSlug: cartCafe } = useCart();
@@ -340,7 +377,22 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
   const q = query.trim().toLowerCase();
   // Matches the item name or its cafe-authored subcategory (e.g. "Mocktails"), not just
   // the category enum - that's coarse (drinks/food/specials/...) and wouldn't match at all.
-  const available = items.filter(i => i.is_available && (!q || i.name.toLowerCase().includes(q) || i.subcategory_name?.toLowerCase().includes(q)));
+  // In Stock is a straight AND (on by default, so this behaves exactly like the old
+  // hardcoded i.is_available filter until someone removes it), kept apart from the rest
+  // of Top Picks, which is an OR-group: picking Bestseller and On Offer together means
+  // "show me either", not "only items that are both".
+  const otherTags = [...activeTags].filter(t => t !== 'in_stock');
+  const available = items.filter(i =>
+    (!activeTags.has('in_stock') || i.is_available)
+    && (!q || i.name.toLowerCase().includes(q) || i.subcategory_name?.toLowerCase().includes(q))
+    // Selecting both (or neither) means no dietary opinion - show everything, same as
+    // the reference sheet's two independent toggle pills.
+    && (activeDiet.size === 0 || activeDiet.size === 2 || (activeDiet.has('veg') ? i.is_veg : !i.is_veg))
+    && (otherTags.length === 0 || otherTags.some(t =>
+        t === 'bestseller' ? i.is_bestseller
+        : t === 'highly_reordered' ? i.highly_reordered
+        : (mrpByItem.get(i.id) != null && mrpByItem.get(i.id)! > i.price)))
+  );
   // Sort applies within the current category/subcategory view — Recommended keeps the
   // cafe's own menu order (sort_order from the backend).
   function sorted(list: MenuItemWithRating[]): MenuItemWithRating[] {
@@ -349,18 +401,26 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
     if (sortMode === 'name_az') return [...list].sort((a, b) => a.name.localeCompare(b.name));
     return list; // recommended: keep backend order
   }
-  const categoriesPresent = CATEGORIES.filter(c => available.some(i => i.category === c));
-  // Subcategories are scoped to the selected category (or all categories, when none picked yet).
-  const subsPresent = Array.from(new Set(
-    available
-      .filter(i => activeCat === 'all' || i.category === activeCat)
-      .map(i => i.subcategory_name)
-      .filter((s): s is string => !!s)
-  ));
-  // Selected subs first (stable sort keeps each group's own relative order), so an
-  // active filter never scrolls out of view behind "+more" just because it wasn't
-  // among the first few in the cafe's own list order.
-  const orderedSubs = [...subsPresent].sort((a, b) => Number(activeSubs.has(b)) - Number(activeSubs.has(a)));
+  // Every subcategory in the menu, in first-appearance order (the cafe's own sort_order)
+  // - same key an item falls under in `sections` below, so the rail/sheet and the section
+  // headers always agree on what a "category" is here.
+  const allSubcats = (() => {
+    const order: string[] = [];
+    const seen = new Set<string>();
+    for (const i of available) {
+      const key = i.subcategory_name || CATEGORY_LABELS[i.category];
+      if (!seen.has(key)) { seen.add(key); order.push(key); }
+    }
+    return order;
+  })();
+  useEffect(() => {
+    if (!showCategoriesSheet) return;
+    const el = categoriesGridRef.current;
+    if (el) setCategoriesScrollable(el.scrollHeight - el.clientHeight > 8);
+  }, [showCategoriesSheet, allSubcats.length]);
+  // In Stock being ON is the default, unchanged state - it shouldn't inflate the count or
+  // show as a removable pill until someone actually turns it off.
+  const activeFilterCount = (sortMode !== 'recommended' ? 1 : 0) + activeDiet.size + otherTags.length + (activeTags.has('in_stock') ? 0 : 1);
   // Sections group by the cafe's own subcategory ("Chaap", "Starters", "Cold Coffee"),
   // which is the granularity a real menu is actually organized at - the 5-value category
   // enum is too coarse to make a useful collapsible section on its own (most cafes would
@@ -369,8 +429,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
   // Section order follows first appearance in the menu, i.e. the cafe's own sort_order.
   const sections = (() => {
     const filtered = available.filter(i =>
-      (activeCat === 'all' || i.category === activeCat) &&
-      (activeSubs.size === 0 || (i.subcategory_name != null && activeSubs.has(i.subcategory_name))));
+      activeSubcat === 'all' || (i.subcategory_name || CATEGORY_LABELS[i.category]) === activeSubcat);
     const order: string[] = [];
     const byKey = new Map<string, MenuItemWithRating[]>();
     for (const item of filtered) {
@@ -424,11 +483,6 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
     fontSize: 14, fontWeight: active ? 800 : 600, padding: '10px 12px',
     borderRadius: '0 var(--gb-r-xs) var(--gb-r-xs) 0',
   });
-  const railSub = (active: boolean) => ({
-    ...railItem(active), fontSize: 12.5, padding: '7px 10px', borderLeft: 'none',
-    borderRadius: 'var(--gb-r-xs)',
-  });
-
   const chip = (active: boolean) => ({
     flex: 'none' as const, display: 'inline-flex', alignItems: 'center', gap: 5,
     border: `1px solid ${active ? 'var(--gb-ink)' : 'var(--gb-line-3)'}`,
@@ -495,6 +549,11 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
   // absolutely positioned, so it lines up the same way regardless of how much
   // name/description text is above it.
   const gridAddStep = (item: GrabbitMenuItem) => {
+    // Only reachable with In Stock off (see `available`'s in_stock gate) - this is a
+    // customer choosing to browse what's sold out, not a state that needs to sell.
+    if (!item.is_available) {
+      return <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--gb-muted-2)', flex: 'none' }}>Sold out</span>;
+    }
     const qty = qtyOf(item.id);
     if (qty > 0) {
       return (
@@ -615,56 +674,196 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
           on its own - it used to sit below the favourites and disappear first,
           leaving no way to search once you'd scrolled a little. */}
       <div style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--gb-surface)' }}>
-      {/* menu search */}
+      {/* menu search: collapsed to an icon until tapped (or a query is already active) */}
       <div style={{ padding: '18px 16px 0' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid #ECE2D4', borderRadius: 'var(--gb-r-sm)', padding: '12px 14px', boxShadow: 'var(--gb-elev-1)' }}>
-          <MS name="search" size={20} color="#B0A08C" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu, flat white, croissant…" style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, color: 'var(--gb-text)', background: 'transparent', fontFamily: 'var(--gb-sans)', fontWeight: 500 }} />
-          {query
-            ? <button type="button" onClick={() => setQuery('')} aria-label="Clear search" style={{ display: 'flex', border: 'none', background: 'none', padding: 0, cursor: 'pointer' }}><MS name="close" size={20} color="#B0A08C" /></button>
-            : <VoiceSearch onResult={setQuery} />}
-        </div>
+        {searchOpen ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid #ECE2D4', borderRadius: 'var(--gb-r-sm)', padding: '12px 14px', boxShadow: 'var(--gb-elev-1)' }}>
+            <MS name="search" size={20} color="#B0A08C" />
+            {/* eslint-disable-next-line jsx-a11y/no-autofocus -- opened by the user's own tap, not on page load */}
+            <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this menu, flat white, croissant…" style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 16, color: 'var(--gb-text)', background: 'transparent', fontFamily: 'var(--gb-sans)', fontWeight: 500 }} />
+            <button type="button" onClick={() => { setQuery(''); setSearchOpen(false); }} aria-label="Close search" style={{ display: 'flex', border: 'none', background: 'none', padding: 0, cursor: 'pointer' }}><MS name="close" size={20} color="#B0A08C" /></button>
+            {!query && <VoiceSearch onResult={setQuery} />}
+          </div>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+              <button onClick={() => router.push('/home')} aria-label="Back" style={{ flex: 'none', width: 38, height: 38, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                <MS name="arrow_back" size={19} color="var(--gb-ink)" />
+              </button>
+              <button type="button" onClick={() => setShowCategoriesSheet(true)} style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
+                <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--gb-text)' }}>Explore items</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 14, fontWeight: 700, color: 'var(--gb-primary)', marginTop: 2 }}>
+                  {activeSubcat === 'all' ? 'All Categories' : activeSubcat}
+                  <MS name="expand_more" size={18} color="var(--gb-primary)" />
+                </div>
+              </button>
+            </div>
+            <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search this menu" style={{ flex: 'none', width: 40, height: 40, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer', boxShadow: 'var(--gb-elev-1)' }}>
+              <MS name="search" size={20} color="var(--gb-primary)" />
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* Categories sheet: a grid of every category (thumbnail from the first available
+          item in it, same source as the circle rail), same "tap to browse the whole
+          catalogue" affordance as tapping any one circle in that rail - just all of them
+          at once, for a menu with more categories than fit in the rail's visible width. */}
+      {showCategoriesSheet && (
+        // Centered dialog, not the usual bottom sheet (gb-sheet-in/gb-scrim-in's own
+        // slide-up-from-bottom is for the Filters/subcategory sheets) - the reference
+        // floats this one mid-screen with margin and rounded corners on every side.
+        <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'rgba(20,12,8,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={() => setShowCategoriesSheet(false)}>
+          <div className="gb-glass-sheet" style={{ borderRadius: 24, width: '100%', maxWidth: 420, maxHeight: '80vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 20px 16px' }}>
+              <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--gb-text)' }}>Categories</span>
+              <button onClick={() => setShowCategoriesSheet(false)} aria-label="Close" style={{ width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'var(--gb-line-2)', display: 'grid', placeItems: 'center', cursor: 'pointer', flex: 'none' }}>
+                <MS name="close" size={18} color="var(--gb-muted-2)" />
+              </button>
+            </div>
+            {/* alignItems: 'start' - without it, Grid stretches every card to its row's
+                height (auto-sizing that under-measures an aspect-ratio child), and the
+                card's own overflow:hidden then quietly clips the label to a sliver. This
+                lets each card size to its own natural content instead of a shared row. */}
+            {/* flex: 1, minHeight: 0 - without both, a flex child won't shrink below its
+                own content size, so overflowY: auto here never actually engages and a
+                long category list just spills out past the dialog's rounded corners
+                instead of scrolling inside them. */}
+            {/* Flex-wrap, not CSS Grid - Grid's `auto` row-track sizing here consistently
+                mismeasured these cards (confirmed via computed styles: it sized every row
+                to ~67px against cards that actually render at ~147px, regardless of
+                aspect-ratio vs the padding-bottom technique below - same bug, not that
+                one specific cause), so row 2 started before row 1 had finished, painting
+                over row 1's label. Flexbox wrapping doesn't compute a shared row track up
+                front; each wrapped line is positioned after the actual rendered height of
+                the items already in it, which is the reliable behaviour this needs. */}
+            <div
+              ref={categoriesGridRef}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                setCategoriesScrollable(el.scrollHeight - el.scrollTop - el.clientHeight > 8);
+              }}
+              style={{ overflowY: 'auto', padding: '0 20px calc(20px + env(safe-area-inset-bottom))', display: 'flex', flexWrap: 'wrap', gap: 14, alignContent: 'flex-start', flex: 1, minHeight: 0 }}
+            >
+              {allSubcats.map(name => {
+                const thumbItem = available.find(i => (i.subcategory_name || CATEGORY_LABELS[i.category]) === name);
+                return (
+                  <button key={name} onClick={() => { setActiveSubcat(name); setShowCategoriesSheet(false); }} style={{ width: 'calc((100% - 28px) / 3)', display: 'flex', flexDirection: 'column', border: activeSubcat === name ? '2px solid var(--gb-primary)' : 'none', borderRadius: 'var(--gb-r-md)', background: '#fff', boxShadow: 'var(--gb-elev-1)', overflow: 'hidden', cursor: 'pointer' }}>
+                    {/* Edge-to-edge, not inset in a padded box - a thumbnail this small
+                        reads as an icon either way, and the reference card treats the
+                        photo as the card's own face rather than content sitting inside one. */}
+                    <div style={{ position: 'relative', width: '100%', aspectRatio: '4 / 5', background: '#F3EEE6', flex: 'none' }}>
+                      {thumbItem && <Image src={menuImageSrc(thumbItem.image_url)} alt={name} fill sizes="120px" style={{ objectFit: imageFit(thumbItem.image_url) }} />}
+                    </div>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--gb-text)', textAlign: 'center', lineHeight: 1.25, padding: '8px 6px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', flex: 'none' }}>{name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {categoriesScrollable && (
+              <div className="gb-scroll-hint" style={{ position: 'absolute', bottom: 10, left: '50%', transform: 'translateX(-50%)', pointerEvents: 'none', width: 36, height: 36, borderRadius: '50%', background: 'var(--gb-ink)', display: 'grid', placeItems: 'center', boxShadow: 'var(--gb-elev-2)' }}>
+                <MS name="expand_more" size={24} color="#fff" />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Subcategory rail: a circular thumbnail (first available item's photo in it)
+          plus label, horizontally scrollable - at the same granularity as `allSubcats`
+          and the Categories sheet, not the coarse category enum, so a real menu's
+          actual sections (Cold Coffee, Mojitos, Snacks, ...) are what's browsable here. */}
+      {allSubcats.length > 0 && (
+        <div className="gb-scroll" style={{ display: 'flex', gap: 16, overflowX: 'auto', padding: '14px 16px 2px' }}>
+          <button onClick={() => setActiveSubcat('all')} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flex: 'none', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}>
+            <div style={{ width: 56, height: 56, borderRadius: '50%', display: 'grid', placeItems: 'center', background: activeSubcat === 'all' ? 'var(--gb-primary-soft)' : '#F3EEE6', border: activeSubcat === 'all' ? '2px solid var(--gb-primary)' : '1px solid var(--gb-line-2)' }}>
+              <MS name="apps" size={22} color={activeSubcat === 'all' ? 'var(--gb-primary)' : 'var(--gb-muted-2)'} />
+            </div>
+            <span style={{ fontSize: 11.5, fontWeight: 700, color: activeSubcat === 'all' ? 'var(--gb-primary)' : 'var(--gb-text)', whiteSpace: 'nowrap' }}>All</span>
+          </button>
+          {allSubcats.map(name => {
+            // Any item in it, not just one with its own photo - menuImageSrc already
+            // falls back to the shared placeholder, same as every item card does, so
+            // the circle is never just an empty ring while the subcategory has items.
+            const thumbItem = available.find(i => (i.subcategory_name || CATEGORY_LABELS[i.category]) === name);
+            return (
+              <button key={name} onClick={() => setActiveSubcat(name)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flex: 'none', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}>
+                <div style={{ position: 'relative', width: 56, height: 56, borderRadius: '50%', overflow: 'hidden', background: '#F3EEE6', border: activeSubcat === name ? '2px solid var(--gb-primary)' : '1px solid var(--gb-line-2)' }}>
+                  {thumbItem && <Image src={menuImageSrc(thumbItem.image_url)} alt={name} fill sizes="56px" style={{ objectFit: 'cover' }} />}
+                </div>
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: activeSubcat === name ? 'var(--gb-primary)' : 'var(--gb-text)', whiteSpace: 'nowrap' }}>{name}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* filter chips, in the same sticky group as the search bar above.
           Subcategories share the same row as categories (Zomato-style), with a "+More"
-          chip opening a sheet once there are more than fit on one line.
-          A back button rides along at the start of this row, outside the scrolling
-          chip strip so it can't scroll off sideways with them. Once this group has
-          stuck to the top, it's the only back affordance on screen - the cover
-          photo's own back button (above) has long since scrolled away by then, the
-          reason for having this one at all. */}
+          chip opening a sheet once there are more than fit on one line. The back
+          button moved up next to "Explore items" (same row as the title, matching the
+          reference) - this row no longer needs one of its own. */}
       <div style={{ boxShadow: '0 6px 10px -8px rgba(15,23,42,.35)', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px' }}>
-        <button onClick={() => router.push('/home')} aria-label="Back" style={{ flex: 'none', width: 34, height: 34, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-          <MS name="arrow_back" size={19} color="var(--gb-ink)" />
-        </button>
+        {/* Layout picker: grid / list / large list, see viewMode above. Outside the
+            horizontally-scrolling chip strip on purpose - that strip clips overflow to
+            scroll, and an absolutely-positioned dropdown inside it gets clipped away
+            with it instead of floating above the page. A backdrop closes it on any
+            outside tap rather than tracking a ref + document listener for three buttons. */}
+        <div style={{ position: 'relative', flex: 'none' }}>
+          <button style={chip(false)} onClick={() => setShowViewPicker(v => !v)} aria-label="Change menu layout">
+            <MS name={viewMode === 'grid' ? 'grid_view' : viewMode === 'list' ? 'view_agenda' : 'view_stream'} size={17} color="var(--gb-primary)" />
+          </button>
+          {showViewPicker && (
+            <>
+              <div onClick={() => setShowViewPicker(false)} style={{ position: 'fixed', inset: 0, zIndex: 29 }} />
+              <div style={{ position: 'absolute', top: '115%', left: 0, zIndex: 30, background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', boxShadow: 'var(--gb-elev-2)', padding: 6, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 152 }}>
+                {([['grid', 'grid_view', 'Grid'], ['list', 'view_agenda', 'List'], ['list-lg', 'view_stream', 'Large list']] as const).map(([m, icon, label]) => (
+                  <button key={m} onClick={() => { changeViewMode(m); setShowViewPicker(false); }} style={{ display: 'flex', alignItems: 'center', gap: 9, border: 'none', borderRadius: 8, padding: '9px 10px', cursor: 'pointer', fontSize: 13, fontWeight: 600, background: viewMode === m ? 'var(--gb-primary-soft)' : 'transparent', color: viewMode === m ? 'var(--gb-primary)' : 'var(--gb-text)' }}>
+                    <MS name={icon} size={18} color={viewMode === m ? 'var(--gb-primary)' : 'var(--gb-muted-2)'} />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
         <div className="gb-scroll" style={{ display: 'flex', alignItems: 'center', gap: 9, overflowX: 'auto', flex: 1, minWidth: 0 }}>
-        <button style={chip(sortMode !== 'recommended')} onClick={() => setShowSortSheet(true)} aria-label="Sort and filter menu">
-          <MS name="tune" size={17} color={sortMode !== 'recommended' ? '#fff' : 'var(--gb-primary)'} />Filters
+        <button style={chip(activeFilterCount > 0)} onClick={() => setShowSortSheet(true)} aria-label="Sort and filter menu">
+          <MS name="tune" size={17} color={activeFilterCount > 0 ? '#fff' : 'var(--gb-primary)'} />Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
         </button>
+        {/* Direct toggle chips, always here - not conditional on anything being active,
+            and not the menu's own subcategories (Iced Tea, Hot Brews, ...). This row
+            answers "what am I filtering by", the same set the Filters sheet has, just
+            one tap away instead of two. Subcategory browsing still lives in the desktop
+            rail (gb-cat-rail) and inside the Filters sheet's own "Filter by" picker. */}
         <div className="gb-cat-chips">
-        <button style={chip(activeCat === 'all')} onClick={() => { setActiveCat('all'); setActiveSubs(new Set()); }}>All</button>
-        {categoriesPresent.map(c => (
-          <button key={c} style={chip(activeCat === c)} onClick={() => { setActiveCat(c); setActiveSubs(new Set()); }}>{CATEGORY_LABELS[c]}</button>
-        ))}
-        {subsPresent.length > 0 && (
-          <>
-            <span style={{ width: 1, height: 22, background: 'var(--gb-line-3)', flex: 'none' }} />
-            {/* Pick any number at once (Zomato-style) - selected ones sort to the front
-                (orderedSubs) so picking a 4th+ filter never bumps an already-active one
-                out of view behind "+more". */}
-            {orderedSubs.slice(0, VISIBLE_SUBS).map(s => (
-              <button key={s} style={chip(activeSubs.has(s))} onClick={() => toggleSub(s)}>
-                {s}{activeSubs.has(s) && <MS name="close" size={15} />}
-              </button>
-            ))}
-            {orderedSubs.length > VISIBLE_SUBS && (
-              <button style={chip(false)} onClick={() => setShowSubSheet(true)}>
-                +{orderedSubs.length - VISIBLE_SUBS} more<MS name="expand_more" size={16} />
-              </button>
-            )}
-          </>
-        )}
+          <span style={{ width: 1, height: 22, background: 'var(--gb-line-3)', flex: 'none' }} />
+          <button style={chip(activeTags.has('in_stock'))} onClick={() => setActiveTags(prev => { const n = new Set(prev); n.has('in_stock') ? n.delete('in_stock') : n.add('in_stock'); return n; })}>
+            In Stock
+          </button>
+          <button style={chip(activeDiet.has('veg'))} onClick={() => setActiveDiet(prev => { const n = new Set(prev); n.has('veg') ? n.delete('veg') : n.add('veg'); return n; })}>
+            <span style={{ width: 12, height: 12, border: `1.5px solid ${activeDiet.has('veg') ? '#fff' : '#3E8E4E'}`, borderRadius: 3, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+              <span style={{ width: 5, height: 5, borderRadius: '50%', background: activeDiet.has('veg') ? '#fff' : '#3E8E4E' }} />
+            </span>
+            Veg
+          </button>
+          <button style={chip(activeDiet.has('non_veg'))} onClick={() => setActiveDiet(prev => { const n = new Set(prev); n.has('non_veg') ? n.delete('non_veg') : n.add('non_veg'); return n; })}>
+            <span style={{ width: 12, height: 12, border: `1.5px solid ${activeDiet.has('non_veg') ? '#fff' : '#B23B1E'}`, borderRadius: 3, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+              <span style={{ width: 0, height: 0, borderLeft: '3.5px solid transparent', borderRight: '3.5px solid transparent', borderBottom: `5px solid ${activeDiet.has('non_veg') ? '#fff' : '#B23B1E'}` }} />
+            </span>
+            Non-Veg
+          </button>
+          {([['bestseller', 'local_fire_department', 'Bestseller'], ['highly_reordered', 'autorenew', 'Highly Ordered'], ['on_offer', 'local_offer', 'On Offer']] as const).map(([id, icon, label]) => (
+            <button key={id} style={chip(activeTags.has(id))} onClick={() => setActiveTags(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; })}>
+              <MS name={icon} size={14} color={activeTags.has(id) ? '#fff' : 'var(--gb-primary)'} />
+              {label}
+            </button>
+          ))}
+          {sortMode !== 'recommended' && (
+            <button style={chip(true)} onClick={() => setSortMode('recommended')}>
+              {SORT_MODES.find(m => m.id === sortMode)!.label}<MS name="close" size={15} />
+            </button>
+          )}
         </div>
         </div>
       </div>
@@ -690,7 +889,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
             {liveTopItems.map(item => (
               <div key={item.menu_item_id} style={{ flex: 'none', width: 132, background: 'var(--gb-card)', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', overflow: 'hidden', boxShadow: 'var(--gb-elev-2)' }}>
                 <div style={{ position: 'relative', height: 96 }}>
-                  <Image src={menuImageSrc(item.image_url)} alt={item.menu_item_name} fill sizes="132px" style={{ objectFit: 'cover' }} />
+                  <Image src={menuImageSrc(item.image_url)} alt={item.menu_item_name} fill sizes="132px" style={{ objectFit: imageFit(item.image_url) }} />
                   {qtyOf(item.menu_item_id) > 0 ? (
                     <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', alignItems: 'center', background: '#fff', border: '1.5px solid var(--gb-primary)', borderRadius: 999, boxShadow: 'var(--gb-elev-1)', overflow: 'hidden' }}>
                       <button onClick={() => updateQty(plainLineKey(item.menu_item_id), qtyOf(item.menu_item_id) - 1)} aria-label="Remove one" style={{ width: 26, height: 28, color: 'var(--gb-primary)', display: 'grid', placeItems: 'center', border: 'none', background: 'transparent', cursor: 'pointer' }}><MS name="remove" size={16} /></button>
@@ -723,7 +922,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
               <div key={item.id} style={{ flex: 'none', width: 132, background: 'var(--gb-card)', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', overflow: 'hidden', boxShadow: 'var(--gb-elev-2)' }}>
                 <div style={{ position: 'relative', height: 96 }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <Image src={menuImageSrc(item.image_url)} alt={item.name} fill sizes="132px" style={{ objectFit: 'cover' }} />
+                  <Image src={menuImageSrc(item.image_url)} alt={item.name} fill sizes="132px" style={{ objectFit: imageFit(item.image_url) }} />
                   <button onClick={() => toggleFavorite(item.id)} aria-label="Remove favourite" style={{ position: 'absolute', left: 6, top: 6, width: 26, height: 26, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,.92)', display: 'grid', placeItems: 'center', cursor: 'pointer', boxShadow: 'var(--gb-elev-1)' }}>
                     <MS name="favorite" size={15} fill color="#C0392B" />
                   </button>
@@ -757,25 +956,14 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
       <aside className="gb-cat-rail">
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--gb-muted-2)', padding: '0 12px 10px' }}>Menu</div>
         <nav style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <button style={railItem(activeCat === 'all')} onClick={() => { setActiveCat('all'); setActiveSubs(new Set()); }}>
+          <button style={railItem(activeSubcat === 'all')} onClick={() => setActiveSubcat('all')}>
             All items<span style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted-2)' }}>{available.length}</span>
           </button>
-          {categoriesPresent.map(c => (
-            <div key={c}>
-              <button style={railItem(activeCat === c)} onClick={() => { setActiveCat(c); setActiveSubs(new Set()); }}>
-                {CATEGORY_LABELS[c]}
-                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted-2)' }}>{available.filter(i => i.category === c).length}</span>
-              </button>
-              {/* Subcategories belong to the open category, so they only show under it. */}
-              {activeCat === c && subsPresent.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, margin: '3px 0 8px 14px', paddingLeft: 8, borderLeft: '1px solid var(--gb-line-3)' }}>
-                  <button style={railSub(activeSubs.size === 0)} onClick={() => setActiveSubs(new Set())}>Everything</button>
-                  {subsPresent.map(sc => (
-                    <button key={sc} style={railSub(activeSubs.has(sc))} onClick={() => toggleSub(sc)}>{sc}</button>
-                  ))}
-                </div>
-              )}
-            </div>
+          {allSubcats.map(name => (
+            <button key={name} style={railItem(activeSubcat === name)} onClick={() => setActiveSubcat(name)}>
+              {name}
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted-2)' }}>{available.filter(i => (i.subcategory_name || CATEGORY_LABELS[i.category]) === name).length}</span>
+            </button>
           ))}
         </nav>
       </aside>
@@ -808,9 +996,84 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
                 </span>
               </button>
               {!collapsed && (
-              <div className="gb-menu-grid">
-                {catItems.map(item => (
-                  <div key={item.id} onClick={() => setCustomizeItem(item)} style={{ background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', overflow: 'hidden', boxShadow: 'var(--gb-elev-1)', display: 'flex', flexDirection: 'column', height: '100%', cursor: 'pointer' }}>
+              <div className={viewMode === 'grid' ? 'gb-menu-grid' : undefined} style={viewMode !== 'grid' ? { display: 'flex', flexDirection: 'column', gap: 12 } : undefined}>
+                {catItems.map(item => {
+                  // Name/veg/highly-reordered row, description, price+add - identical between
+                  // list and large-list, which differ only in where and how big the photo is.
+                  // Grid keeps its own copy below: its name row wraps a "flex-start" chip
+                  // (highly-reordered) inline with a 2-line-clamped name in a way the other
+                  // two don't need, so sharing it would cost more than it'd save.
+                  const meta = (
+                    <>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 6 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flex: 1, minWidth: '60%' }}>
+                          <div style={{ flex: 'none', marginTop: -2 }}><Veg veg={true} /></div>
+                          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gb-text)', lineHeight: 1.3 }}>{item.name}</div>
+                        </div>
+                        {item.highly_reordered && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 3, flex: 'none', marginTop: 2, background: 'var(--gb-green-tint)', color: 'var(--gb-green)', fontSize: 10.5, fontWeight: 800, padding: '3px 7px', borderRadius: 999 }}>
+                            <MS name="autorenew" size={11} fill color="var(--gb-green)" />
+                            Highly reordered
+                          </div>
+                        )}
+                      </div>
+                      {item.description && <div style={{ fontSize: 12, color: 'var(--gb-muted)', lineHeight: 1.35, marginTop: 3, fontWeight: 500 }}>{item.description}</div>}
+                      <div onClick={e => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: viewMode === 'list' ? 'auto' : 10, paddingTop: 8 }}>
+                        {mrpByItem.get(item.id) != null && mrpByItem.get(item.id)! > item.price ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                            <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
+                              <span style={{ fontSize: 11, color: 'var(--gb-muted-2)', textDecoration: 'line-through', fontVariantNumeric: 'tabular-nums' }}>{inr(mrpByItem.get(item.id)!)}</span>
+                              <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--gb-text)' }}>{inr(item.price)}</span>
+                            </div>
+                            <div style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--gb-green)' }}>{Math.round((1 - item.price / mrpByItem.get(item.id)!) * 100)}% OFF</div>
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--gb-text)' }}>{inr(item.price)}</div>
+                        )}
+                        {gridAddStep(item)}
+                      </div>
+                    </>
+                  );
+
+                  if (viewMode === 'list') {
+                    // Compact row: photo right, everything else left - scan a long menu fast.
+                    return (
+                      <div key={item.id} onClick={() => setCustomizeItem(item)} style={{ display: 'flex', gap: 12, background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', boxShadow: 'var(--gb-elev-1)', padding: 12, cursor: 'pointer', opacity: item.is_available ? 1 : 0.55 }}>
+                        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>{meta}</div>
+                        <div style={{ position: 'relative', width: 88, height: 88, borderRadius: 'var(--gb-r-sm)', overflow: 'hidden', flex: 'none' }}>
+                          <Image src={menuImageSrc(item.image_url)} alt={item.name} fill sizes="88px" style={{ objectFit: 'cover' }} />
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (viewMode === 'list-lg') {
+                    // Large list: full-width photo up top, same as the grid card but one
+                    // column and a bigger picture - browsing a menu for the food, not speed.
+                    return (
+                      <div key={item.id} onClick={() => setCustomizeItem(item)} style={{ background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', overflow: 'hidden', boxShadow: 'var(--gb-elev-1)', cursor: 'pointer', opacity: item.is_available ? 1 : 0.55 }}>
+                        <div style={{ position: 'relative', width: '100%', aspectRatio: '4 / 3', background: '#fff' }}>
+                          <Image src={menuImageSrc(item.image_url)} alt={item.name} fill sizes="(max-width: 480px) 100vw, 520px" style={{ objectFit: imageFit(item.image_url) }} />
+                          {item.is_bestseller && (
+                            <div style={{ position: 'absolute', bottom: 8, left: 8, display: 'flex', alignItems: 'center', gap: 3, background: 'rgba(30,22,14,.86)', color: '#FFD27A', fontSize: 10, fontWeight: 800, padding: '4px 8px 4px 6px', borderRadius: 999, letterSpacing: 0.3 }}>
+                              <MS name="local_fire_department" size={12} fill color="#FFD27A" />
+                              BESTSELLER
+                            </div>
+                          )}
+                          {isLoggedIn && (
+                            <button onClick={(e) => { e.stopPropagation(); toggleFavorite(item.id); }} aria-label={favIds.has(item.id) ? 'Remove favourite' : 'Add favourite'} style={{ position: 'absolute', top: 8, right: 8, width: 26, height: 26, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,.92)', display: 'grid', placeItems: 'center', cursor: 'pointer', boxShadow: 'var(--gb-elev-1)' }}>
+                              <MS name={favIds.has(item.id) ? 'favorite' : 'favorite_border'} size={15} fill={favIds.has(item.id)} color={favIds.has(item.id) ? '#C0392B' : 'var(--gb-muted-2)'} />
+                            </button>
+                          )}
+                        </div>
+                        <div style={{ padding: '10px 12px 14px' }}>{meta}</div>
+                      </div>
+                    );
+                  }
+
+                  // Default: the original 2-up grid card.
+                  return (
+                  <div key={item.id} onClick={() => setCustomizeItem(item)} style={{ background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', overflow: 'hidden', boxShadow: 'var(--gb-elev-1)', display: 'flex', flexDirection: 'column', height: '100%', cursor: 'pointer', opacity: item.is_available ? 1 : 0.55 }}>
                     <div style={{ position: 'relative', width: '100%', aspectRatio: '1 / 1' }}>
                       <Image src={menuImageSrc(item.image_url)} alt={item.name} fill sizes="(max-width: 480px) 50vw, 220px" style={{ objectFit: 'cover' }} />
                       {item.is_bestseller && (
@@ -829,13 +1092,13 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
                     </div>
                     <div style={{ padding: '10px 12px 16px', display: 'flex', flexDirection: 'column', flex: 1 }}>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 6, minHeight: 36 }}>
-                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, flex: 1, minWidth: '60%' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flex: 1, minWidth: '60%' }}>
                           {/* ponytail: grabit_menu_items has no is_veg column at all (items sync
                               from Omega POS, whose own veg flag isn't mapped over) - item.is_veg
                               is always null. Every current item genuinely is veg, so hardcoding
                               the mark is accurate today; add the real column + Omega sync mapping
                               before this cafe's menu ever adds a non-veg item, or this mark lies. */}
-                          <div style={{ marginTop: 2, flex: 'none' }}><Veg veg={true} /></div>
+                          <div style={{ flex: 'none', marginTop: -2 }}><Veg veg={true} /></div>
                           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gb-text)', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.name}</div>
                         </div>
                         {item.highly_reordered && (
@@ -862,7 +1125,8 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
               )}
             </div>
@@ -937,25 +1201,49 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
 
       </div>
 
-      {/* floating cart bar */}
+      {/* floating cart bar - solid brand blue, not the translucent glass card style,
+          matching the reference's flat bright bar rather than a frosted panel */}
       {cartCount > 0 && (
-        <div className="gb-glass gb-press gb-cart-pill" style={{ position: 'fixed', bottom: 'calc(24px + env(safe-area-inset-bottom))', left: 16, right: 16, maxWidth: 448, margin: '0 auto', zIndex: 35, borderRadius: 'var(--gb-r-md)', padding: '12px 12px 12px 18px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Link href={`/${slug}/cart`} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 12, color: 'var(--gb-text)', minWidth: 0 }}>
-            <span style={{ background: 'var(--gb-primary-soft)', color: 'var(--gb-primary)', borderRadius: 'var(--gb-r-xs)', padding: '6px 9px', fontSize: 13, fontWeight: 800 }}>{cartCount}</span>
+        <div className="gb-press gb-cart-pill" style={{ position: 'fixed', bottom: 'calc(24px + env(safe-area-inset-bottom))', left: 16, right: 16, maxWidth: 448, margin: '0 auto', zIndex: 35, borderRadius: 'var(--gb-r-md)', padding: '12px 12px 12px 18px', display: 'flex', alignItems: 'center', gap: 8, background: 'var(--gb-primary)', boxShadow: 'var(--gb-elev-2)' }}>
+          <Link href={`/${slug}/cart`} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 12, color: '#fff', minWidth: 0 }}>
+            <span style={{ background: 'rgba(255,255,255,.22)', color: '#fff', borderRadius: 'var(--gb-r-xs)', padding: '6px 9px', fontSize: 13, fontWeight: 800 }}>{cartCount}</span>
             <span style={{ flex: 1, fontSize: 15, fontWeight: 700 }}>View cart · {inr(cartTotal())}</span>
             {/* The arrow gets its own well rather than floating beside the label: the
                 CTA reads as one machined part instead of text with an icon after it. */}
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 700, color: 'var(--gb-primary)' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 700, color: '#fff' }}>
               Next
-              <span style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--gb-primary-soft)', display: 'grid', placeItems: 'center', flex: 'none' }}>
-                <MS name="arrow_forward" size={18} color="var(--gb-primary)" />
+              <span style={{ width: 30, height: 30, borderRadius: '50%', background: 'rgba(255,255,255,.22)', display: 'grid', placeItems: 'center', flex: 'none' }}>
+                <MS name="arrow_forward" size={18} color="#fff" />
               </span>
             </span>
           </Link>
-          <button onClick={() => setShowClearConfirm(true)} aria-label="Clear cart" style={{ flex: 'none', width: 26, height: 26, borderRadius: '50%', border: 'none', background: 'rgba(15,23,42,.06)', color: 'var(--gb-icon)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
+          <button onClick={() => setShowClearConfirm(true)} aria-label="Clear cart" style={{ flex: 'none', width: 26, height: 26, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,.22)', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
             <MS name="close" size={16} />
           </button>
         </div>
+      )}
+
+      {/* Floating shortcut to the same Categories dialog the rail's "All Categories" text
+          opens - a second entry point for it while scrolled down into the item grid,
+          past where that text has scrolled out of the sticky header's view. Sits above
+          the cart pill when one's showing, otherwise takes its spot at the bottom.
+          Hidden while the dialog it opens is already open - a button sitting there
+          pointing at a dialog already on screen has nothing left to do. */}
+      {!showCategoriesSheet && (
+      <button
+        onClick={() => setShowCategoriesSheet(true)}
+        className="gb-press"
+        style={{
+          position: 'fixed', bottom: cartCount > 0 ? 'calc(84px + env(safe-area-inset-bottom))' : 'calc(24px + env(safe-area-inset-bottom))',
+          left: '50%', transform: 'translateX(-50%)', zIndex: 34,
+          display: 'flex', alignItems: 'center', gap: 8, border: 'none', borderRadius: 999,
+          background: 'var(--gb-ink)', color: '#fff', fontSize: 13.5, fontWeight: 700,
+          padding: '11px 18px', cursor: 'pointer', boxShadow: 'var(--gb-elev-2)',
+        }}
+      >
+        <MS name="menu" size={17} color="#fff" />
+        Categories
+      </button>
       )}
 
       </div>
@@ -977,47 +1265,77 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
         />
       )}
 
-      {showSubSheet && (
-        <div className="gb-scrim-in" style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'rgba(20,12,8,.5)', display: 'flex', alignItems: 'flex-end' }} onClick={() => setShowSubSheet(false)}>
-          <div className="gb-glass-sheet gb-sheet-in" style={{ borderRadius: '22px 22px 0 0', padding: '14px 20px calc(20px + env(safe-area-inset-bottom))', width: '100%', maxHeight: '70vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
-            <div className="gb-sheet-handle" />
-            <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--gb-text)', marginBottom: 14 }}>Filter by</div>
-            {/* Pick any number - the sheet stays open across taps (unlike a single-select
-                list, there's no one answer that settles it) and closes on backdrop tap. */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 9 }}>
-              <button style={chip(activeSubs.size === 0)} onClick={() => { setActiveSubs(new Set()); setShowSubSheet(false); }}>All</button>
-              {subsPresent.map(s => (
-                <button key={s} style={chip(activeSubs.has(s))} onClick={() => toggleSub(s)}>{s}</button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
       {showSortSheet && (
         <div className="gb-scrim-in" style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'rgba(20,12,8,.5)', display: 'flex', alignItems: 'flex-end' }} onClick={() => setShowSortSheet(false)}>
-          <div className="gb-glass-sheet gb-sheet-in" style={{ borderRadius: '22px 22px 0 0', padding: '14px 20px calc(20px + env(safe-area-inset-bottom))', width: '100%', maxWidth: 448, margin: '0 auto' }} onClick={(e) => e.stopPropagation()}>
+          <div className="gb-glass-sheet gb-sheet-in" style={{ borderRadius: '22px 22px 0 0', width: '100%', maxWidth: 448, margin: '0 auto', maxHeight: '85vh', display: 'flex', flexDirection: 'column', background: 'var(--gb-surface)' }} onClick={(e) => e.stopPropagation()}>
             <div className="gb-sheet-handle" />
-            <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--gb-text)', marginBottom: 14 }}>Sort & filter</div>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {SORT_MODES.map(m => {
-                const active = sortMode === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    onClick={() => { setSortMode(m.id); setShowSortSheet(false); }}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 12, padding: '13px 6px', border: 'none',
-                      background: 'transparent', cursor: 'pointer', borderBottom: '1px solid var(--gb-line)',
-                      fontSize: 14.5, fontWeight: active ? 800 : 600, color: active ? 'var(--gb-primary)' : 'var(--gb-text)',
-                    }}
-                  >
-                    <MS name={m.icon} size={18} color={active ? 'var(--gb-primary)' : 'var(--gb-muted-2)'} />
-                    <span style={{ flex: 1, textAlign: 'left' }}>{m.label}</span>
-                    {active && <MS name="check" size={18} color="var(--gb-primary)" />}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 20px 14px' }}>
+              <span style={{ fontSize: 19, fontWeight: 800, color: 'var(--gb-text)' }}>Filters and Sorting</span>
+              <button onClick={() => setShowSortSheet(false)} aria-label="Close" style={{ width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'var(--gb-line-2)', display: 'grid', placeItems: 'center', cursor: 'pointer', flex: 'none' }}>
+                <MS name="close" size={18} color="var(--gb-muted-2)" />
+              </button>
+            </div>
+            {/* Each group its own white card floating on the sheet's grey background,
+                not one continuous wall of text-label + pills - matches the reference
+                sheet's card-per-section layout instead of just approximating its colours. */}
+            <div style={{ overflowY: 'auto', padding: '0 16px calc(16px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ background: '#fff', borderRadius: 16, padding: '18px 16px', boxShadow: 'var(--gb-elev-1)' }}>
+                <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--gb-text)', marginBottom: 14 }}>Sort by</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {/* Rating sort dropped: nothing on the item type carries a per-item rating
+                      (only the cafe-level avg_rating), so unlike the reference sheet, a
+                      third sort here would filter against data that doesn't exist. */}
+                  {SORT_MODES.filter(m => m.id !== 'recommended').map(m => {
+                    const active = sortMode === m.id;
+                    return (
+                      <button key={m.id} onClick={() => setSortMode(active ? 'recommended' : m.id)} style={{ ...chip(active), width: '100%', justifyContent: 'flex-start', padding: '15px 18px', fontSize: 15 }}>
+                        <MS name={m.icon} size={18} color={active ? '#fff' : 'var(--gb-primary)'} />
+                        {m.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div style={{ background: '#fff', borderRadius: 16, padding: '18px 16px', boxShadow: 'var(--gb-elev-1)' }}>
+                <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--gb-text)', marginBottom: 14 }}>Dietary Preference</div>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button style={{ ...chip(activeDiet.has('veg')), padding: '13px 18px', fontSize: 15 }} onClick={() => setActiveDiet(prev => { const n = new Set(prev); n.has('veg') ? n.delete('veg') : n.add('veg'); return n; })}>
+                    <span style={{ width: 14, height: 14, border: '1.5px solid #3E8E4E', borderRadius: 3, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#3E8E4E' }} />
+                    </span>
+                    Veg
                   </button>
-                );
-              })}
+                  <button style={{ ...chip(activeDiet.has('non_veg')), padding: '13px 18px', fontSize: 15 }} onClick={() => setActiveDiet(prev => { const n = new Set(prev); n.has('non_veg') ? n.delete('non_veg') : n.add('non_veg'); return n; })}>
+                    {/* Same square-outline mark as Veg, not the Material Symbols triangle -
+                        that glyph reads as a generic warning/play-style shape at 14px, not
+                        the FSSAI brown-triangle-in-a-square dietary mark this needs to echo. */}
+                    <span style={{ width: 14, height: 14, border: `1.5px solid ${activeDiet.has('non_veg') ? '#fff' : '#B23B1E'}`, borderRadius: 3, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+                      <span style={{ width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderBottom: `6px solid ${activeDiet.has('non_veg') ? '#fff' : '#B23B1E'}` }} />
+                    </span>
+                    Non-Veg
+                  </button>
+                </div>
+              </div>
+              <div style={{ background: '#fff', borderRadius: 16, padding: '18px 16px', boxShadow: 'var(--gb-elev-1)' }}>
+                <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--gb-text)', marginBottom: 14 }}>Top Picks</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  {([['in_stock', 'inventory_2', 'In Stock'], ['bestseller', 'local_fire_department', 'Bestseller'], ['highly_reordered', 'autorenew', 'Highly Ordered'], ['on_offer', 'local_offer', 'On Offer']] as const).map(([id, icon, label]) => (
+                    <button key={id} style={{ ...chip(activeTags.has(id)), padding: '12px 16px', fontSize: 15 }} onClick={() => setActiveTags(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; })}>
+                      <MS name={icon} size={15} color={activeTags.has(id) ? '#fff' : 'var(--gb-primary)'} />
+                      {label}
+                      {activeTags.has(id) && <MS name="close" size={14} />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 10, padding: '14px 20px calc(14px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--gb-line)', background: 'var(--gb-surface)', flex: 'none' }}>
+              <button onClick={() => { setSortMode('recommended'); setActiveDiet(new Set()); setActiveTags(new Set(['in_stock'])); }} style={{ flex: 1, padding: '13px', borderRadius: 999, border: '1px solid var(--gb-line-3)', background: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', color: 'var(--gb-text)' }}>
+                Clear All
+              </button>
+              <button onClick={() => setShowSortSheet(false)} style={{ flex: 1, padding: '13px', borderRadius: 999, border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
+                Apply{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+              </button>
             </div>
           </div>
         </div>

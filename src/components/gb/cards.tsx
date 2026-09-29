@@ -106,11 +106,12 @@ export function RealCafeCard({
       <div
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className={`bg-white rounded-[20px] overflow-hidden border cursor-pointer transition-all duration-300 ease-out group ${
+        className={`rounded-[20px] overflow-hidden border cursor-pointer transition-all duration-300 ease-out group ${
           isSelected ? 'ring-2 ring-[#0055D4] border-transparent shadow-lg' : 'border-black/[0.06]'
         }`}
         style={{
           textDecoration: 'none',
+          background: isHovered ? '#EDF3FF' : '#fff',
           transform: isHovered ? 'translateY(-3px)' : 'translateY(0)',
           boxShadow: isHovered
             ? '0 16px 36px -4px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(0, 85, 212, 0.06)'
@@ -189,7 +190,7 @@ export function RealCafeCard({
         </div>
 
         {/* Card Body */}
-        <div className="p-4 sm:p-5 flex flex-col gap-1">
+        <div className="p-2.5 sm:p-3 flex flex-col gap-0.5">
           <h3 className="text-[18px] sm:text-[20px] font-bold text-[#0F172A] tracking-tight leading-snug group-hover:text-[#0055D4] transition-colors" style={{ fontFamily: 'var(--font-ui)' }}>
             {cafe.name}
           </h3>
@@ -204,7 +205,7 @@ export function RealCafeCard({
           )}
 
           {/* Interactive CTA Footnote */}
-          <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
+          <div className="mt-0 pt-0 border-t border-slate-100 flex items-center justify-between">
             <span className="text-[11px] font-bold tracking-wider uppercase text-[#64748B]">
               {open ? 'Available for pickup' : 'Opens tomorrow'}
             </span>

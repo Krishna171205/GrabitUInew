@@ -476,14 +476,24 @@ html.lenis, html.lenis body {
 }
 
 /* Sheets sit on top of a dim scrim, so they carry more of their own colour than the
-   bars do: at bar opacity the scrim bleeds through and the panel reads muddy. */
+   bars do: at bar opacity the scrim bleeds through and the panel reads muddy. White,
+   not the old warm cream (255,251,243) - that tint traces back to the marigold/brown
+   Grabbit branding this app has moved off of in favour of white/blue. */
 .gb-app .gb-glass-sheet {
-  background: rgba(255, 251, 243, .93);
+  background: rgba(255, 255, 255, .96);
   backdrop-filter: saturate(160%) blur(28px);
   -webkit-backdrop-filter: saturate(160%) blur(28px);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 -20px 50px -24px rgba(46,32,25,.5);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 -20px 50px -24px rgba(15,23,42,.35);
 }
 .gb-app .gb-review-sheet { max-width: 480px; margin: 0 auto; }
+
+/* Nudges the eye that a sheet's grid scrolls further - bobs in place, doesn't
+   travel, so it reads as "more below" rather than a moving target to chase. */
+.gb-app .gb-scroll-hint { animation: gb-scroll-hint-bob 1.4s ease-in-out infinite; }
+@keyframes gb-scroll-hint-bob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, 5px); }
+}
 
 /* Explore's way back to Home for a guest, who has no bottom nav to tap instead
    (TabsLayout only renders it signed in). Hidden ≥860px - see the media query
@@ -616,7 +626,7 @@ html.lenis, html.lenis body {
   /* Mobile-first half of .gb-cafe-grid: on phones the cafe lists are one stacked
      column, and without this the cards below have no gap at all (the desktop grid
      inside the min-width query never applies). Desktop widens it below. */
-  .gb-cafe-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .gb-cafe-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; }
   /* List rows that become grid cells need to look like cards, since the divider
      that separated them in a column has nothing to separate any more. */
   .gb-row-cards > * {
