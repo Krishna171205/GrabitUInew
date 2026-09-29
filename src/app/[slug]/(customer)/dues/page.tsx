@@ -63,7 +63,7 @@ export default function DuesPage() {
               body: JSON.stringify({ settlementId: Number(settlement), cashfreeOrderId: cfOrder }),
             });
             const data = await res.json().catch(() => null);
-            if (!res.ok) throw new Error(data?.message ?? 'Could not confirm the payment');
+            if (!res.ok) throw new Error(data?.error ?? 'Could not confirm the payment');
             setSettledPaise(Number(data?.settled_paise ?? 0));
             setOwedPaise(0);
             setPhase('done');
@@ -95,7 +95,7 @@ export default function DuesPage() {
         body: JSON.stringify({ customerId, cafeId, amountPaise: paise }),
       });
       const init = await initRes.json().catch(() => null);
-      if (!initRes.ok) throw new Error(init?.message ?? 'Could not start the payment');
+      if (!initRes.ok) throw new Error(init?.error ?? 'Could not start the payment');
       const err = await launchCashfreeCheckout(
         { env: init.env, payment_session_id: init.payment_session_id, cashfree_order_id: init.cashfree_order_id },
         `/${slug}/dues?settlement=${init.settlement_id}&cfOrder=${init.cashfree_order_id}`,
