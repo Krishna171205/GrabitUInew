@@ -35,3 +35,9 @@ export function menuImageSrc(imageUrl: string | null | undefined): string {
   if (!url) return MENU_IMAGE_FALLBACK;
   return OLD_FALLBACK_URL.test(url) && url !== MENU_IMAGE_FALLBACK ? MENU_IMAGE_FALLBACK : url;
 }
+
+/** Whether an item has a real photo of its own, as opposed to resolving to the shared
+ *  placeholder - same "blank or stale fallback URL" rule menuImageSrc applies. */
+export function hasRealPhoto(imageUrl: string | null | undefined): boolean {
+  return menuImageSrc(imageUrl) !== MENU_IMAGE_FALLBACK;
+}

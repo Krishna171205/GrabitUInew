@@ -22,7 +22,7 @@ import { CafeReviewsSheet } from '@/components/gb/CafeReviewsSheet';
 import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
-import { menuImageSrc, MENU_IMAGE_FALLBACK } from '@/lib/menu-image';
+import { menuImageSrc, MENU_IMAGE_FALLBACK, hasRealPhoto } from '@/lib/menu-image';
 
 /** The shared mascot illustration is portrait - cropping it with object-fit: cover lops
  *  off its feet in anything wider than roughly square (the large-list card's photo box,
@@ -413,6 +413,13 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
     }
     return order;
   })();
+  // Thumbnail for a subcategory: prefer an item that actually has a photo over just the
+  // first item in it - otherwise a subcat whose first-added item happens to be photo-less
+  // shows the shared placeholder even when its other items have real photos.
+  const subcatThumb = (name: string) => {
+    const items = available.filter(i => (i.subcategory_name || CATEGORY_LABELS[i.category]) === name);
+    return items.find(i => hasRealPhoto(i.image_url)) || items[0];
+  };
   useEffect(() => {
     if (!showCategoriesSheet) return;
     const el = categoriesGridRef.current;
@@ -746,7 +753,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
               style={{ overflowY: 'auto', padding: '0 20px calc(20px + env(safe-area-inset-bottom))', display: 'flex', flexWrap: 'wrap', gap: 14, alignContent: 'flex-start', flex: 1, minHeight: 0 }}
             >
               {allSubcats.map(name => {
-                const thumbItem = available.find(i => (i.subcategory_name || CATEGORY_LABELS[i.category]) === name);
+                const thumbItem = subcatThumb(name);
                 return (
                   <button key={name} onClick={() => { setActiveSubcat(name); setShowCategoriesSheet(false); }} style={{ width: 'calc((100% - 28px) / 3)', display: 'flex', flexDirection: 'column', border: activeSubcat === name ? '2px solid var(--gb-primary)' : 'none', borderRadius: 'var(--gb-r-md)', background: '#fff', boxShadow: 'var(--gb-elev-1)', overflow: 'hidden', cursor: 'pointer' }}>
                     {/* Edge-to-edge, not inset in a padded box - a thumbnail this small
@@ -785,7 +792,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
             // Any item in it, not just one with its own photo - menuImageSrc already
             // falls back to the shared placeholder, same as every item card does, so
             // the circle is never just an empty ring while the subcategory has items.
-            const thumbItem = available.find(i => (i.subcategory_name || CATEGORY_LABELS[i.category]) === name);
+            const thumbItem = subcatThumb(name);
             return (
               <button key={name} onClick={() => setActiveSubcat(name)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flex: 'none', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}>
                 <div style={{ position: 'relative', width: 56, height: 56, borderRadius: '50%', overflow: 'hidden', background: '#F3EEE6', border: activeSubcat === name ? '2px solid var(--gb-primary)' : '1px solid var(--gb-line-2)' }}>
