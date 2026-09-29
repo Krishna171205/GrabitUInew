@@ -111,7 +111,7 @@ export function RealCafeCard({
         }`}
         style={{
           textDecoration: 'none',
-          background: isHovered ? '#EDF3FF' : '#fff',
+          background: isHovered ? '#E1EBFF' : '#fff',
           transform: isHovered ? 'translateY(-3px)' : 'translateY(0)',
           boxShadow: isHovered
             ? '0 16px 36px -4px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(0, 85, 212, 0.06)'
