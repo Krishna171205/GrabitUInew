@@ -38,17 +38,18 @@ export interface GbCafe {
 // (Croissant/Avocado Toast/Cold Brew/Blueberry Muffin) that don't exist on the menu.
 // photo = real raydee menu/POS image from gradient-cafe-assets-676591241313, same
 // CDN bucket as CATEGORIES below (verified against the live bucket listing 2026-08-08).
+// These are the resized copies (<= 1000 px JPEG, immutable cache) of the original raydee/menu/*.png
+// bulk-load files, which were about 2 MB each; the originals are still in the bucket.
 // Caramel Cold Coffee dropped for Tiramisu Cold Coffee - no dedicated photo exists for it.
-const RAYDEE_CDN = 'https://d1k5bio7n5wlqi.cloudfront.net/raydee/menu';
 export const POPULAR: GbItem[] = [
-  { id: 100, slug: 'raydee', name: 'Classic Cold Coffee', cafe: 'The Raydee Cafe', price: 90, photo: `${RAYDEE_CDN}/cold-coffee.png` },
-  { id: 109, slug: 'raydee', name: 'Hazelnut Cold Coffee', cafe: 'The Raydee Cafe', price: 110, photo: `${RAYDEE_CDN}/hazelnutcold-coffee.png` },
-  { id: 145, slug: 'raydee', name: 'Tiramisu Cold Coffee', cafe: 'The Raydee Cafe', price: 110, photo: `${RAYDEE_CDN}/tiramisu-cold-coffee.png` },
-  { id: 141, slug: 'raydee', name: 'Vanilla Cold Coffee', cafe: 'The Raydee Cafe', price: 110, photo: `${RAYDEE_CDN}/vanila-cold-coffee.png` },
-  { id: 132, slug: 'raydee', name: 'Cappucino (Hot)', cafe: 'The Raydee Cafe', price: 80, photo: `${RAYDEE_CDN}/cuppuccino.png` },
-  { id: 110, slug: 'raydee', name: 'Hot Chocolate', cafe: 'The Raydee Cafe', price: 80, photo: `${RAYDEE_CDN}/hot-chocolate.png` },
-  { id: 142, slug: 'raydee', name: 'Chocolate Cookie Cold Coffee', cafe: 'The Raydee Cafe', price: 110, photo: `${RAYDEE_CDN}/chocolate-cookie-cold-coffee.png` },
-  { id: 103, slug: 'raydee', name: 'Oreo Shake', cafe: 'The Raydee Cafe', price: 90, photo: `${RAYDEE_CDN}/oreo-shake.png` },
+  { id: 100, slug: 'raydee', name: 'Classic Cold Coffee', cafe: 'The Raydee Cafe', price: 90, photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/c0ae3329-00ca-426c-bb5e-18b0f6a75b5a.jpg' },
+  { id: 109, slug: 'raydee', name: 'Hazelnut Cold Coffee', cafe: 'The Raydee Cafe', price: 110, photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/f6917ba1-5c62-4c4a-b31a-7dba26bafc3f.jpg' },
+  { id: 145, slug: 'raydee', name: 'Tiramisu Cold Coffee', cafe: 'The Raydee Cafe', price: 110, photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/11c673f4-ad31-407c-acae-469ab2e03505.jpg' },
+  { id: 141, slug: 'raydee', name: 'Vanilla Cold Coffee', cafe: 'The Raydee Cafe', price: 110, photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/921741c7-3f44-4276-91df-bb4076b2ebb3.jpg' },
+  { id: 132, slug: 'raydee', name: 'Cappucino (Hot)', cafe: 'The Raydee Cafe', price: 80, photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/3b0b2e3f-3bc7-4971-91e0-3f4024cfa39f.jpg' },
+  { id: 110, slug: 'raydee', name: 'Hot Chocolate', cafe: 'The Raydee Cafe', price: 80, photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/3b333641-7a83-4852-9a7d-62e07a149ce2.jpg' },
+  { id: 142, slug: 'raydee', name: 'Chocolate Cookie Cold Coffee', cafe: 'The Raydee Cafe', price: 110, photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/f6fe1bd6-e3af-4ed8-a5a8-5417688fe235.jpg' },
+  { id: 103, slug: 'raydee', name: 'Oreo Shake', cafe: 'The Raydee Cafe', price: 90, photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/f26f04f2-1d63-4584-b6f7-99a7f196e787.jpg' },
 ];
 
 // photo = real raydee menu image (one representative variant per craving),
@@ -57,14 +58,14 @@ export const POPULAR: GbItem[] = [
 // to land on this craving's items when the circle is tapped.
 export interface GbCategory { label: string; photo: string; query: string; }
 export const CATEGORIES: GbCategory[] = [
-  { label: 'Coffee', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/raydee/menu/cold-coffee.png', query: 'coffee' },
-  { label: 'Shakes', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/raydee/menu/oreo-shake.png', query: 'shake' },
-  { label: 'Sandwiches', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/raydee/menu/veg-grilled-sandwich.png', query: 'sandwich' },
-  { label: 'Burgers', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/raydee/menu/veg-burger.png', query: 'burger' },
-  { label: 'Mojitos', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/raydee/menu/peach-mojito.png', query: 'mojito' },
-  { label: 'Wraps', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/raydee/menu/veg-wrap.png', query: 'wrap' },
-  { label: 'Fries', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/raydee/menu/salted-fries.png', query: 'fries' },
-  { label: 'Maggi', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/raydee/menu/cheese-maggi.png', query: 'maggi' },
+  { label: 'Coffee', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/c0ae3329-00ca-426c-bb5e-18b0f6a75b5a.jpg', query: 'coffee' },
+  { label: 'Shakes', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/f26f04f2-1d63-4584-b6f7-99a7f196e787.jpg', query: 'shake' },
+  { label: 'Sandwiches', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/e218b400-a6d0-491d-8d63-6d2b116e40b1.jpg', query: 'sandwich' },
+  { label: 'Burgers', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/457bac36-9db8-4657-8b62-997df4fd7337.jpg', query: 'burger' },
+  { label: 'Mojitos', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/80a2f03e-ba4b-41f9-a695-5732a07361e8.jpg', query: 'mojito' },
+  { label: 'Wraps', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/30a0052c-b854-442d-9755-c5a6329ddfe6.jpg', query: 'wrap' },
+  { label: 'Fries', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/75cbecc7-bef7-4ea9-b2f1-730259bac644.jpg', query: 'fries' },
+  { label: 'Maggi', photo: 'https://d1k5bio7n5wlqi.cloudfront.net/cafe/8/menu/0f881237-adc4-4271-a30a-b2596a56f019.jpg', query: 'maggi' },
 ];
 
 export const USER = {
