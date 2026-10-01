@@ -38,6 +38,9 @@ const CATEGORY_LABELS: Record<GrabbitMenuCategory, string> = {
   drinks: 'Drinks', food: 'Food', specials: 'Specials', desserts: 'Desserts', addons: 'Add-ons',
 };
 
+// The Buzz reference sheet is Figtree throughout; the rest of the app's UI text is Satoshi.
+const SHEET_FONT = 'var(--font-display), var(--font-deva), system-ui, sans-serif';
+
 // Sort modes for the menu list (Zomato-style). Only real signals — price is the
 // one universal field; ratings/popularity aren't in the backend yet.
 const SORT_MODES = [
@@ -496,6 +499,19 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
     background: active ? 'var(--gb-ink)' : '#fff', color: active ? '#fff' : '#5A4E42',
     fontSize: 13, fontWeight: 700, padding: '9px 16px', borderRadius: 999, cursor: 'pointer',
   });
+
+  // Filters-sheet chip: compact rounded rectangle, green tint + border once picked.
+  const sheetChip = (active: boolean) => ({
+    flex: 'none' as const, display: 'inline-flex', alignItems: 'center', gap: 8,
+    border: `1.5px solid ${active ? '#34C38F' : 'var(--gb-line-2)'}`,
+    background: active ? '#E4F7EE' : '#fff', color: 'var(--gb-text)',
+    fontSize: 15, fontWeight: active ? 600 : 500, padding: '6px 12px', borderRadius: 14, cursor: 'pointer', fontFamily: SHEET_FONT,
+  });
+  const sheetTitle = { fontSize: 19, fontWeight: 500, color: 'var(--gb-text)', marginBottom: 12 } as const;
+  // Counts every picked chip, including the default-on In Stock, so the button
+  // reads "Apply (1)" the moment the sheet opens - unlike activeFilterCount, which
+  // treats In Stock as the baseline and only counts departures from it.
+  const sheetSelectedCount = (sortMode !== 'recommended' ? 1 : 0) + activeDiet.size + activeTags.size;
 
   function handleAddClick(item: GrabbitMenuItem) {
     const customizable =
@@ -1274,74 +1290,75 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
 
       {showSortSheet && (
         <div className="gb-scrim-in" style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'rgba(20,12,8,.5)', display: 'flex', alignItems: 'flex-end' }} onClick={() => setShowSortSheet(false)}>
-          <div className="gb-glass-sheet gb-sheet-in" style={{ borderRadius: '22px 22px 0 0', width: '100%', maxWidth: 448, margin: '0 auto', maxHeight: '85vh', display: 'flex', flexDirection: 'column', background: 'var(--gb-surface)' }} onClick={(e) => e.stopPropagation()}>
-            <div className="gb-sheet-handle" />
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 20px 14px' }}>
-              <span style={{ fontSize: 19, fontWeight: 800, color: 'var(--gb-text)' }}>Filters and Sorting</span>
-              <button onClick={() => setShowSortSheet(false)} aria-label="Close" style={{ width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'var(--gb-line-2)', display: 'grid', placeItems: 'center', cursor: 'pointer', flex: 'none' }}>
-                <MS name="close" size={18} color="var(--gb-muted-2)" />
+          <div className="gb-glass-sheet gb-sheet-in" style={{ borderRadius: '22px 22px 0 0', width: '100%', maxWidth: 448, margin: '0 auto', maxHeight: '85vh', display: 'flex', flexDirection: 'column', background: 'var(--gb-surface)', overflow: 'hidden', fontFamily: SHEET_FONT }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 12px 18px', background: '#fff', borderBottom: '1px solid var(--gb-line)', flex: 'none' }}>
+              <span style={{ fontSize: 18.5, fontWeight: 700, color: 'var(--gb-text)' }}>Filters and Sorting</span>
+              <button onClick={() => setShowSortSheet(false)} aria-label="Close" style={{ width: 30, height: 30, borderRadius: '50%', border: 'none', background: '#E4E4E7', display: 'grid', placeItems: 'center', cursor: 'pointer', flex: 'none' }}>
+                <MS name="close" size={18} color="var(--gb-text)" />
               </button>
             </div>
-            {/* Each group its own white card floating on the sheet's grey background,
-                not one continuous wall of text-label + pills - matches the reference
-                sheet's card-per-section layout instead of just approximating its colours. */}
-            <div style={{ overflowY: 'auto', padding: '0 16px calc(16px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ background: '#fff', borderRadius: 16, padding: '18px 16px', boxShadow: 'var(--gb-elev-1)' }}>
-                <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--gb-text)', marginBottom: 14 }}>Sort by</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {/* Rating sort dropped: nothing on the item type carries a per-item rating
-                      (only the cafe-level avg_rating), so unlike the reference sheet, a
-                      third sort here would filter against data that doesn't exist. */}
+            {/* Each group is a flat white card on the sheet's grey ground, with compact
+                wrapping chips; a picked chip turns green (tint + border) instead of
+                filling dark. */}
+            <div style={{ overflowY: 'auto', padding: '10px 12px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ background: '#fff', borderRadius: 14, padding: '14px 14px 16px' }}>
+                <div style={sheetTitle}>Sort by</div>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
+                  {/* No per-item rating on the item type (only the cafe-level avg_rating), so
+                      the third sort is Name A-Z, not Rating - a rating sort would order by
+                      data that doesn't exist. */}
                   {SORT_MODES.filter(m => m.id !== 'recommended').map(m => {
                     const active = sortMode === m.id;
                     return (
-                      <button key={m.id} onClick={() => setSortMode(active ? 'recommended' : m.id)} style={{ ...chip(active), width: '100%', justifyContent: 'flex-start', padding: '15px 18px', fontSize: 15 }}>
-                        <MS name={m.icon} size={18} color={active ? '#fff' : 'var(--gb-primary)'} />
-                        {m.label}
+                      <button key={m.id} onClick={() => setSortMode(active ? 'recommended' : m.id)} style={sheetChip(active)}>
+                        <MS name={m.icon} size={18} color="var(--gb-text)" />
+                        {m.label.replace(': ', ' - ')}
                       </button>
                     );
                   })}
                 </div>
               </div>
-              <div style={{ background: '#fff', borderRadius: 16, padding: '18px 16px', boxShadow: 'var(--gb-elev-1)' }}>
-                <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--gb-text)', marginBottom: 14 }}>Dietary Preference</div>
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <button style={{ ...chip(activeDiet.has('veg')), padding: '13px 18px', fontSize: 15 }} onClick={() => setActiveDiet(prev => { const n = new Set(prev); n.has('veg') ? n.delete('veg') : n.add('veg'); return n; })}>
-                    <span style={{ width: 14, height: 14, border: '1.5px solid #3E8E4E', borderRadius: 3, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#3E8E4E' }} />
+              <div style={{ background: '#fff', borderRadius: 14, padding: '14px 14px 16px' }}>
+                <div style={sheetTitle}>Dietary Preference</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <button style={sheetChip(activeDiet.has('veg'))} onClick={() => setActiveDiet(prev => { const n = new Set(prev); n.has('veg') ? n.delete('veg') : n.add('veg'); return n; })}>
+                    <span style={{ width: 16, height: 16, border: '2px solid #3E8E4E', borderRadius: 4, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#3E8E4E' }} />
                     </span>
                     Veg
                   </button>
-                  <button style={{ ...chip(activeDiet.has('non_veg')), padding: '13px 18px', fontSize: 15 }} onClick={() => setActiveDiet(prev => { const n = new Set(prev); n.has('non_veg') ? n.delete('non_veg') : n.add('non_veg'); return n; })}>
+                  <button style={sheetChip(activeDiet.has('non_veg'))} onClick={() => setActiveDiet(prev => { const n = new Set(prev); n.has('non_veg') ? n.delete('non_veg') : n.add('non_veg'); return n; })}>
                     {/* Same square-outline mark as Veg, not the Material Symbols triangle -
-                        that glyph reads as a generic warning/play-style shape at 14px, not
+                        that glyph reads as a generic warning/play-style shape at this size, not
                         the FSSAI brown-triangle-in-a-square dietary mark this needs to echo. */}
-                    <span style={{ width: 14, height: 14, border: `1.5px solid ${activeDiet.has('non_veg') ? '#fff' : '#B23B1E'}`, borderRadius: 3, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-                      <span style={{ width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderBottom: `6px solid ${activeDiet.has('non_veg') ? '#fff' : '#B23B1E'}` }} />
+                    <span style={{ width: 16, height: 16, border: '2px solid #B23B1E', borderRadius: 4, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+                      <span style={{ width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderBottom: '7px solid #B23B1E' }} />
                     </span>
                     Non-Veg
                   </button>
                 </div>
               </div>
-              <div style={{ background: '#fff', borderRadius: 16, padding: '18px 16px', boxShadow: 'var(--gb-elev-1)' }}>
-                <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--gb-text)', marginBottom: 14 }}>Top Picks</div>
+              <div style={{ background: '#fff', borderRadius: 14, padding: '14px 14px 16px' }}>
+                <div style={sheetTitle}>Top Picks</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                  {([['in_stock', 'inventory_2', 'In Stock'], ['bestseller', 'local_fire_department', 'Bestseller'], ['highly_reordered', 'autorenew', 'Highly Ordered'], ['on_offer', 'local_offer', 'On Offer']] as const).map(([id, icon, label]) => (
-                    <button key={id} style={{ ...chip(activeTags.has(id)), padding: '12px 16px', fontSize: 15 }} onClick={() => setActiveTags(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; })}>
-                      <MS name={icon} size={15} color={activeTags.has(id) ? '#fff' : 'var(--gb-primary)'} />
+                  {/* New and Rated 4+ aren't offered: items carry no created-at or per-item
+                      rating to filter on. Bestseller has no icon, as in the reference. */}
+                  {([['in_stock', 'inventory_2', 'In Stock'], ['bestseller', null, 'Bestseller'], ['highly_reordered', 'trending_up', 'Highly Ordered'], ['on_offer', 'local_offer', 'On Offer']] as const).map(([id, icon, label]) => (
+                    <button key={id} style={sheetChip(activeTags.has(id))} onClick={() => setActiveTags(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; })}>
+                      {icon && <MS name={icon} size={18} color={id === 'on_offer' ? 'var(--gb-primary)' : 'var(--gb-text)'} />}
                       {label}
-                      {activeTags.has(id) && <MS name="close" size={14} />}
+                      {activeTags.has(id) && <MS name="close" size={16} color="var(--gb-text)" />}
                     </button>
                   ))}
                 </div>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 10, padding: '14px 20px calc(14px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--gb-line)', background: 'var(--gb-surface)', flex: 'none' }}>
-              <button onClick={() => { setSortMode('recommended'); setActiveDiet(new Set()); setActiveTags(new Set(['in_stock'])); }} style={{ flex: 1, padding: '13px', borderRadius: 999, border: '1px solid var(--gb-line-3)', background: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', color: 'var(--gb-text)' }}>
+            <div style={{ display: 'flex', gap: 12, padding: '12px 14px calc(12px + env(safe-area-inset-bottom))', background: '#fff', boxShadow: '0 -2px 10px rgba(0,0,0,.07)', flex: 'none' }}>
+              <button onClick={() => { setSortMode('recommended'); setActiveDiet(new Set()); setActiveTags(new Set(['in_stock'])); }} style={{ flex: 1, height: 50, borderRadius: 14, border: '1px solid var(--gb-line-3)', background: '#fff', fontWeight: 500, fontSize: 17, cursor: 'pointer', color: 'var(--gb-text)', fontFamily: SHEET_FONT }}>
                 Clear All
               </button>
-              <button onClick={() => setShowSortSheet(false)} style={{ flex: 1, padding: '13px', borderRadius: 999, border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
-                Apply{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+              <button onClick={() => setShowSortSheet(false)} style={{ flex: 1, height: 50, borderRadius: 14, border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontWeight: 600, fontSize: 17, cursor: 'pointer', fontFamily: SHEET_FONT }}>
+                Apply{sheetSelectedCount > 0 ? ` (${sheetSelectedCount})` : ''}
               </button>
             </div>
           </div>
