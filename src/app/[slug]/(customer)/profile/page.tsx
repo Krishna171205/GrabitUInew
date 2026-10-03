@@ -153,6 +153,7 @@ export default function ProfilePage() {
               <div className="t-caption" style={{ marginTop: 2 }}>
                 worth {formatPaise(Math.round(loyalty.points * loyalty.redeem_value_per_point * 100))} · earn {loyalty.earn_pct}% back on every order
               </div>
+              <Link href={`/coins/${slug}`} style={{ display: 'inline-block', marginTop: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--success)' }}>View history</Link>
             </div>
           </Card>
         )}

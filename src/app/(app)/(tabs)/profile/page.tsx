@@ -334,9 +334,10 @@ export default function ProfilePage() {
           <Stat icon="favorite" iconColor="#F4623A" iconBg="#FFEDE8" value={favouritesCount === null ? '—' : String(favouritesCount)} label="Favourites" color="#F4623A" />
         </Link>
         {loyaltyRows.length > 0 && (
-          <div style={{ flex: 1, textAlign: 'center' }}>
-            <Stat icon="star" iconColor="#B8860B" iconBg="#FBF3DC" value={fmtPoints(loyaltyRows.reduce((sum, r) => sum + r.points, 0))} label="Loyalty pts" color="var(--gb-text)" />
-          </div>
+          <Link href={loyaltyRows.length === 1 ? `/coins/${loyaltyRows[0].cafeSlug}` : '/coins'} style={{ flex: 1, textAlign: 'center', textDecoration: 'none' }}>
+            {/* Coins are per cafe, so with several cafes show how many, never a pooled sum. */}
+            <Stat icon="star" iconColor="#B8860B" iconBg="#FBF3DC" value={loyaltyRows.length === 1 ? fmtPoints(loyaltyRows[0].points) : `${loyaltyRows.length} cafes`} label="Coins" color="var(--gb-text)" />
+          </Link>
         )}
       </div>
 
