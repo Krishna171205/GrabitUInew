@@ -607,6 +607,12 @@ html.lenis, html.lenis body {
 .gb-location-backdrop { min-height: 100dvh; }
 .gb-location-card { max-width: 480px; margin: 0 auto; }
 
+/* Mobile-first half of .gb-cafe-grid: on phones the cafe lists are one stacked column.
+   This used to sit inside the min-width query below, where it never applied on a phone,
+   so the cards had no gap between them and ran together. Desktop widens it in the query. */
+.gb-cafe-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.gb-cafe-grid > a, .gb-cafe-grid > div { margin-top: 0 !important; }
+
 @media (min-width: 860px) {
   .gb-shell-wide { max-width: 1080px; }
   /* Lists and forms are read, not scanned: they get a column that stays legible
@@ -623,10 +629,6 @@ html.lenis, html.lenis body {
     align-items: start;
   }
   .gb-card-grid > * { margin-left: 0 !important; margin-right: 0 !important; }
-  /* Mobile-first half of .gb-cafe-grid: on phones the cafe lists are one stacked
-     column, and without this the cards below have no gap at all (the desktop grid
-     inside the min-width query never applies). Desktop widens it below. */
-  .gb-cafe-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; }
   /* List rows that become grid cells need to look like cards, since the divider
      that separated them in a column has nothing to separate any more. */
   .gb-row-cards > * {

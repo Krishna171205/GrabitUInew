@@ -15,6 +15,14 @@ import { openStatusLabel } from '@/lib/utils';
 
 /** A real café from GET /api/grabit/cafes (honest fields only — every one of them is real
     data the backend computed, never a fabricated distance/ETA/rating). */
+// Cafe cards sit on the pale page background, so the old 6% border and 3% shadow
+// vanished and neighbouring cards ran together. A visible hairline plus a two-layer
+// shadow (tight contact + soft drop) lifts each card off the page. Shared so the live
+// and coming-soon cards stay identical.
+const CARD_BORDER = 'rgba(15, 23, 42, 0.14)';
+const CARD_SHADOW = '0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 22px -6px rgba(15, 23, 42, 0.16)';
+const CARD_SHADOW_HOVER = '0 2px 4px rgba(15, 23, 42, 0.06), 0 18px 38px -8px rgba(15, 23, 42, 0.24), 0 4px 12px rgba(0, 85, 212, 0.08)';
+
 export interface RealCafe {
   id: number; name: string; slug: string;
   address?: string | null; city?: string | null;
@@ -113,10 +121,8 @@ export function RealCafeCard({
           textDecoration: 'none',
           background: isHovered ? '#E1EBFF' : '#fff',
           transform: isHovered ? 'translateY(-3px)' : 'translateY(0)',
-          boxShadow: isHovered
-            ? '0 16px 36px -4px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(0, 85, 212, 0.06)'
-            : '0 2px 12px rgba(0,0,0,0.03)',
-          borderColor: isHovered ? 'rgba(0, 85, 212, 0.2)' : isSelected ? '#0055D4' : 'rgba(0,0,0,0.06)',
+          boxShadow: isHovered ? CARD_SHADOW_HOVER : CARD_SHADOW,
+          borderColor: isHovered ? 'rgba(0, 85, 212, 0.3)' : isSelected ? '#0055D4' : CARD_BORDER,
         }}
       >
         {/* The cafe's own storefront photo when it has supplied one. Otherwise the branded
@@ -251,7 +257,7 @@ export function ComingSoonCafeCard({ name, area, coverUrl, coverHeight = 220 }: 
   return (
     <div
       aria-label={`${name}, coming soon`}
-      style={{ background: 'var(--gb-card)', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-lg)', overflow: 'hidden', marginTop: 16, boxShadow: 'var(--gb-elev-2)' }}
+      style={{ background: 'var(--gb-card)', border: `1px solid ${CARD_BORDER}`, borderRadius: 'var(--gb-r-lg)', overflow: 'hidden', marginTop: 16, boxShadow: CARD_SHADOW }}
     >
       <div style={{ position: 'relative', height: coverHeight, background: 'linear-gradient(135deg, var(--gb-primary) 0%, #7A2E17 100%)', display: 'grid', placeItems: 'center', overflow: 'hidden', filter: 'grayscale(.4)' }}>
         {coverUrl ? (

@@ -9,13 +9,14 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { GrabbitLogo, Icon } from './Icon';
 
-export type StaffTab = 'queue' | 'history' | 'menumgmt' | 'slots' | 'analytics' | 'payouts';
+export type StaffTab = 'queue' | 'history' | 'menumgmt' | 'slots' | 'tables' | 'analytics' | 'payouts';
 
 const NAV: { k: StaffTab; label: string; short: string; icon: (typeof Icon)[string]; path: string }[] = [
   { k: 'queue',     label: 'Live Queue', short: 'Queue',  icon: Icon.grid,    path: '' },
   { k: 'history',   label: 'Orders',     short: 'Orders', icon: Icon.receipt, path: '/orders' },
   { k: 'menumgmt',  label: 'Menu',       short: 'Menu',   icon: Icon.menu,    path: '/menu' },
   { k: 'slots',     label: 'Slots',      short: 'Slots',  icon: Icon.slots,   path: '/slots' },
+  { k: 'tables',    label: 'Table QR',   short: 'Tables', icon: Icon.tables,  path: '/tables' },
   { k: 'analytics', label: 'Analytics',  short: 'Stats',  icon: Icon.chart,   path: '/analytics' },
   { k: 'payouts',   label: 'Payouts',    short: 'Payouts', icon: Icon.card,    path: '/payouts' },
 ];

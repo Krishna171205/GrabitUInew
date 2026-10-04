@@ -69,6 +69,7 @@ export const Icon: Record<string, IconFn> = {
   grid: (p) => <Svg {...p}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></Svg>,
   list: (p) => <Svg {...p}><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" fill="currentColor" /><circle cx="4" cy="12" r="1" fill="currentColor" /><circle cx="4" cy="18" r="1" fill="currentColor" /></Svg>,
   chart: (p) => <Svg {...p}><path d="M4 20V4" /><path d="M4 20h16" /><path d="M8 16v-3M12 16v-7M16 16v-5" /></Svg>,
+  tables: (p) => <Svg {...p}><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><path d="M14 14h2.5v2.5H14zM18 18h2.5M18 14v2M14 19v1.5" /></Svg>,
   slots: (p) => <Svg {...p}><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 9h17M8 3v4M16 3v4" /></Svg>,
   power: (p) => <Svg {...p}><path d="M12 4v8" /><path d="M7.5 7a7 7 0 1 0 9 0" /></Svg>,
   logout: (p) => <Svg {...p}><path d="M15 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3" /><path d="M10 12h9M16 8l3 4-3 4" /></Svg>,

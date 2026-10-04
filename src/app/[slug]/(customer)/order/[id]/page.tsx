@@ -10,6 +10,7 @@ import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
 import { resumePayment, PENDING_ORDER_KEY } from '@/lib/cashfree';
+import { tableForOrder } from '@/lib/dinein';
 
 function stepIndex(s: GrabbitOrderStatus): number {
   const map: Record<GrabbitOrderStatus, number> = {
@@ -468,6 +469,9 @@ export default function OrderPage() {
   // the "Counter promised" time on the ops board and the WhatsApp confirmation.
   // Show the cafe's promise once there is one, not the stale ask.
   const pickupBasis = order.prep_ready_at ?? order.pickup_slot;
+  // The order view carries the fulfilment mode but not the table; the cart kept that locally.
+  const isDineIn = (order as { order_type?: string }).order_type === 'dine_in';
+  const dineInTable = isDineIn ? tableForOrder(order.public_code ?? order.id) : null;
   const pickupTime = pickupBasis
     ? new Date(pickupBasis).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
     : null;
@@ -676,7 +680,9 @@ export default function OrderPage() {
               : delivery.status === 'delivered'
                 ? `${cafeName} delivered your order`
                 : `${cafeName} is delivering to you`
-            : pickupTime ? `Pickup at ${cafeName} · ${pickupTime}` : `Order at ${cafeName}`}
+            : isDineIn
+              ? dineInTable ? `Will be served at Table ${dineInTable} · ${cafeName}` : `Will be served at your table · ${cafeName}`
+              : pickupTime ? `Pickup at ${cafeName} · ${pickupTime}` : `Order at ${cafeName}`}
         </div>
       </div>
 

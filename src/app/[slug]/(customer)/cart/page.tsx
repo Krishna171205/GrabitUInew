@@ -26,6 +26,7 @@ import { AddressSheet } from '@/components/gb/AddressSheet';
 import { getPickedAddress, listAddresses, quoteDelivery, saveAddress, setPickedAddress, shortAddress, type DeliveryQuote, type DraftAddress } from '@/components/gb/delivery';
 import GrabbitCup3D from '@/components/cup3d/GrabbitCup3D';
 import type { LoyaltyBalance } from '@/lib/loyalty';
+import { rememberDineInTable } from '@/lib/dinein';
 import { launchCashfreeCheckout, resumePayment, PENDING_ORDER_KEY, type CashfreeSession } from '@/lib/cashfree';
 
 interface SlotsData { slots: GrabbitAvailableSlot[]; label: string | null; }
@@ -626,12 +627,14 @@ export default function CartPage() {
   const [dineInTable, setDineInTable] = useState<string | null>(null);
   // Delivery: off unless the cafe offers it, and never on a dine-in table.
   const [deliveryEnabled, setDeliveryEnabled] = useState(false);
+  // Whether the cafe has tables at all (set in Omega); gates the Dine in choice below.
+  const [dineInEnabled, setDineInEnabled] = useState(false);
   // Cash on delivery: a per-cafe opt-in, and only ever an option on a delivery order -
   // pickup and dine-in stay online-only, unchanged.
   const [codEnabled, setCodEnabled] = useState(false);
   // null = not chosen yet. Same as the pickup slot: nothing pre-picked for the
   // customer, a shake nudges them to it if they try to place the order blind.
-  const [paymentMethod, setPaymentMethod] = useState<'online' | 'cash_on_delivery' | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<'online' | 'cash_on_delivery' | 'counter' | null>(null);
   const paymentRef = useRef<HTMLDivElement>(null);
   const [shakePayment, setShakePayment] = useState(false);
   const [mode, setMode] = useState<'pickup' | 'delivery'>('pickup');
@@ -766,12 +769,14 @@ export default function CartPage() {
   }, [selectedSlot, prepMinutes, asapChosen, asapSlot?.slot_start]);
 
   const delivering = mode === 'delivery' && !dineInTable && deliveryEnabled;
+  // Cash on delivery means nothing at a table; pay-at-counter means nothing anywhere else.
   useEffect(() => {
-    if (dineInTable && paymentMethod !== null) setPaymentMethod(null);
+    if (dineInTable && paymentMethod === 'cash_on_delivery') setPaymentMethod(null);
+    if (!dineInTable && paymentMethod === 'counter') setPaymentMethod(null);
   }, [dineInTable, paymentMethod]);
   // Only pickup/delivery ever show the picker (see codEnabled block below) - dine-in
   // and a cafe with COD off need no choice, so nothing blocks proceeding for them.
-  const paymentChosen = dineInTable || !codEnabled || paymentMethod !== null;
+  const paymentChosen = (!dineInTable && !codEnabled) || paymentMethod !== null;
   // A slot/address earns the customer's attention before payment does - they picked
   // what and when first, so the flow asks in that order too.
   const slotOk = dineInTable
@@ -833,6 +838,7 @@ export default function CartPage() {
         if (cid) sessionStorage.setItem(`grabbit_cafe_id_${slug}`, String(cid));
         setDeliveryEnabled(d?.cafe?.delivery_enabled === true);
         setCodEnabled(d?.cafe?.cod_enabled === true);
+        setDineInEnabled(d?.cafe?.dine_in_enabled === true);
       } catch { /* ignore */ }
       setCafeId(cid);
       // Guest checkout has no account to hold points on - the endpoint 401s and this
@@ -1331,10 +1337,12 @@ export default function CartPage() {
       // on a full cart believing nothing happened while a pending row sits in the
       // database with their name on it.
       setStrandedOrderUrl(orderUrl);
+      // The order view does not carry the table, so keep it for the "served at Table N" screen.
+      if (dineInTable) rememberDineInTable(data.public_code ?? data.order_id, dineInTable);
 
       // Cash on delivery: the order is already confirmed server-side (like a counter
       // order) - there is no payment step to launch, just go straight to it.
-      if (paymentMethod === 'cash_on_delivery') {
+      if (paymentMethod === 'cash_on_delivery' || paymentMethod === 'counter') {
         router.push(orderUrl);
         return;
       }
@@ -1588,30 +1596,43 @@ export default function CartPage() {
         )}
       </div>
 
-      {/* pickup or delivery: only shown when this cafe actually delivers */}
-      {!dineInTable && deliveryEnabled && (
+      {/* pickup, delivery and dine in: each only when this cafe actually offers it. A table
+          scanned from a QR counts as already being on Dine in. */}
+      {(deliveryEnabled || dineInEnabled) && (!dineInTable || dineInEnabled) && (
         <div style={{ margin: '14px 16px 0', display: 'flex', gap: 3, background: 'var(--gb-surface)', border: '1px solid var(--gb-line-2)', borderRadius: 13, padding: 3 }}>
-          {(['pickup', 'delivery'] as const).map((m) => (
-            <button
-              key={m}
-              onClick={() => {
-                setMode(m);
-                // Choosing delivery with nothing to deliver to is a dead end: ask straight away.
-                if (m === 'delivery' && !address) setAddressSheetOpen(true);
-              }}
-              style={{
-                flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                padding: '9px 10px', borderRadius: 10, border: 'none', cursor: 'pointer',
-                background: mode === m ? '#fff' : 'transparent',
-                color: mode === m ? 'var(--gb-text)' : '#8A7C6C',
-                boxShadow: mode === m ? '0 1px 4px rgba(15,23,42,.15)' : 'none',
-                fontSize: 13, fontWeight: 800,
-              }}
-            >
-              <MS name={m === 'pickup' ? 'storefront' : 'delivery_dining'} size={17} />
-              {m === 'pickup' ? 'Pickup' : 'Delivery'}
-            </button>
-          ))}
+          {(['pickup', ...(deliveryEnabled ? ['delivery'] : []), ...(dineInEnabled ? ['dine_in'] : [])] as Array<'pickup' | 'delivery' | 'dine_in'>).map((m) => {
+            const active = dineInTable ? m === 'dine_in' : m === mode;
+            return (
+              <button
+                key={m}
+                onClick={() => {
+                  if (m === 'dine_in') {
+                    // A table is the destination, so ask for it straight away, then land back here.
+                    if (!dineInTable) router.push(`/${slug}/table?next=cart`);
+                    return;
+                  }
+                  if (dineInTable) {
+                    sessionStorage.removeItem('grabbit_table');
+                    setDineInTable(null);
+                  }
+                  setMode(m);
+                  // Choosing delivery with nothing to deliver to is a dead end: ask straight away.
+                  if (m === 'delivery' && !address) setAddressSheetOpen(true);
+                }}
+                style={{
+                  flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                  padding: '9px 10px', borderRadius: 10, border: 'none', cursor: 'pointer',
+                  background: active ? '#fff' : 'transparent',
+                  color: active ? 'var(--gb-text)' : '#8A7C6C',
+                  boxShadow: active ? '0 1px 4px rgba(15,23,42,.15)' : 'none',
+                  fontSize: 13, fontWeight: 800,
+                }}
+              >
+                <MS name={m === 'pickup' ? 'storefront' : m === 'delivery' ? 'delivery_dining' : 'restaurant'} size={17} />
+                {m === 'pickup' ? 'Pickup' : m === 'delivery' ? 'Delivery' : 'Dine in'}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -1620,7 +1641,13 @@ export default function CartPage() {
         <div style={{ margin: '22px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 20, padding: 18, boxShadow: '0 12px 26px -20px rgba(15,23,42,.4)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <MS name="restaurant" size={20} fill color="var(--gb-primary)" />
-            <div className="gb-serif" style={{ fontSize: 18, fontWeight: 500 }}>Dine-in · Table {dineInTable}</div>
+            <div className="gb-serif" style={{ fontSize: 18, fontWeight: 500, flex: 1 }}>Dine-in · Table {dineInTable}</div>
+            <a
+              href={`/${slug}/table`}
+              style={{ flex: 'none', border: '1.5px solid #EEE4D6', background: '#fff', color: '#5A4E42', fontSize: 11.5, fontWeight: 700, padding: '6px 11px', borderRadius: 10 }}
+            >
+              Change table
+            </a>
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 3, marginLeft: 25 }}>We&apos;ll bring your order to the table.</div>
         </div>
@@ -1932,12 +1959,12 @@ export default function CartPage() {
 
       {/* Cash on delivery: a per-cafe opt-in, offered on pickup and delivery both -
           a rider collecting cash, or the customer paying cash at the counter when
-          they collect. Dine-in stays online-only: staff already bill the table.
+          they collect. A table order can also be paid at the counter.
           Same white-card language as the dine-in/delivery detail blocks above, not
           a row of chips - a payment choice earns the weight of a proper card, and
           each option carries its own one-line consequence instead of a footnote
           underneath that changes meaning depending which one is picked. */}
-      {!dineInTable && codEnabled && (
+      {(dineInTable || codEnabled) && (
         <div
           ref={paymentRef}
           className={shakePayment ? 'gb-shake' : undefined}
@@ -1951,13 +1978,19 @@ export default function CartPage() {
                 label: 'Pay online',
                 hint: 'UPI, card or wallet - right now, on this screen.',
               },
-              {
-                id: 'cash_on_delivery' as const,
-                label: 'Cash on delivery',
-                hint: delivering
-                  ? 'Pay the delivery person in cash when your order arrives.'
-                  : 'Pay in cash at the counter when you collect.',
-              },
+              dineInTable
+                ? {
+                    id: 'counter' as const,
+                    label: 'Pay at the counter',
+                    hint: 'Your order goes to the kitchen now. Pay when you are done.',
+                  }
+                : {
+                    id: 'cash_on_delivery' as const,
+                    label: 'Cash on delivery',
+                    hint: delivering
+                      ? 'Pay the delivery person in cash when your order arrives.'
+                      : 'Pay in cash at the counter when you collect.',
+                  },
             ]).map((opt) => {
               const selected = paymentMethod === opt.id;
               return (
@@ -1979,7 +2012,7 @@ export default function CartPage() {
                     width: 36, height: 36, borderRadius: 11, flex: 'none', display: 'grid', placeItems: 'center',
                     background: 'var(--gb-surface)',
                   }}>
-                    {opt.id === 'cash_on_delivery'
+                    {opt.id === 'cash_on_delivery' || opt.id === 'counter'
                       ? <CashOnDeliveryIcon size={25} />
                       : <PayOnlineIcon size={19} />}
                   </div>
@@ -2003,7 +2036,9 @@ export default function CartPage() {
 
       {/* online-only disclaimer */}
       <p style={{ fontSize: 12, color: 'var(--gb-muted)', fontWeight: 500, margin: '12px 20px 0', lineHeight: 1.5, textAlign: 'center' }}>
-        {paymentMethod === 'cash_on_delivery'
+        {paymentMethod === 'counter'
+          ? <>Check your items and table first - an order can&apos;t be cancelled once the kitchen starts making it. Pay at the counter when you are done.</>
+          : paymentMethod === 'cash_on_delivery'
           ? <>Check your {delivering ? 'delivery address' : 'pickup slot'} first - a cash order still can&apos;t be cancelled once the cafe starts making it.</>
           : <>Paid orders go straight to the cafe and can&apos;t be cancelled. Check your items and{' '}
             {delivering ? 'delivery address' : dineInTable ? 'table' : 'pickup slot'} first.{' '}</>}
@@ -2030,7 +2065,7 @@ export default function CartPage() {
               PAY USING
               {!dineInTable && codEnabled && <MS name="expand_more" size={13} />}
             </span>
-            <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--gb-text)' }}>{paymentMethod === 'cash_on_delivery' ? 'Cash' : paymentMethod === 'online' ? 'UPI' : codEnabled && !dineInTable ? 'Select' : 'UPI'}</span>
+            <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--gb-text)' }}>{paymentMethod === 'cash_on_delivery' ? 'Cash' : paymentMethod === 'counter' ? 'Counter' : paymentMethod === 'online' ? 'UPI' : codEnabled || dineInTable ? 'Select' : 'UPI'}</span>
           </div>
           <button
             disabled={placing || checkingAuth}

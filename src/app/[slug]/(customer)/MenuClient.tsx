@@ -23,6 +23,8 @@ import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
 import { menuImageSrc, MENU_IMAGE_FALLBACK, hasRealPhoto } from '@/lib/menu-image';
+import { dineInStarted, markDineInStarted } from '@/lib/dinein';
+import DineInLanding from '@/components/dinein/DineInLanding';
 
 /** The shared mascot illustration is portrait - cropping it with object-fit: cover lops
  *  off its feet in anything wider than roughly square (the large-list card's photo box,
@@ -72,7 +74,7 @@ interface FavItem {
 type MenuItemWithRating = GrabbitMenuItem & { highly_reordered?: boolean };
 
 /** avg_rating/review_count aren't on the shared GrabbitCafe type yet - single consumer. */
-type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number };
+type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number; logo_url?: string | null };
 
 interface Props {
   slug: string;
@@ -198,6 +200,11 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
     if (table) sessionStorage.setItem('grabbit_table', table);
     else sessionStorage.removeItem('grabbit_table');
   }, [table]);
+  // A table QR opens a landing screen first, once per scan. null = still checking this session.
+  const [dineInReady, setDineInReady] = useState<boolean | null>(table ? null : true);
+  useEffect(() => {
+    setDineInReady(table ? dineInStarted(slug, table) : true);
+  }, [slug, table]);
   // Single-select, at subcategory granularity (Cold Coffee, Mojitos, Snacks, ...), not
   // the coarse 5-value category enum - a real cafe's menu is organized at the
   // subcategory level (Raydee's actual menu: 3 categories, 11 subcategories), and the
@@ -598,6 +605,19 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
     );
   };
 
+  if (table && dineInReady !== true) {
+    if (dineInReady === null) return <div style={{ minHeight: '100dvh', background: 'var(--gb-surface)' }} />;
+    return (
+      <DineInLanding
+        slug={slug}
+        cafeName={cafe.name}
+        logoUrl={cafe.logo_url}
+        table={table}
+        onStart={() => { markDineInStarted(slug, table); setDineInReady(true); }}
+      />
+    );
+  }
+
   return (
     <div className="gb-menu-root gb-wide" style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: cartCount > 0 ? (pairings.length > 0 ? 166 : 110) : 24 }}>
       {closedToast && (
@@ -627,7 +647,14 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
         </button>
         <div style={{ position: 'absolute', bottom: 18, left: 20, right: 20, color: '#fff' }}>
           <div className="gb-serif" style={{ fontSize: 30, fontWeight: 500, lineHeight: 1.05 }}>{cafe.name}</div>
-          <div style={{ fontSize: 13.5, fontWeight: 500, color: 'rgba(255,255,255,.85)', marginTop: 4 }}>Order ahead · Skip the queue</div>
+          <div style={{ fontSize: 13.5, fontWeight: 500, color: 'rgba(255,255,255,.85)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 10 }}>
+            {table ? (
+              <>
+                <span style={{ background: 'rgba(255,255,255,.2)', border: '1px solid rgba(255,255,255,.4)', borderRadius: 999, padding: '3px 10px', fontWeight: 800, color: '#fff' }}>Dine in · Table {table}</span>
+                <a href={`/${slug}/table`} style={{ color: '#fff', textDecoration: 'underline', fontWeight: 700 }}>Change</a>
+              </>
+            ) : 'Order ahead · Skip the queue'}
+          </div>
           {cafe.review_count != null && cafe.review_count > 0 && (
             <button
               onClick={() => setReviewsOpen(true)}
@@ -1029,8 +1056,8 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
                   const meta = (
                     <>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 6 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flex: 1, minWidth: '60%' }}>
-                          <div style={{ flex: 'none', marginTop: -2 }}><Veg veg={true} /></div>
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, flex: 1, minWidth: '60%' }}>
+                          <div style={{ flex: 'none', height: 18, display: 'flex', alignItems: 'center' }}><Veg veg={true} /></div>
                           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gb-text)', lineHeight: 1.3 }}>{item.name}</div>
                         </div>
                         {item.highly_reordered && (
@@ -1115,13 +1142,13 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
                     </div>
                     <div style={{ padding: '10px 12px 16px', display: 'flex', flexDirection: 'column', flex: 1 }}>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 6, minHeight: 36 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flex: 1, minWidth: '60%' }}>
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, flex: 1, minWidth: '60%' }}>
                           {/* ponytail: grabit_menu_items has no is_veg column at all (items sync
                               from Omega POS, whose own veg flag isn't mapped over) - item.is_veg
                               is always null. Every current item genuinely is veg, so hardcoding
                               the mark is accurate today; add the real column + Omega sync mapping
                               before this cafe's menu ever adds a non-veg item, or this mark lies. */}
-                          <div style={{ flex: 'none', marginTop: -2 }}><Veg veg={true} /></div>
+                          <div style={{ flex: 'none', height: 18, display: 'flex', alignItems: 'center' }}><Veg veg={true} /></div>
                           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gb-text)', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.name}</div>
                         </div>
                         {item.highly_reordered && (
