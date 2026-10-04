@@ -235,7 +235,9 @@ export function RealCafeCard({
 // nothing dedupes the two lists: the API starts returning the cafe and the placeholder
 // keeps rendering, so the storefront shows it twice, once orderable and once as
 // "Coming soon". The Hims Cafe sat here until it went live on Grabit.
-export const COMING_SOON_CAFES: { name: string; area: string; coverUrl?: string }[] = [];
+export const COMING_SOON_CAFES: { name: string; area: string; coverUrl?: string }[] = [
+  { name: 'Know Your Coffee', area: 'DC Chowk, Rohini', coverUrl: '/cafes/kyc-cover.jpg' },
+];
 
 // Same shape as RealCafeCard - same border, same cover height, same name/area row -
 // so it reads as one more card in the row, not a different kind of tile. The only
@@ -244,7 +246,7 @@ export const COMING_SOON_CAFES: { name: string; area: string; coverUrl?: string 
 // instead of a clickable CTA. An earlier version gave it its own dashed-border, warm-
 // wash treatment - deliberately distinct, but next to a row of real cards it read as
 // broken rather than different.
-export function ComingSoonCafeCard({ name, area, coverUrl, coverHeight = 132 }: { name: string; area?: string; coverUrl?: string; coverHeight?: number }) {
+export function ComingSoonCafeCard({ name, area, coverUrl, coverHeight = 220 }: { name: string; area?: string; coverUrl?: string; coverHeight?: number }) {
   const initial = name.trim().charAt(0).toUpperCase();
   return (
     <div
