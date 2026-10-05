@@ -1837,7 +1837,10 @@ export default function CartPage() {
                   </button>
                 </div>
                 <div style={{ padding: '7px 9px 9px' }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gb-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <Veg size={11} veg={r.is_veg} />
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gb-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{r.name}</div>
+                  </div>
                   <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--gb-text)', marginTop: 3 }}>{inr(r.price)}</div>
                 </div>
               </div>
