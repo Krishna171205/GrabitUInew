@@ -9,8 +9,6 @@
 import { useEffect, useState } from 'react';
 import { MS } from './kit';
 
-/** Matches grabit_order_items.notes. */
-const MAX = 120;
 
 const ENTER_MS = 320;
 const EXIT_MS = 200;
@@ -23,8 +21,17 @@ const GLASS = 'saturate(160%) blur(28px)';
  * Quick notes, by what the dish is. A coffee cannot lose its cabbage and a wrap cannot be
  * brewed strong, so offering the wrong list is worse than offering none.
  */
-const DRINK_CHIPS = ['Extra strong', 'Less sugar', 'No sugar', 'Less ice', 'Extra ice'];
-const FOOD_CHIPS = ['No onion', 'No cabbage', 'Less spicy', 'Extra spicy', 'No mayo'];
+export const DRINK_CHIPS = [
+  'Extra strong', 'Mild coffee', 'Less sugar', 'No sugar', 'Extra sugar',
+  'Less ice', 'Extra ice', 'No ice', 'Less milk', 'Extra milk',
+];
+export const FOOD_CHIPS = [
+  'No onion', 'No cabbage', 'Less spicy', 'Extra spicy', 'No mayo',
+  'No garlic', 'Less oil', 'Extra sauce', 'Sauce on the side', 'Pack separately',
+];
+/** Matches grabit_order_items.notes. */
+export const NOTE_MAX = 120;
+const MAX = NOTE_MAX;
 
 export function LineNote({ note, dish, category, onChange }: {
   note?: string;

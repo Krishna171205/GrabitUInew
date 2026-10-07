@@ -74,7 +74,7 @@ interface FavItem {
 type MenuItemWithRating = GrabbitMenuItem & { highly_reordered?: boolean };
 
 /** avg_rating/review_count aren't on the shared GrabbitCafe type yet - single consumer. */
-type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number; logo_url?: string | null };
+type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number; logo_url?: string | null; cooking_request_enabled?: boolean };
 
 interface Props {
   slug: string;
@@ -523,7 +523,8 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
   function handleAddClick(item: GrabbitMenuItem) {
     const customizable =
       variationsFor(item).length > 0 || groupsFor(item).length > 0 || addonsFor(item).length > 0;
-    if (!customizable) {
+    // A cafe with the cooking request box on gets the sheet on every ADD, even for a plain dish.
+    if (!customizable && cafe.cooking_request_enabled !== true) {
       addItem({ menu_item_id: item.id, name: item.name, price: item.price, quantity: 1, image_url: item.image_url, is_veg: item.is_veg, category: item.category }, slug);
       return;
     }
@@ -547,6 +548,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
         addons: selection.addons,
         variation: selection.variation ? { id: selection.variation.id, name: selection.variation.name } : undefined,
         options: selection.options,
+        notes: selection.notes,
       }, slug);
       setCustomizeItem(null);
     });
@@ -1413,6 +1415,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
           addons={addonsFor(customizeItem)}
           items={items}
           cafeOpen={open}
+          cookingRequest={cafe.cooking_request_enabled === true}
           onClose={() => setCustomizeItem(null)}
           onAdd={selection => confirmCustomization(customizeItem, selection)}
         />

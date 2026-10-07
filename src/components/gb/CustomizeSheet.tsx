@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Image from 'next/image';
 import { MS, Veg } from '@/components/gb/kit';
 import { inr } from '@/components/gb/format';
+import { DRINK_CHIPS, FOOD_CHIPS, NOTE_MAX } from '@/components/gb/LineNote';
 
 import type { GrabbitMenuAddon, GrabbitMenuItem, GrabbitMenuOptionGroup, GrabbitMenuVariation } from '@gradient365/gradient-commons';
 import { menuImageSrc } from '@/lib/menu-image';
@@ -35,6 +36,8 @@ export interface CustomizeSelection {
   options: { id: number; name: string; price: number }[];
   addons: { id: number; name: string; price: number }[];
   quantity: number;
+  /** Cooking request typed or tapped in on this sheet. Absent when the box is off or empty. */
+  notes?: string;
 }
 
 interface Props {
@@ -49,6 +52,8 @@ interface Props {
       renders outside that filtered subtree (filter breaks position:fixed descendants), so
       it needs the same treatment applied directly or it's the one thing left in colour. */
   cafeOpen: boolean;
+  /** Show the cooking request box (the cafe's cooking_request_enabled flag). */
+  cookingRequest?: boolean;
   onClose: () => void;
   onAdd: (selection: CustomizeSelection) => void;
 }
@@ -65,7 +70,7 @@ interface Choice {
   onSelect: () => void;
 }
 
-export function CustomizeSheet({ item, variations, groups, addons, items, cafeOpen, onClose, onAdd }: Props) {
+export function CustomizeSheet({ item, variations, groups, addons, items, cafeOpen, cookingRequest, onClose, onAdd }: Props) {
   // An item with variations has no meaningful "plain" price, so the first one is the
   // opening position - same as every aggregator sheet, and the guest can move off it.
   const [variationId, setVariationId] = useState<number | null>(variations[0]?.id ?? null);
@@ -82,6 +87,7 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
   // object, so a numeric addon id never collides with a JS object property name.
   const [addonQty, setAddonQty] = useState<Map<number, number>>(new Map());
   const [quantity, setQuantity] = useState(1);
+  const [note, setNote] = useState('');
 
   const priceByName = useMemo(
     () => new Map(items.filter(i => i.id !== item.id).map(i => [i.name.toLowerCase().trim(), i.price])),
@@ -287,6 +293,10 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
             );
           })}
 
+          {cookingRequest && (
+            <CookingRequest note={note} onChange={setNote} chips={item.category === 'drinks' ? DRINK_CHIPS : FOOD_CHIPS} />
+          )}
+
           {addons.length > 0 && (
             <Section title="Extras" rule="Add as many as you like">
               {addons.map(a => (
@@ -328,6 +338,7 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
                 options: chosenOptions.map(o => ({ id: o.id, name: o.name, price: o.price_delta })),
                 addons: chosenAddons.map(a => ({ id: a.id, name: a.name, price: a.price })),
                 quantity,
+                notes: note.trim() || undefined,
               })
             }
             disabled={!!unmetGroup}
@@ -353,6 +364,64 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
  * A titled card of choices. The grouping is what keeps four variations, two add-on groups
  * and the extras from reading as one undifferentiated column.
  */
+/**
+ * The cooking request: free text plus a row of quick chips that scrolls sideways. Tapping a
+ * chip adds its words to the box (tapping again takes them out), so a customer can combine
+ * "Extra strong" and "No sugar" without typing. Chips are by dish type: a coffee cannot lose
+ * its cabbage.
+ */
+function CookingRequest({ note, onChange, chips }: {
+  note: string;
+  onChange: (next: string) => void;
+  chips: string[];
+}) {
+  const parts = note.split(',').map(s => s.trim()).filter(Boolean);
+  function toggle(chip: string) {
+    const next = parts.includes(chip) ? parts.filter(p => p !== chip) : [...parts, chip];
+    const joined = next.join(', ');
+    if (joined.length <= NOTE_MAX) onChange(joined);
+  }
+  return (
+    <section>
+      <div style={S.sectionHead}>
+        <div style={S.sectionTitle}>Add a cooking request (optional)</div>
+      </div>
+      <div style={{ ...S.card, padding: 14 }}>
+        <div style={{ fontSize: 12.5, color: C.sub, lineHeight: 1.4, marginBottom: 10 }}>
+          The restaurant will try its best to fulfil your requests. However, refunds or cancellations related to such requests won&apos;t be possible.
+        </div>
+        <div style={{ position: 'relative' }}>
+          <textarea
+            value={note}
+            onChange={e => onChange(e.target.value.slice(0, NOTE_MAX))}
+            placeholder="e.g. Don't make it too spicy"
+            rows={3}
+            maxLength={NOTE_MAX}
+            style={{ width: '100%', boxSizing: 'border-box', resize: 'none', border: `1px solid ${C.line}`, borderRadius: 12, padding: '10px 12px 22px', font: 'inherit', fontSize: 14, color: C.ink, background: C.page, outline: 'none' }}
+          />
+          <span style={{ position: 'absolute', right: 10, bottom: 6, fontSize: 11, color: C.sub }}>{NOTE_MAX - note.length}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 10, overflowX: 'auto', paddingBottom: 2, scrollbarWidth: 'none' }}>
+          {chips.map(chip => {
+            const on = parts.includes(chip);
+            return (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => toggle(chip)}
+                aria-pressed={on}
+                style={{ flex: 'none', whiteSpace: 'nowrap', cursor: 'pointer', font: 'inherit', fontSize: 13, fontWeight: 600, padding: '7px 13px', borderRadius: 999, border: `1px solid ${on ? 'var(--gb-primary)' : C.line}`, background: on ? 'var(--gb-primary-soft)' : '#fff', color: C.ink }}
+              >
+                {chip}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Section({ title, rule, children }: {
   title: string;
   rule: string;

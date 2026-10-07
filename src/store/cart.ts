@@ -53,7 +53,7 @@ export const useCart = create<CartState>()(
             return {
               items: state.items.map(i =>
                 cartLineKey(i) === key
-                  ? { ...i, quantity: i.quantity + item.quantity }
+                  ? { ...i, quantity: i.quantity + item.quantity, notes: item.notes ?? i.notes }
                   : i
               )
             };
