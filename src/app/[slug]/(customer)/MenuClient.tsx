@@ -621,7 +621,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
   }
 
   return (
-    <div className="gb-menu-root gb-wide" style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: cartCount > 0 ? (pairings.length > 0 ? 166 : 110) : 24 }}>
+    <div className="gb-menu-root gb-wide" style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: cartCount > 0 ? (pairings.length > 0 ? 190 : 142) : 96 }}>
       {closedToast && (
         <div className="gb-glass-ink" style={{ position: 'fixed', top: 'calc(16px + env(safe-area-inset-top))', left: 16, right: 16, maxWidth: 448, margin: '0 auto', zIndex: 60, borderRadius: 'var(--gb-r-sm)', padding: '13px 16px', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, boxShadow: 'var(--gb-shadow-bar)', animation: 'fade-in .2s ease' }}>
           <MS name="storefront" size={18} color="#fff" />
@@ -1253,6 +1253,14 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
 
       </div>
 
+
+      </div>
+      </div>
+
+      {/* The cart bar and Categories shortcut live OUTSIDE the grayscale-filtered block above.
+          CSS `filter` on an ancestor becomes the containing block for `position: fixed`
+          descendants, so while the cafe is closed (grayscale on) they pinned to that block's
+          box instead of the viewport and drifted over the grid as the page scrolled. */}
       {/* floating cart bar - solid brand blue, not the translucent glass card style,
           matching the reference's flat bright bar rather than a frosted panel */}
       {cartCount > 0 && (
@@ -1297,9 +1305,6 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
         Categories
       </button>
       )}
-
-      </div>
-      </div>
 
       {/* Rendered outside the grayscale-filtered block above: CSS `filter` on an ancestor
           becomes the containing block for descendant `position: fixed` elements (same as
