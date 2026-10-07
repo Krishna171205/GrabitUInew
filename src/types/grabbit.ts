@@ -76,7 +76,8 @@ export interface GrabbitMenuOptionGroup {
   min_select: number;
   max_select: number;
   sort_order: number;
-  options: { id: number; name: string; price_delta: number }[];
+  // is_veg: the option's own mark (Herb Chicken vs Paneer); null/absent = unknown, falls back to the item's.
+  options: { id: number; name: string; price_delta: number; is_veg?: boolean | null }[];
 }
 
 export interface GrabbitSlotConfig {

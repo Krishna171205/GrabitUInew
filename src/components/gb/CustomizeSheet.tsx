@@ -269,7 +269,7 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
                         selected: units.every(u => optionIds.has(u.id)),
                         onSelect: () => toggleOption(g, o.id),
                       }}
-                      veg={item.is_veg}
+                      veg={o.is_veg ?? item.is_veg}
                       // A locked row reads as "settled, not a toggle" - the same
                       // ring-and-dot every other included-by-default choice already
                       // uses (a bundle group's sole option), not the pick-some-of-many
