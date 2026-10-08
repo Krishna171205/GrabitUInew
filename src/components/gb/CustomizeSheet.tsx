@@ -263,7 +263,7 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
                     : null;
                   const priceLabel = isBundleGroup
                     ? (bundlePrice !== null && units.every(u => standalonePrice(u.name) !== null) ? inr(bundlePrice) : '')
-                    : (allRequired ? '' : (o.price_delta > 0 ? `+ ${inr(o.price_delta)}` : 'Free'));
+                    : (allRequired ? '' : (o.price_delta > 0 ? `+ ${inr(o.price_delta)}` : ''));
                   return (
                     <Row
                       key={units.map(u => u.id).join('-')}
@@ -463,7 +463,7 @@ function Row({ choice, veg, single, locked }: { choice: Choice; veg?: boolean | 
         {qtyLabel && <span style={S.rowQty}>{qtyLabel}</span>}
       </span>
       {priceLabel && (
-        <span style={{ ...S.rowPrice, ...(priceLabel === 'Free' ? S.rowFree : null) }}>{priceLabel}</span>
+        <span style={S.rowPrice}>{priceLabel}</span>
       )}
       {/* Thumb reaches the control last, so it sits on the edge it is tapped from.
           A radio's "on" state is a red ring with a red dot (deliberately a white
@@ -615,7 +615,6 @@ const S: Record<string, React.CSSProperties> = {
   // this row that changes what the guest is actually getting, not decoration.
   rowQty: { fontSize: 17, fontWeight: 800, color: C.ink, marginLeft: 6 },
   rowPrice: { fontSize: 14.5, fontWeight: 700, color: C.ink, flex: 'none', fontVariantNumeric: 'tabular-nums' },
-  rowFree: { color: C.sub, fontWeight: 500 },
   // Ring, not a filled dot: the reference keeps a white gap between rim and centre.
   control: {
     width: 19, height: 19, flex: 'none', border: `2px solid ${C.pickOff}`, background: C.card,
