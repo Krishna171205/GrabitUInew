@@ -254,7 +254,11 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
                 title={g.name}
                 // Nothing to "select any N" of when every option is mandatory - there's no
                 // choice being offered, so the instruction has no real referent.
-                rule={allRequired ? '' : (g.min_select > 0 ? `Select any ${g.min_select}` : `Select upto ${g.max_select}`)}
+                // A cap at or above the option count (the cafe set "no limit") can never bind, so
+                // "Select upto 99" would only be noise; a lone optional option keeps its line.
+                rule={allRequired || (g.min_select === 0 && g.options.length > 1 && g.max_select >= g.options.length)
+                  ? ''
+                  : (g.min_select > 0 ? `Select any ${g.min_select}` : `Select upto ${g.max_select}`)}
               >
                 {displayOptions.map(units => {
                   const [o] = units;
