@@ -826,12 +826,12 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
           and the Categories sheet, not the coarse category enum, so a real menu's
           actual sections (Cold Coffee, Mojitos, Snacks, ...) are what's browsable here. */}
       {allSubcats.length > 0 && (
-        <div className="gb-scroll" style={{ display: 'flex', gap: 16, overflowX: 'auto', padding: '14px 16px 2px' }}>
-          <button onClick={() => setActiveSubcat('all')} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flex: 'none', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}>
+        <div className="gb-scroll" style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '14px 16px 2px' }}>
+          <button onClick={() => setActiveSubcat('all')} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flex: 'none', width: 80, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}>
             <div style={{ width: 56, height: 56, borderRadius: '50%', display: 'grid', placeItems: 'center', background: activeSubcat === 'all' ? 'var(--gb-primary-soft)' : '#F3EEE6', border: activeSubcat === 'all' ? '2px solid var(--gb-primary)' : '1px solid var(--gb-line-2)' }}>
               <MS name="apps" size={22} color={activeSubcat === 'all' ? 'var(--gb-primary)' : 'var(--gb-muted-2)'} />
             </div>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: activeSubcat === 'all' ? 'var(--gb-primary)' : 'var(--gb-text)', whiteSpace: 'nowrap' }}>All</span>
+            <span style={{ fontSize: 11.5, fontWeight: 700, color: activeSubcat === 'all' ? 'var(--gb-primary)' : 'var(--gb-text)', textAlign: 'center', lineHeight: 1.2, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>All</span>
           </button>
           {allSubcats.map(name => {
             // Any item in it, not just one with its own photo - menuImageSrc already
@@ -839,11 +839,11 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
             // the circle is never just an empty ring while the subcategory has items.
             const thumbItem = subcatThumb(name);
             return (
-              <button key={name} onClick={() => setActiveSubcat(name)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flex: 'none', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}>
+              <button key={name} onClick={() => setActiveSubcat(name)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flex: 'none', width: 80, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}>
                 <div style={{ position: 'relative', width: 56, height: 56, borderRadius: '50%', overflow: 'hidden', background: '#F3EEE6', border: activeSubcat === name ? '2px solid var(--gb-primary)' : '1px solid var(--gb-line-2)' }}>
                   {thumbItem && <Image src={menuImageSrc(thumbItem.image_url)} alt={name} fill sizes="56px" style={{ objectFit: 'cover' }} />}
                 </div>
-                <span style={{ fontSize: 11.5, fontWeight: 700, color: activeSubcat === name ? 'var(--gb-primary)' : 'var(--gb-text)', whiteSpace: 'nowrap' }}>{name}</span>
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: activeSubcat === name ? 'var(--gb-primary)' : 'var(--gb-text)', textAlign: 'center', lineHeight: 1.2, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{name}</span>
               </button>
             );
           })}
