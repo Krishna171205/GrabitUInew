@@ -1295,7 +1295,11 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
         className="gb-press"
         style={{
           position: 'fixed', bottom: cartCount > 0 ? 'calc(84px + env(safe-area-inset-bottom))' : 'calc(24px + env(safe-area-inset-bottom))',
-          left: '50%', transform: 'translateX(-50%)', zIndex: 34,
+          // Centred with auto margins, not translateX(-50%): .gb-press:active sets its own
+          // transform (scale), which replaced the translate and snapped the button half its
+          // width sideways on every press, and a transform on a fixed element is also the
+          // thing iOS Safari mispositions while its toolbar collapses during a scroll.
+          left: 0, right: 0, margin: '0 auto', width: 'fit-content', zIndex: 34,
           display: 'flex', alignItems: 'center', gap: 8, border: 'none', borderRadius: 999,
           background: 'var(--gb-ink)', color: '#fff', fontSize: 13.5, fontWeight: 700,
           padding: '11px 18px', cursor: 'pointer', boxShadow: 'var(--gb-elev-2)',
