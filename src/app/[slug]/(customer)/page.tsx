@@ -5,6 +5,7 @@ import MenuClient from './MenuClient';
 import { MS } from '@/components/gb/kit';
 import { SITE_NAME, canonicalUrl, cafeSchema, breadcrumbList, safeJsonLd, type CafeSeoInput } from '@/lib/seo';
 import { apiJson, apiJsonOr, authHeader, ApiError } from '@/lib/api';
+import { menuCacheTag } from '@/lib/menuCache';
 import type { GrabbitCafe, GrabbitMenuItem, GrabbitMenuAddon, GrabbitMenuVariation, GrabbitMenuOptionGroup } from '@gradient365/gradient-commons';
 
 /**
@@ -23,7 +24,7 @@ type CafeMenuResponse = {
 
 async function getCafeMenu(slug: string): Promise<CafeMenuResponse> {
   try {
-    return await apiJson<CafeMenuResponse>(`/api/grabit/menu/${slug}`, { next: { revalidate: 300 } });
+    return await apiJson<CafeMenuResponse>(`/api/grabit/menu/${slug}`, { next: { revalidate: 300, tags: [menuCacheTag(slug)] } });
   } catch (e) {
     // A 404 means this slug genuinely has no cafe; anything else (500, a timeout, the
     // API unreachable) is a server problem, not a missing cafe. The empty state needs to
