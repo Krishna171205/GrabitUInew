@@ -571,10 +571,13 @@ const S: Record<string, React.CSSProperties> = {
   },
   sheet: {
     width: '100%', maxWidth: 448, maxHeight: '92vh', display: 'flex', flexDirection: 'column',
-    background: C.page, borderRadius: '20px 20px 0 0', overflow: 'hidden',
+    background: C.page, borderRadius: '20px 20px 0 0',
+    // clip, not hidden: hidden still lets the browser scroll this box programmatically
+    // (focus, scrollIntoView); clip cannot be scrolled at all.
+    overflow: 'clip',
   },
 
-  body: { flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column' },
+  body: { flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' },
   // Square, not 4:3: the no-photo fallback illustration (menuImageSrc) is composed for a
   // square object-fit:cover box - a wider/shorter box crops more off the top and cuts its
   // "No image" text off. Matches the aspect every menu card already uses for the same asset.
@@ -602,7 +605,11 @@ const S: Record<string, React.CSSProperties> = {
   rule: { fontSize: 13.5, fontWeight: 400, color: C.sub, marginTop: 3 },
   card: { background: C.card, borderRadius: 12, padding: '0 15px' },
 
-  row: { display: 'flex', alignItems: 'center', gap: 13, minHeight: 54, padding: '9px 0', cursor: 'pointer' },
+  // position: relative anchors the visually-hidden input (srOnly, absolute) inside its own
+  // row. Unanchored, its containing block was the fixed scrim, above the scrolling body, so
+  // tapping an option made the browser scroll the sheet itself to reach the input and
+  // shoved the whole sheet up, leaving a blank gap under the footer.
+  row: { position: 'relative', display: 'flex', alignItems: 'center', gap: 13, minHeight: 54, padding: '9px 0', cursor: 'pointer' },
   rowName: { flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 500, color: C.ink, lineHeight: 1.35 },
   // Bigger and bolder than the name it follows - a unit count is the one number on
   // this row that changes what the guest is actually getting, not decoration.
