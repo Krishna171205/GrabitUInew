@@ -1059,7 +1059,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
                     <>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 6 }}>
                         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, flex: 1, minWidth: '60%' }}>
-                          <div style={{ flex: 'none', height: 18, display: 'flex', alignItems: 'center' }}><Veg veg={true} /></div>
+                          <div style={{ flex: 'none', height: 18, display: 'flex', alignItems: 'center' }}><Veg veg={item.is_veg} /></div>
                           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gb-text)', lineHeight: 1.3 }}>{item.name}</div>
                         </div>
                         {item.highly_reordered && (
@@ -1145,12 +1145,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
                     <div style={{ padding: '10px 12px 16px', display: 'flex', flexDirection: 'column', flex: 1 }}>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 6, minHeight: 36 }}>
                         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 5, flex: 1, minWidth: '60%' }}>
-                          {/* ponytail: grabit_menu_items has no is_veg column at all (items sync
-                              from Omega POS, whose own veg flag isn't mapped over) - item.is_veg
-                              is always null. Every current item genuinely is veg, so hardcoding
-                              the mark is accurate today; add the real column + Omega sync mapping
-                              before this cafe's menu ever adds a non-veg item, or this mark lies. */}
-                          <div style={{ flex: 'none', height: 18, display: 'flex', alignItems: 'center' }}><Veg veg={true} /></div>
+                          <div style={{ flex: 'none', height: 18, display: 'flex', alignItems: 'center' }}><Veg veg={item.is_veg} /></div>
                           <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gb-text)', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.name}</div>
                         </div>
                         {item.highly_reordered && (
