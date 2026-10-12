@@ -15,7 +15,11 @@ async function proxyRequest(req: NextRequest, pathParts: string[], method: strin
   const cookieStore = await cookies();
   const staffToken    = cookieStore.get('grabbit_staff_token')?.value;
   const customerToken = cookieStore.get('grabbit_customer_token')?.value;
-  const token = staffToken || customerToken;
+  // A browser can hold both cookies (a cafe staff member who also orders as a customer). Staff win by default
+  // because the manage pages share these paths, but the order flow is the customer's: it says so with this header,
+  // and then only the customer's token is sent, so the server sees the customer ordering as themselves.
+  const asCustomer = req.headers.get('x-grabbit-actor') === 'customer';
+  const token = asCustomer ? customerToken : (staffToken || customerToken);
 
   const url = `${process.env.NEXT_PUBLIC_API_URL}/api/${pathParts.join('/')}${req.nextUrl.search}`;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };

@@ -1204,7 +1204,7 @@ export default function CartPage() {
     // Use THIS fetch's body (not the mount-time snapshot) for name/phone - the
     // mount fetch can still be in flight when the user taps Place Order, and the
     // backend requires customer_phone, so a stale empty value would 400.
-    const me = await fetch('/api/proxy/grabit/auth/me')
+    const me = await fetch('/api/proxy/grabit/auth/me', { headers: { 'x-grabbit-actor': 'customer' } })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
     setCheckingAuth(false);
@@ -1242,7 +1242,7 @@ export default function CartPage() {
     try {
       const res = await fetch('/api/proxy/grabit/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-grabbit-actor': 'customer' },
         body: JSON.stringify({
           customer_name: name.trim() || undefined,
           customer_phone: phone,
