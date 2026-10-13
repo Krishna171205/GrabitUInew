@@ -74,9 +74,16 @@ const nextConfig: NextConfig = {
   // reuse makes back/forward and tab re-visits instant.
   experimental: { staleTimes: { dynamic: 30, static: 180 } },
   images: {
+    // Allowlist, not '**': the optimizer fetches whatever host the url names, so a wildcard makes
+    // it an open fetcher. Cafe/menu/avatar images live on our CloudFront + S3; the rest are the
+    // marketing pages' stock photos.
     remotePatterns: [
-      { protocol: 'https', hostname: '**' }
-    ]
+      'd1k5bio7n5wlqi.cloudfront.net',
+      'gradient-cafe-assets-676591241313.s3.ap-south-1.amazonaws.com',
+      'images.unsplash.com',
+      'images.pexels.com',
+      'randomuser.me',
+    ].map(hostname => ({ protocol: 'https' as const, hostname }))
   },
   async headers() {
     return [
