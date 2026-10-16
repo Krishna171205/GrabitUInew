@@ -2,7 +2,7 @@
 /** Grabbit consumer app, presentational cards shared across Home & Explore. */
 import Link from 'next/link';
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { MS } from './kit';
 import { inr } from './format';
 import { ph, type GbItem, type GbCategory } from './data';
@@ -45,6 +45,11 @@ export interface RealCafe {
   /** Computed purely from the cafe's own reviews - never cafe/staff-set. Null/0 until it has any. */
   avg_rating?: number | null;
   review_count?: number;
+  /** Set when the cafe is one outlet of a multi-outlet brand. */
+  brand_slug?: string | null;
+  brand_name?: string | null;
+  /** Neighbourhood that tells sibling outlets apart, e.g. "Pitampura". */
+  outlet_area?: string | null;
 }
 
 /* ---------- Real café card (live data, honest signals only) ---------- */
@@ -54,12 +59,19 @@ export function RealCafeCard({
   coverHeight = 220,
   compact = false,
   isSelected = false,
+  titleOverride,
+  subLineOverride,
+  footerChip,
 }: {
   cafe: RealCafe;
   cta?: string;
   coverHeight?: number;
   compact?: boolean;
   isSelected?: boolean;
+  /** Brand cards: show the brand instead of the outlet name, with their own sub-line and chip. */
+  titleOverride?: string;
+  subLineOverride?: string;
+  footerChip?: ReactNode;
 }) {
   const { favorite, toggle } = useFavoriteCafe(cafe);
   // Omega's store-status toggle, on top of scheduled hours. Seeded server-side (cafe.acceptingOrders)
@@ -105,9 +117,15 @@ export function RealCafeCard({
   // localStorage is read after mount so the server and first client render agree.
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   useEffect(() => { setMe(getSavedCoords()); }, []);
-  const area = cafe.distanceKm != null
+  const distText = cafe.distanceKm != null
     ? `${cafe.distanceKm.toFixed(1)} km away`
-    : distanceLabel(cafe, me) ?? cafe.city ?? cafe.address ?? null;
+    : distanceLabel(cafe, me);
+  // A cafe that has an area ("DTU", "Rohini") names it ahead of the distance, so two cafes
+  // never read as just "Delhi". No area set: the old distance, city, address fallback.
+  const area = cafe.outlet_area
+    ? [cafe.outlet_area, distText].filter(Boolean).join(' · ')
+    : distText ?? cafe.city ?? cafe.address ?? null;
+  const subLine = subLineOverride ?? area;
 
   return (
     <Link href={`/${cafe.slug}`} className="block transition-all duration-300 ease-out" style={{ textDecoration: 'none' }}>
@@ -198,17 +216,18 @@ export function RealCafeCard({
         {/* Card Body */}
         <div className="p-2.5 sm:p-3 flex flex-col gap-0.5">
           <h3 className="text-[18px] sm:text-[20px] font-bold text-[#0F172A] tracking-tight leading-snug group-hover:text-[#0055D4] transition-colors" style={{ fontFamily: 'var(--font-ui)' }}>
-            {cafe.name}
+            {titleOverride ?? cafe.name}
           </h3>
 
-          {area && (
+          {subLine && (
             <div className="flex items-center gap-2 text-[12.5px] sm:text-[13px] font-medium text-[#64748B]">
               <span className="inline-flex items-center gap-1 font-semibold text-[#0055D4]">
                 <MS name="near_me" size={13} />
-                {area}
+                {subLine}
               </span>
             </div>
           )}
+          {footerChip}
 
           {/* Interactive CTA Footnote */}
           <div className="mt-0 pt-0 border-t border-slate-100 flex items-center justify-between">

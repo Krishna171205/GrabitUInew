@@ -3,6 +3,9 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { RealCafeCard, ComingSoonCafeCard, COMING_SOON_CAFES, type RealCafe } from '@/components/gb/cards';
 import { useSavedLocation, getSavedCoords } from '@/components/gb/location';
+import { BrandCafeCard } from '@/components/gb/BrandCafeCard';
+import { useLiveStatus } from '@/components/gb/useLiveStatus';
+import { groupByBrand } from '@/components/gb/brand-group';
 import { cafeCoords, distanceKm } from '@/components/gb/maps';
 
 export function CafesNearYou({ cafes, cta }: { cafes: RealCafe[]; cta: string }) {
@@ -27,6 +30,7 @@ export function CafesNearYou({ cafes, cta }: { cafes: RealCafe[]; cta: string })
         const rest = cafes.filter((c) => c.city?.toLowerCase() !== city.toLowerCase());
         return [...nearby, ...rest];
       })();
+  const liveSorted = useLiveStatus(sorted);
   const heading = me || cafes.some((c) => c.city?.toLowerCase() === city.toLowerCase())
     ? `Cafés near you in ${city}`
     : 'Cafés near you';
@@ -41,7 +45,9 @@ export function CafesNearYou({ cafes, cta }: { cafes: RealCafe[]; cta: string })
         <div style={{ padding: '16px 0 4px', color: 'var(--gb-muted)', fontSize: 13.5, fontWeight: 600 }}>No cafés live near you yet. Check back soon.</div>
       ) : (
         <div className="gb-cafe-grid">
-          {sorted.map((c) => <RealCafeCard key={c.slug} cafe={c} cta={cta} />)}
+          {groupByBrand(liveSorted, me).map((e) => e.kind === 'single'
+            ? <RealCafeCard key={e.cafe.slug} cafe={e.cafe} cta={cta} />
+            : <BrandCafeCard key={e.brandSlug} entry={e} cta={cta} />)}
           {COMING_SOON_CAFES.map((c) => <ComingSoonCafeCard key={c.name} name={c.name} area={c.area} coverUrl={c.coverUrl} />)}
         </div>
       )}

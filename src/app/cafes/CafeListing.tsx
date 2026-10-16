@@ -5,6 +5,10 @@ import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { RealCafeCard, type RealCafe } from '@/components/gb/cards';
 import { MS } from '@/components/gb/kit';
+import { BrandCafeCard, SeeAllOutletsRow } from '@/components/gb/BrandCafeCard';
+import { useLiveStatus } from '@/components/gb/useLiveStatus';
+import { collapseForQuery, dropdownRows, type LatLng } from '@/components/gb/brand-group';
+import { getSavedCoords } from '@/components/gb/location';
 
 const staggerContainer = {
   hidden: { opacity: 0 },
@@ -36,6 +40,9 @@ export default function CafeListing({ cafes }: { cafes: RealCafe[] }) {
   const [q, setQ] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [activeFilter, setActiveFilter] = useState('all');
+  // Client-only, read after mount so the server and first client render agree.
+  const [me, setMe] = useState<LatLng | null>(null);
+  useEffect(() => { setMe(getSavedCoords()); }, []);
   const [sortBy, setSortBy] = useState<'distance' | 'rating' | 'name'>('distance');
 
   const filters: FilterOption[] = [
@@ -70,7 +77,9 @@ export default function CafeListing({ cafes }: { cafes: RealCafe[] }) {
       result = result.filter(c =>
         c.name.toLowerCase().includes(query) ||
         c.address?.toLowerCase().includes(query) ||
-        c.city?.toLowerCase().includes(query)
+        c.city?.toLowerCase().includes(query) ||
+        c.brand_name?.toLowerCase().includes(query) ||
+        c.outlet_area?.toLowerCase().includes(query)
       );
     }
 
@@ -98,6 +107,7 @@ export default function CafeListing({ cafes }: { cafes: RealCafe[] }) {
 
     return result;
   }, [cafes, q, activeFilter, sortBy]);
+  const liveFiltered = useLiveStatus(filteredCafes);
 
   return (
     <div className="flex flex-col w-full font-sans pb-16 sm:pb-24">
@@ -254,14 +264,14 @@ export default function CafeListing({ cafes }: { cafes: RealCafe[] }) {
                     <div className="text-[11px] font-extrabold text-[#94A3B8] tracking-widest uppercase mb-2">
                       Matching Results ({filteredCafes.length})
                     </div>
-                    {filteredCafes.slice(0, 4).map(c => (
+                    {dropdownRows(filteredCafes).map(({ key, label, cafe }) => (
                       <div
-                        key={c.id}
-                        onMouseDown={() => setQ(c.name)}
+                        key={key}
+                        onMouseDown={() => setQ(label)}
                         className="py-2 px-3 rounded-lg hover:bg-slate-50 cursor-pointer flex items-center justify-between"
                       >
-                        <span className="text-[14px] font-medium text-[#0F172A]">{c.name}</span>
-                        <span className="text-[12px] text-[#0055D4] font-semibold">{c.address}</span>
+                        <span className="text-[14px] font-medium text-[#0F172A]">{label}</span>
+                        <span className="text-[12px] text-[#0055D4] font-semibold">{cafe.address}</span>
                       </div>
                     ))}
                   </div>
@@ -383,9 +393,11 @@ export default function CafeListing({ cafes }: { cafes: RealCafe[] }) {
             initial="hidden"
             animate="show"
           >
-            {filteredCafes.map(cafe => (
-              <motion.div key={cafe.id} variants={cardVariant} layout>
-                <RealCafeCard cafe={cafe} coverHeight={210} />
+            {collapseForQuery(liveFiltered, q, me).map(e => (
+              <motion.div key={e.kind === 'single' ? e.cafe.slug : e.brandSlug} variants={cardVariant} layout>
+                {e.kind === 'single'
+                  ? <RealCafeCard cafe={e.cafe} coverHeight={210} />
+                  : (<><BrandCafeCard entry={e} coverHeight={210} />{q.trim() && <SeeAllOutletsRow entry={e} me={me} />}</>)}
               </motion.div>
             ))}
           </motion.div>

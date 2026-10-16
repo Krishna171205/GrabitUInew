@@ -24,6 +24,7 @@ import { useBackTo } from '@/lib/useBackTo';
 import { menuImageSrc } from '@/lib/menu-image';
 import { AddressSheet } from '@/components/gb/AddressSheet';
 import { getPickedAddress, listAddresses, quoteDelivery, saveAddress, setPickedAddress, shortAddress, type DeliveryQuote, type DraftAddress } from '@/components/gb/delivery';
+import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import GrabbitCup3D from '@/components/cup3d/GrabbitCup3D';
 import type { LoyaltyBalance } from '@/lib/loyalty';
 import { rememberDineInTable } from '@/lib/dinein';
@@ -942,6 +943,8 @@ export default function CartPage() {
     return () => { cancelled = true; clearInterval(interval); };
   }, [slug, items.length, dineInTable]);
 
+  const outlets = useBrandOutlets(slug);
+  const showOutletRow = outlets.enabled && mode === 'pickup' && !dineInTable;
   const cafeName = slug ? slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Your order';
   const subtotal = total();
   // Preview only, the same way the offer discount above is: order creation re-quotes
@@ -1413,7 +1416,7 @@ export default function CartPage() {
   }
 
   return (
-    <div className="gb-cart-root gb-wide-lg" style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: 170 }}>
+    <div className="gb-cart-root gb-wide-lg" style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: showOutletRow ? 214 : 170 }}>
       {showOfferPicker && (
         <OfferPicker
           rows={offerRows}
@@ -2058,7 +2061,16 @@ export default function CartPage() {
           there's nothing to choose here first. Cafes with COD get an actual choice
           (online vs cash) made right here, so this half becomes tappable for them -
           it reopens the "Pay using" card above instead of duplicating its picker. */}
+      {outlets.sheet}
       <div className="gb-paybar" style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 35, maxWidth: 480, margin: '0 auto', background: '#fff', borderTop: '1px solid #EEE4D6', padding: '12px 14px calc(18px + env(safe-area-inset-bottom))', boxShadow: '0 -10px 24px -16px rgba(15,23,42,.4)' }}>
+        {showOutletRow && outlets.current && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 4px 8px', fontSize: 13, fontWeight: 600, color: 'var(--gb-text)' }}>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              Pickup from {outlets.current.brand_name ?? outlets.current.name}{outlets.current.outlet_area ? ` · ${outlets.current.outlet_area}` : ''}
+            </span>
+            <button type="button" onClick={outlets.openSheet} style={{ background: 'none', border: 'none', color: '#0055D4', fontWeight: 800, fontSize: 13, cursor: 'pointer', flex: 'none' }}>Change</button>
+          </div>
+        )}
         <div style={{ display: 'flex', alignItems: 'stretch', gap: 10 }}>
           <div
             onClick={!dineInTable && codEnabled ? nudgePayment : undefined}

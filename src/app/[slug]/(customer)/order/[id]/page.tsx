@@ -10,6 +10,7 @@ import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
 import { resumePayment, PENDING_ORDER_KEY } from '@/lib/cashfree';
+import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import { tableForOrder } from '@/lib/dinein';
 
 function stepIndex(s: GrabbitOrderStatus): number {
@@ -155,8 +156,9 @@ export default function OrderPage() {
   // The order carries the cafe's name but not where it is, and there is no
   // single-cafe endpoint. The list is two rows today and the browser already has
   // it from the screens before this one.
-  const [cafeGeo, setCafeGeo] = useState<{ name: string; address?: string | null; city?: string | null; latitude?: number | string | null; longitude?: number | string | null } | null>(null);
+  const [cafeGeo, setCafeGeo] = useState<{ name: string; outlet_area?: string | null; address?: string | null; city?: string | null; latitude?: number | string | null; longitude?: number | string | null } | null>(null);
   const [myCoords, setMyCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const brandOutlets = useBrandOutlets(slug);
   // Guards the GA4 purchase push below against firing twice for the same order -
   // the effect it lives in re-runs on every poll/SSE refresh, not just the
   // transition into "placed".
@@ -167,7 +169,7 @@ export default function OrderPage() {
     let cancelled = false;
     fetch('/api/proxy/grabit/cafes')
       .then(r => (r.ok ? r.json() : []))
-      .then((list: { slug: string; name: string; address?: string | null; city?: string | null; latitude?: number | string | null; longitude?: number | string | null }[]) => {
+      .then((list: { slug: string; name: string; outlet_area?: string | null; address?: string | null; city?: string | null; latitude?: number | string | null; longitude?: number | string | null }[]) => {
         if (!cancelled) setCafeGeo(list.find(c => c.slug === slug) ?? null);
       })
       .catch(() => {});
@@ -684,6 +686,11 @@ export default function OrderPage() {
               ? dineInTable ? `Will be served at Table ${dineInTable} · ${cafeName}` : `Will be served at your table · ${cafeName}`
               : pickupTime ? `Pickup at ${cafeName} · ${pickupTime}` : `Order at ${cafeName}`}
         </div>
+        {!delivery && !isDineIn && brandOutlets.enabled && (cafeGeo?.address?.trim() || cafeGeo?.outlet_area) && (
+          <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.82)', fontWeight: 500, marginTop: 2 }}>
+            {cafeGeo?.address?.trim() || cafeGeo?.outlet_area}
+          </div>
+        )}
       </div>
 
       {/* where it is going (delivery), or the code to show at the counter (pickup) */}

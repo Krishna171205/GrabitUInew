@@ -24,6 +24,8 @@ import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
 import { menuImageSrc, MENU_IMAGE_FALLBACK, hasRealPhoto } from '@/lib/menu-image';
 import { dineInStarted, markDineInStarted } from '@/lib/dinein';
+import { useBrandOutlets } from '@/components/gb/OutletSwitch';
+import type { RealCafe } from '@/components/gb/cards';
 import DineInLanding from '@/components/dinein/DineInLanding';
 
 /** The shared mascot illustration is portrait - cropping it with object-fit: cover lops
@@ -78,6 +80,7 @@ type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?:
 
 interface Props {
   slug: string;
+  cafeList?: RealCafe[];
   cafe: CafeWithRating;
   items: MenuItemWithRating[];
   addons: GrabbitMenuAddon[];
@@ -94,7 +97,7 @@ interface Props {
   initialReopensAt?: string | null;
 }
 
-export default function MenuClient({ slug, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders, initialReopensAt = null }: Props) {
+export default function MenuClient({ slug, cafeList, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders, initialReopensAt = null }: Props) {
   const [favIds, setFavIds] = useState<Set<number>>(new Set(favorites.map(f => f.menu_item_id)));
 
   // A staff member marking an item out of stock (or back in) mid-browse had no way to
@@ -475,6 +478,10 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
   const [myCoords, setMyCoords] = useState<{ lat: number; lng: number } | null>(null);
   useEffect(() => { setMyCoords(getSavedCoords()); }, []);
   const myDistance = distanceLabel(mapCafe, myCoords);
+  const outlets = useBrandOutlets(slug, cafeList ?? []);
+  const outletLine = outlets.current
+    ? [outlets.me ? distanceLabel(outlets.current, outlets.me) : null, outlets.current.outlet_area].filter(Boolean).join(' · ')
+    : '';
 
   const open = acceptingOrders;
   const weekly = (cafe as { hours?: DayHours[] | null }).hours ?? null;
@@ -648,7 +655,17 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
           <MS name="arrow_back" size={22} color="var(--gb-ink)" />
         </button>
         <div style={{ position: 'absolute', bottom: 18, left: 20, right: 20, color: '#fff' }}>
-          <div className="gb-serif" style={{ fontSize: 30, fontWeight: 500, lineHeight: 1.05 }}>{cafe.name}</div>
+          <div className="gb-serif" style={{ fontSize: 30, fontWeight: 500, lineHeight: 1.05 }}>{outlets.enabled && outlets.current?.brand_name ? outlets.current.brand_name : cafe.name}</div>
+          {outlets.enabled && (
+            <button
+              type="button"
+              onClick={outlets.openSheet}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'rgba(255,255,255,.2)', border: '1px solid rgba(255,255,255,.4)', borderRadius: 999, color: '#fff', cursor: 'pointer', padding: '5px 10px 5px 14px', marginTop: 8, fontSize: 18, fontWeight: 800, lineHeight: 1.1 }}
+            >
+              {outletLine || 'Change outlet'}
+              <MS name="expand_more" size={22} color="#fff" />
+            </button>
+          )}
           <div style={{ fontSize: 13.5, fontWeight: 500, color: 'rgba(255,255,255,.85)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 10 }}>
             {table ? (
               <>
@@ -657,6 +674,7 @@ export default function MenuClient({ slug, cafe, items: initialItems, addons, va
               </>
             ) : 'Order ahead · Skip the queue'}
           </div>
+          {outlets.sheet}
           {cafe.review_count != null && cafe.review_count > 0 && (
             <button
               onClick={() => setReviewsOpen(true)}

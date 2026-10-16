@@ -6,6 +6,10 @@ import { MS } from '@/components/gb/kit';
 import { VoiceSearch } from '@/components/gb/VoiceSearch';
 import { inr } from '@/components/gb/format';
 import { RealCafeCard, type RealCafe } from '@/components/gb/cards';
+import { BrandCafeCard, SeeAllOutletsRow } from '@/components/gb/BrandCafeCard';
+import { useLiveStatus } from '@/components/gb/useLiveStatus';
+import { collapseForQuery, type BrandEntry, type LatLng } from '@/components/gb/brand-group';
+import { getSavedCoords } from '@/components/gb/location';
 import { menuImageSrc } from '@/lib/menu-image';
 
 interface DishResult {
@@ -29,12 +33,33 @@ function DishResultCard({ dish }: { dish: DishResult }) {
   );
 }
 
+function CafeEntries({ list, query, me }: { list: RealCafe[]; query: string; me: LatLng | null }) {
+  const live = useLiveStatus(list);
+  return (
+    <div className="gb-cafe-grid">
+      {collapseForQuery(live, query, me).map((e: BrandEntry) =>
+        e.kind === 'single' ? (
+          <RealCafeCard key={e.cafe.slug} cafe={e.cafe} cta="View menu" coverHeight={150} />
+        ) : (
+          <div key={e.brandSlug}>
+            <BrandCafeCard entry={e} cta="View menu" coverHeight={150} />
+            {query && <SeeAllOutletsRow entry={e} me={me} />}
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
 export function ExploreSearch({ cafes, initialQuery }: { cafes: RealCafe[]; initialQuery?: string }) {
   const [q, setQ] = useState(initialQuery ?? '');
   const [cafeResults, setCafeResults] = useState(cafes);
   const [dishResults, setDishResults] = useState<DishResult[]>([]);
   const [nearby, setNearby] = useState<RealCafe[]>([]);
   const query = q.trim();
+  // Client-only, read after mount so the server and first client render agree.
+  const [me, setMe] = useState<LatLng | null>(null);
+  useEffect(() => { setMe(getSavedCoords()); }, []);
 
   // Cafes within 5km of the customer, when the browser will say where that is. A cafe
   // with no pin set can't be measured and never comes back. No fix, no permission or no
@@ -58,9 +83,13 @@ export function ExploreSearch({ cafes, initialQuery }: { cafes: RealCafe[]; init
   // both sections was the same two cards twice on a screen that only has a handful.
   // While searching there is one list of matches and no split: a search is about the
   // query, not about where the customer is standing.
-  const nearbyShown = query ? [] : nearby;
-  const nearbyIds = new Set(nearbyShown.map((c) => c.id));
-  const restResults = cafeResults.filter((c) => !nearbyIds.has(c.id));
+  // A brand appears once: if any outlet is nearby, all its outlets sit under Near you.
+  const nearbyBrands = new Set(nearby.map((c) => c.brand_slug).filter(Boolean));
+  const inNearby = (c: RealCafe) => nearbyBrands.has(c.brand_slug);
+  const nearbyIds = new Set(nearby.map((c) => c.id));
+  const nearbyShown = query ? [] : [...nearby, ...cafeResults.filter((c) => !nearbyIds.has(c.id) && inNearby(c))];
+  const shownIds = new Set(nearbyShown.map((c) => c.id));
+  const restResults = cafeResults.filter((c) => !shownIds.has(c.id));
 
   // debounced server search — cafés matched by name/city, dishes matched by name/category
   useEffect(() => {
@@ -102,9 +131,7 @@ export function ExploreSearch({ cafes, initialQuery }: { cafes: RealCafe[]; init
       {nearbyShown.length > 0 && (
         <div style={{ padding: '24px 0 8px' }}>
           <div className="gb-serif" style={{ fontSize: 20, fontWeight: 500, marginBottom: 6 }}>Cafés near you</div>
-          <div className="gb-cafe-grid">
-            {nearbyShown.map((c) => <RealCafeCard key={c.slug} cafe={c} cta="View menu" coverHeight={150} />)}
-          </div>
+          <CafeEntries list={nearbyShown} query={query} me={me} />
         </div>
       )}
 
@@ -122,9 +149,7 @@ export function ExploreSearch({ cafes, initialQuery }: { cafes: RealCafe[]; init
                 : 'No cafés live yet. Check back soon.'}
             </div>
           ) : (
-            <div className="gb-cafe-grid">
-              {restResults.map((c) => <RealCafeCard key={c.slug} cafe={c} cta="View menu" coverHeight={150} />)}
-            </div>
+            <CafeEntries list={restResults} query={query} me={me} />
           )}
         </div>
       )}

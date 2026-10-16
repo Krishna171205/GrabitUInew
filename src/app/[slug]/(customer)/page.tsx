@@ -6,6 +6,7 @@ import { MS } from '@/components/gb/kit';
 import { SITE_NAME, canonicalUrl, cafeSchema, breadcrumbList, safeJsonLd, type CafeSeoInput } from '@/lib/seo';
 import { apiJson, apiJsonOr, authHeader, ApiError } from '@/lib/api';
 import { menuCacheTag } from '@/lib/menuCache';
+import type { RealCafe } from '@/components/gb/cards';
 import type { GrabbitCafe, GrabbitMenuItem, GrabbitMenuAddon, GrabbitMenuVariation, GrabbitMenuOptionGroup } from '@gradient365/gradient-commons';
 
 /**
@@ -141,11 +142,12 @@ export default async function HomePage(
     );
   }
 
-  const [[profile, topItems, favorites, status], offers] = await Promise.all([
+  const [[profile, topItems, favorites, status], offers, cafeList] = await Promise.all([
     token
       ? Promise.all([getCustomerProfile(token), getTopItems(cafe.id, token), getFavorites(cafe.id, token), getCafeStatus(slug)])
       : Promise.all([{ name: null, isProfileComplete: false }, [], [], getCafeStatus(slug)]),
     getOffers(slug, token),
+    apiJsonOr<RealCafe[]>('/api/grabit/cafes', [], { next: { revalidate: 300 } }),
   ]);
 
   const jsonLd = [
@@ -164,6 +166,7 @@ export default async function HomePage(
       />
     <MenuClient
       slug={slug}
+      cafeList={cafeList}
       cafe={cafe}
       items={items}
       addons={addons ?? []}
