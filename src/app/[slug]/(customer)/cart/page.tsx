@@ -22,6 +22,7 @@ import { offerHeadline, offerTerms, type GrabbitOffer } from '@/components/gb/of
 import { useOfferRotation, OFFER_SLIDE_MS } from '@/components/gb/useOfferRotation';
 import { useBackTo } from '@/lib/useBackTo';
 import { menuImageSrc } from '@/lib/menu-image';
+import { useSkin } from '@/lib/skinContext';
 import { AddressSheet } from '@/components/gb/AddressSheet';
 import { getPickedAddress, listAddresses, quoteDelivery, saveAddress, setPickedAddress, shortAddress, type DeliveryQuote, type DraftAddress } from '@/components/gb/delivery';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
@@ -554,6 +555,7 @@ function readPendingOrder(): PendingOrder | null {
 
 export default function CartPage() {
   const { slug } = useParams<{ slug: string }>();
+  const skin = useSkin();
   const router = useRouter();
   // Retry-from-order does router.replace() onto this page, so the entry behind it
   // is the spent Cashfree checkout. Browser back matches the header back arrow.
@@ -1824,7 +1826,7 @@ export default function CartPage() {
             {shownRecs.map(r => (
               <div key={r.id} style={{ flex: 'none', width: 116, background: 'var(--gb-card)', border: '1px solid var(--gb-line-2)', borderRadius: 15, overflow: 'hidden', boxShadow: 'var(--gb-shadow-soft)' }}>
                 <div style={{ position: 'relative', height: 84 }}>
-                  <Image src={menuImageSrc(r.image_url)} alt={r.name} fill sizes="116px" style={{ objectFit: 'cover' }} />
+                  <Image src={menuImageSrc(r.image_url, skin)} alt={r.name} fill sizes="116px" style={{ objectFit: 'cover' }} />
                   {r.is_bestseller && (
                     <div style={{ position: 'absolute', top: 6, left: 6, display: 'flex', alignItems: 'center', gap: 2, background: 'rgba(30,22,14,.72)', backdropFilter: 'blur(3px)', color: '#FFD27A', fontSize: 8.5, fontWeight: 800, padding: '3px 6px 3px 5px', borderRadius: 999, letterSpacing: 0.3 }}>
                       <MS name="local_fire_department" size={10} fill color="#FFD27A" />
@@ -2088,7 +2090,7 @@ export default function CartPage() {
             style={{
               flex: 1.4, border: 'none', borderRadius: 15, padding: '10px 16px', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)',
               display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
-              boxShadow: '0 12px 24px -10px rgba(0,85,212,.6)', cursor: placing || checkingAuth ? 'not-allowed' : 'pointer', opacity: placing || checkingAuth ? 0.65 : 1,
+              boxShadow: '0 12px 24px -10px color-mix(in srgb, var(--gb-primary) 60%, transparent)', cursor: placing || checkingAuth ? 'not-allowed' : 'pointer', opacity: placing || checkingAuth ? 0.65 : 1,
             }}
           >
             <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.02em' }}>{inr(toPay)} TOTAL</span>

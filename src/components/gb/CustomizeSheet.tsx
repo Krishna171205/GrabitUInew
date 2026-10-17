@@ -52,6 +52,8 @@ interface Props {
       renders outside that filtered subtree (filter breaks position:fixed descendants), so
       it needs the same treatment applied directly or it's the one thing left in colour. */
   cafeOpen: boolean;
+  /** Picks the cafe's own no-photo placeholder, when it has one. */
+  cafeSlug?: string;
   /** Show the cooking request box (the cafe's cooking_request_enabled flag). */
   cookingRequest?: boolean;
   onClose: () => void;
@@ -70,7 +72,7 @@ interface Choice {
   onSelect: () => void;
 }
 
-export function CustomizeSheet({ item, variations, groups, addons, items, cafeOpen, cookingRequest, onClose, onAdd }: Props) {
+export function CustomizeSheet({ item, variations, groups, addons, items, cafeOpen, cafeSlug, cookingRequest, onClose, onAdd }: Props) {
   // An item with variations has no meaningful "plain" price, so the first one is the
   // opening position - same as every aggregator sheet, and the guest can move off it.
   const [variationId, setVariationId] = useState<number | null>(variations[0]?.id ?? null);
@@ -173,7 +175,7 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
         <div style={S.body}>
           <div style={S.hero}>
             <Image
-              src={menuImageSrc(item.image_url)}
+              src={menuImageSrc(item.image_url, cafeSlug)}
               alt=""
               fill
               sizes="448px"
@@ -552,13 +554,13 @@ function AddonRow({ name, price, qty, veg, onChange }: {
  */
 const C = {
   scrim: 'rgba(0,0,0,.45)',
-  page: '#F0F0F5',        // sheet body behind the cards
+  page: 'var(--gb-sheet-page, #F0F0F5)',        // sheet body behind the cards
   card: '#FFFFFF',
   ink: '#1C1C1C',         // titles and option names
   sub: '#7E808C',         // "Select any 1"
   strike: '#9C9C9C',
-  line: '#E2E2E7',
-  pick: '#EF4F5F',        // selected radio
+  line: 'var(--gb-sheet-line, #E2E2E7)',
+  pick: 'var(--gb-pick, #EF4F5F)',        // selected radio
   pickOff: '#D0D0D5',     // unselected radio
   // Add Item is ours, not the reference's green: it is the same marigold as every other
   // add-to-cart in the app, so the one button that commits money stays on brand.

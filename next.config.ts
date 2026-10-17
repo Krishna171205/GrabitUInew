@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs'
 import path from 'path';
+import { BRAND_HOSTS } from './src/lib/cafeSkin';
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -106,6 +107,13 @@ const nextConfig: NextConfig = {
         source: '/(login|complete-profile|brand-type|partner/signup|home|explore|orders|profile|settings|notifications|support|location|moved)(/.*)?',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
+      // A cafe's own address serves the same pages as /<slug> on the main site, so keep it
+      // out of search rather than have the two compete.
+      ...Object.keys(BRAND_HOSTS).map(host => ({
+        source: '/:path*',
+        has: [{ type: 'host' as const, value: host.replace(/\./g, '\\.') }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      })),
     ];
   },
 };

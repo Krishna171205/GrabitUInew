@@ -18,6 +18,8 @@ interface Props {
   qtyOf: (id: number) => number;
   onAdd: (item: GrabbitMenuItem) => void;
   onQty: (id: number, qty: number) => void;
+  /** Picks the cafe's own no-photo placeholder, when it has one. */
+  cafeSlug?: string;
   /** Fallback photo id for items with no image, owned by the menu page. */
 }
 
@@ -55,7 +57,7 @@ function Card({ item, qty, onAdd, onQty, src }: {
   );
 }
 
-export function PairingSheet({ pairings, qtyOf, onAdd, onQty }: Props) {
+export function PairingSheet({ pairings, qtyOf, onAdd, onQty, cafeSlug }: Props) {
   // Snapshot taken when the sheet opens. Adding a drink satisfies the "something to
   // drink?" rule, so a live list would delete that whole section, and the item just
   // tapped, out from under the customer. The cards' steppers still read live cart
@@ -66,7 +68,7 @@ export function PairingSheet({ pairings, qtyOf, onAdd, onQty }: Props) {
   if (pairings.length === 0 && !open) return null;
   const count = pairings.reduce((n, p) => n + p.items.length, 0);
   const stripPrompt = pairings[0]?.prompt;
-  const srcFor = (item: GrabbitMenuItem) => menuImageSrc(item.image_url);
+  const srcFor = (item: GrabbitMenuItem) => menuImageSrc(item.image_url, cafeSlug);
 
   return (
     <>

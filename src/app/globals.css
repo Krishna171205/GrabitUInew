@@ -427,6 +427,48 @@ html.lenis, html.lenis body {
 }
 .gb-app .gb-serif { font-family: var(--gb-serif); }
 
+/* Per-cafe brand skin. The customer layout stamps data-cafe="<slug>" on .gb-app, so a
+   cafe with its own palette only has to re-point the tokens the screens already read.
+   The Naked Bowl: forest green + near-white paper, from their menu card and shopfront. */
+.gb-app[data-cafe="the-naked-bowl"] {
+  --gb-surface: #F3EBDC;
+  --gb-add-bg: #33603F;
+  --gb-add-fg: #FFFFFF;
+  --gb-add-line: #33603F;
+  --gb-sheet-page: #EDE4D2;
+  --gb-sheet-line: #E4D9C4;
+  --gb-pick: #33603F;
+  --gb-ink: #2A5034;
+  --gb-text: #1F3326;
+  --gb-text-strong: #0E1A12;
+  --gb-primary: #33603F;
+  --gb-primary-soft: #D6E8D8;
+  --gb-primary-pale: #EAF3EB;
+  --gb-line: #E6DDCB;
+  --gb-line-2: #E6DDCB;
+  --gb-line-3: #D6CBB4;
+  --gb-line-4: #D6CBB4;
+  --gb-gold: #1E3B27;
+  --gb-peach: #A9E6AE;
+  --gb-hero: linear-gradient(158deg,#0E1A12 0%,#1E3B27 58%,#33603F 116%);
+  --gb-serif: var(--font-archivo), var(--font-deva), system-ui, sans-serif;
+  --gb-sans: var(--font-instrument), var(--font-deva), system-ui, -apple-system, sans-serif;
+  --gb-add-radius: 999px;
+  --gb-cover-overlay: linear-gradient(180deg,rgba(30,59,39,0) 40%,rgba(30,59,39,.82) 100%);
+  --gb-card: #FFFBF3;
+  --gb-warm-line: #E4D9C4;
+}
+/* Screens paint their cards with inline #fff (and a warm beige border), which glares on a
+   tinted ground. Soften both for this cafe only; the attribute match is on the serialised
+   inline style, so it reaches every screen without editing each one. */
+.gb-app[data-cafe="the-naked-bowl"] :is([style*="background: rgb(255, 255, 255)"], [style*="background-color: rgb(255, 255, 255)"]) {
+  background-color: var(--gb-card) !important;
+}
+.gb-app[data-cafe="the-naked-bowl"] :is([style*="rgb(238, 229, 216)"], [style*="rgb(231, 220, 204)"], [style*="rgb(236, 226, 212)"], [style*="rgb(238, 228, 214)"]) {
+  border-color: var(--gb-warm-line) !important;
+}
+.gb-app[data-cafe="the-naked-bowl"] .gb-serif { font-weight: 800 !important; letter-spacing: -0.03em; }
+
 /* Material Symbols Rounded glyph */
 .gb-ms {
   font-family: 'Material Symbols Rounded';

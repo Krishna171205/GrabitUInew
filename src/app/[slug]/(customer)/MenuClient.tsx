@@ -22,8 +22,11 @@ import { CafeReviewsSheet } from '@/components/gb/CafeReviewsSheet';
 import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
-import { menuImageSrc, MENU_IMAGE_FALLBACK, hasRealPhoto } from '@/lib/menu-image';
+import { menuImageSrc, hasRealPhoto } from '@/lib/menu-image';
 import { dineInStarted, markDineInStarted } from '@/lib/dinein';
+import { COVER_ART, FIND_US } from '@/lib/cafeSkin';
+import { useSkin } from '@/lib/skinContext';
+import { CafeFindUs } from '@/components/gb/CafeFindUs';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import type { RealCafe } from '@/components/gb/cards';
 import DineInLanding from '@/components/dinein/DineInLanding';
@@ -33,8 +36,8 @@ import DineInLanding from '@/components/dinein/DineInLanding';
  *  a 4:3 landscape, cut it at the ankles). A real photo is fine to crop; this placeholder
  *  never should be, so it always shows in full instead (letterboxed on the same soft
  *  background the circle thumbnails already use). */
-function imageFit(imageUrl: string | null | undefined): 'cover' | 'contain' {
-  return menuImageSrc(imageUrl) === MENU_IMAGE_FALLBACK ? 'contain' : 'cover';
+function imageFit(imageUrl: string | null | undefined, slug?: string): 'cover' | 'contain' {
+  return hasRealPhoto(imageUrl, slug) ? 'cover' : 'contain';
 }
 
 const CATEGORIES: GrabbitMenuCategory[] = ['drinks', 'food', 'specials', 'desserts', 'addons'];
@@ -98,6 +101,7 @@ interface Props {
 }
 
 export default function MenuClient({ slug, cafeList, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders, initialReopensAt = null }: Props) {
+  const skin = useSkin();
   const [favIds, setFavIds] = useState<Set<number>>(new Set(favorites.map(f => f.menu_item_id)));
 
   // A staff member marking an item out of stock (or back in) mid-browse had no way to
@@ -431,7 +435,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   // shows the shared placeholder even when its other items have real photos.
   const subcatThumb = (name: string) => {
     const items = available.filter(i => (i.subcategory_name || CATEGORY_LABELS[i.category]) === name);
-    return items.find(i => hasRealPhoto(i.image_url)) || items[0];
+    return items.find(i => hasRealPhoto(i.image_url, skin)) || items[0];
   };
   useEffect(() => {
     if (!showCategoriesSheet) return;
@@ -461,7 +465,8 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   })();
   // The cafe's own storefront photo when it has supplied one, then whatever the menu
   // payload already carried, then the stock fallback.
-  const cover = (cafe as { cover_url?: string | null }).cover_url
+  const cover = (skin && COVER_ART[skin])
+    || (cafe as { cover_url?: string | null }).cover_url
     || cafe.image_url
     || ph('photo-1495474472287-4d71bcdd2085', 900, 560);
 
@@ -565,10 +570,10 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     const qty = qtyOf(item.id);
     if (qty > 0) {
       return (
-        <div style={{ position: 'absolute', bottom: -14, left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', background: '#fff', border: '1.5px solid var(--gb-primary)', borderRadius: 'var(--gb-r-xs)', boxShadow: 'var(--gb-elev-1)', overflow: 'hidden' }}>
-          <button onClick={() => updateQty(plainLineKey(item.id), qty - 1)} style={{ width: 32, height: 34, color: 'var(--gb-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer' }}><MS name="remove" size={20} /></button>
-          <span style={{ minWidth: 20, textAlign: 'center', fontSize: 15, fontWeight: 800, color: 'var(--gb-primary)' }}>{qty}</span>
-          <button onClick={() => guardedAdd(item.id, () => updateQty(plainLineKey(item.id), qty + 1))} className={`gb-press ${shakeId === item.id ? 'gb-shake' : ''}`} style={{ width: 32, height: 34, color: 'var(--gb-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer' }}><MS name="add" size={20} /></button>
+        <div style={{ position: 'absolute', bottom: -14, left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', background: 'var(--gb-add-bg, #fff)', border: '1.5px solid var(--gb-add-line, var(--gb-primary))', borderRadius: 'var(--gb-add-radius, var(--gb-r-xs))', boxShadow: 'var(--gb-elev-1)', overflow: 'hidden' }}>
+          <button onClick={() => updateQty(plainLineKey(item.id), qty - 1)} style={{ width: 32, height: 34, color: 'var(--gb-add-fg, var(--gb-primary))', display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer' }}><MS name="remove" size={20} /></button>
+          <span style={{ minWidth: 20, textAlign: 'center', fontSize: 15, fontWeight: 800, color: 'var(--gb-add-fg, var(--gb-primary))' }}>{qty}</span>
+          <button onClick={() => guardedAdd(item.id, () => updateQty(plainLineKey(item.id), qty + 1))} className={`gb-press ${shakeId === item.id ? 'gb-shake' : ''}`} style={{ width: 32, height: 34, color: 'var(--gb-add-fg, var(--gb-primary))', display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer' }}><MS name="add" size={20} /></button>
         </div>
       );
     }
@@ -576,7 +581,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       <button
         onClick={() => guardedAdd(item.id, () => handleAddClick(item))}
         className={`gb-press ${shakeId === item.id ? 'gb-shake' : ''}`}
-        style={{ position: 'absolute', bottom: -14, left: '50%', transform: 'translateX(-50%)', display: 'inline-flex', alignItems: 'center', gap: 4, background: '#fff', border: '1.5px solid #E7DCCC', borderRadius: 'var(--gb-r-xs)', boxShadow: 'var(--gb-elev-1)', padding: '8px 18px', color: 'var(--gb-primary)', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}
+        style={{ position: 'absolute', bottom: -14, left: '50%', transform: 'translateX(-50%)', display: 'inline-flex', alignItems: 'center', gap: 4, background: 'var(--gb-add-bg, #fff)', border: '1.5px solid var(--gb-add-line, #E7DCCC)', borderRadius: 'var(--gb-add-radius, var(--gb-r-xs))', boxShadow: 'var(--gb-elev-1)', padding: '8px 18px', color: 'var(--gb-add-fg, var(--gb-primary))', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}
       >
         Add<MS name="add" size={16} />
       </button>
@@ -596,10 +601,10 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     const qty = qtyOf(item.id);
     if (qty > 0) {
       return (
-        <div style={{ display: 'flex', alignItems: 'center', background: '#fff', border: '1.5px solid var(--gb-primary)', borderRadius: 'var(--gb-r-xs)', boxShadow: 'var(--gb-elev-1)', overflow: 'hidden' }}>
-          <button onClick={() => updateQty(plainLineKey(item.id), qty - 1)} style={{ width: 26, height: 28, color: 'var(--gb-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer' }}><MS name="remove" size={16} /></button>
-          <span style={{ minWidth: 16, textAlign: 'center', fontSize: 13, fontWeight: 800, color: 'var(--gb-primary)' }}>{qty}</span>
-          <button onClick={() => guardedAdd(item.id, () => updateQty(plainLineKey(item.id), qty + 1))} className={`gb-press ${shakeId === item.id ? 'gb-shake' : ''}`} style={{ width: 26, height: 28, color: 'var(--gb-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer' }}><MS name="add" size={16} /></button>
+        <div style={{ display: 'flex', alignItems: 'center', background: 'var(--gb-add-bg, #fff)', border: '1.5px solid var(--gb-add-line, var(--gb-primary))', borderRadius: 'var(--gb-add-radius, var(--gb-r-xs))', boxShadow: 'var(--gb-elev-1)', overflow: 'hidden' }}>
+          <button onClick={() => updateQty(plainLineKey(item.id), qty - 1)} style={{ width: 26, height: 28, color: 'var(--gb-add-fg, var(--gb-primary))', display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer' }}><MS name="remove" size={16} /></button>
+          <span style={{ minWidth: 16, textAlign: 'center', fontSize: 13, fontWeight: 800, color: 'var(--gb-add-fg, var(--gb-primary))' }}>{qty}</span>
+          <button onClick={() => guardedAdd(item.id, () => updateQty(plainLineKey(item.id), qty + 1))} className={`gb-press ${shakeId === item.id ? 'gb-shake' : ''}`} style={{ width: 26, height: 28, color: 'var(--gb-add-fg, var(--gb-primary))', display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer' }}><MS name="add" size={16} /></button>
         </div>
       );
     }
@@ -607,7 +612,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       <button
         onClick={() => guardedAdd(item.id, () => handleAddClick(item))}
         className={`gb-press ${shakeId === item.id ? 'gb-shake' : ''}`}
-        style={{ background: '#fff', border: '1.5px solid var(--gb-primary)', borderRadius: 'var(--gb-r-xs)', padding: '6px 16px', color: 'var(--gb-primary)', fontSize: 13, fontWeight: 800, cursor: 'pointer', boxShadow: 'var(--gb-elev-1)', flex: 'none' }}
+        style={{ background: 'var(--gb-add-bg, #fff)', border: '1.5px solid var(--gb-add-line, var(--gb-primary))', borderRadius: 'var(--gb-add-radius, var(--gb-r-xs))', padding: '6px 16px', color: 'var(--gb-add-fg, var(--gb-primary))', fontSize: 13, fontWeight: 800, cursor: 'pointer', boxShadow: 'var(--gb-elev-1)', flex: 'none' }}
       >
         Add
       </button>
@@ -627,8 +632,11 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     );
   }
 
+  // Room the floating cart bar and pairing strip need under the last row.
+  const pageBottomPad = cartCount > 0 ? (pairings.length > 0 ? 190 : 142) : 96;
+
   return (
-    <div className="gb-menu-root gb-wide" style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: cartCount > 0 ? (pairings.length > 0 ? 190 : 142) : 96 }}>
+    <div className="gb-menu-root gb-wide" style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: pageBottomPad }}>
       {closedToast && (
         <div className="gb-glass-ink" style={{ position: 'fixed', top: 'calc(16px + env(safe-area-inset-top))', left: 16, right: 16, maxWidth: 448, margin: '0 auto', zIndex: 60, borderRadius: 'var(--gb-r-sm)', padding: '13px 16px', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, boxShadow: 'var(--gb-shadow-bar)', animation: 'fade-in .2s ease' }}>
           <MS name="storefront" size={18} color="#fff" />
@@ -646,7 +654,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       <div style={{ position: 'relative', height: 250 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <Image src={cover} alt={cafe.name} fill priority sizes="100vw" style={{ objectFit: 'cover' }} />
-        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,rgba(20,12,6,.5) 0%,rgba(20,12,6,0) 34%,rgba(20,12,6,.35) 74%,rgba(20,12,6,.7) 100%)' }} />
+        <div style={{ position: 'absolute', inset: 0, background: 'var(--gb-cover-overlay, linear-gradient(180deg,rgba(20,12,6,.5) 0%,rgba(20,12,6,0) 34%,rgba(20,12,6,.35) 74%,rgba(20,12,6,.7) 100%))' }} />
         {/* A second back button lives in the sticky filter row below (see its comment) -
             this one only covers the hero itself, since a fixed copy here used to float
             over whatever scrolled underneath it, at one point overlapping the filter
@@ -823,7 +831,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                         reads as an icon either way, and the reference card treats the
                         photo as the card's own face rather than content sitting inside one. */}
                     <div style={{ position: 'relative', width: '100%', aspectRatio: '4 / 5', background: '#F3EEE6', flex: 'none' }}>
-                      {thumbItem && <Image src={menuImageSrc(thumbItem.image_url)} alt={name} fill sizes="120px" style={{ objectFit: imageFit(thumbItem.image_url) }} />}
+                      {thumbItem && <Image src={menuImageSrc(thumbItem.image_url, skin)} alt={name} fill sizes="120px" style={{ objectFit: imageFit(thumbItem.image_url, skin) }} />}
                     </div>
                     <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--gb-text)', textAlign: 'center', lineHeight: 1.25, padding: '8px 6px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', flex: 'none' }}>{name}</span>
                   </button>
@@ -859,7 +867,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             return (
               <button key={name} onClick={() => setActiveSubcat(name)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flex: 'none', width: 80, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}>
                 <div style={{ position: 'relative', width: 56, height: 56, borderRadius: '50%', overflow: 'hidden', background: '#F3EEE6', border: activeSubcat === name ? '2px solid var(--gb-primary)' : '1px solid var(--gb-line-2)' }}>
-                  {thumbItem && <Image src={menuImageSrc(thumbItem.image_url)} alt={name} fill sizes="56px" style={{ objectFit: 'cover' }} />}
+                  {thumbItem && <Image src={menuImageSrc(thumbItem.image_url, skin)} alt={name} fill sizes="56px" style={{ objectFit: 'cover' }} />}
                 </div>
                 <span style={{ fontSize: 11.5, fontWeight: 700, color: activeSubcat === name ? 'var(--gb-primary)' : 'var(--gb-text)', textAlign: 'center', lineHeight: 1.2, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{name}</span>
               </button>
@@ -959,7 +967,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             {liveTopItems.map(item => (
               <div key={item.menu_item_id} style={{ flex: 'none', width: 132, background: 'var(--gb-card)', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', overflow: 'hidden', boxShadow: 'var(--gb-elev-2)' }}>
                 <div style={{ position: 'relative', height: 96 }}>
-                  <Image src={menuImageSrc(item.image_url)} alt={item.menu_item_name} fill sizes="132px" style={{ objectFit: imageFit(item.image_url) }} />
+                  <Image src={menuImageSrc(item.image_url, skin)} alt={item.menu_item_name} fill sizes="132px" style={{ objectFit: imageFit(item.image_url, skin) }} />
                   {qtyOf(item.menu_item_id) > 0 ? (
                     <div style={{ position: 'absolute', right: 8, bottom: 8, display: 'flex', alignItems: 'center', background: '#fff', border: '1.5px solid var(--gb-primary)', borderRadius: 999, boxShadow: 'var(--gb-elev-1)', overflow: 'hidden' }}>
                       <button onClick={() => updateQty(plainLineKey(item.menu_item_id), qtyOf(item.menu_item_id) - 1)} aria-label="Remove one" style={{ width: 26, height: 28, color: 'var(--gb-primary)', display: 'grid', placeItems: 'center', border: 'none', background: 'transparent', cursor: 'pointer' }}><MS name="remove" size={16} /></button>
@@ -992,7 +1000,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
               <div key={item.id} style={{ flex: 'none', width: 132, background: 'var(--gb-card)', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', overflow: 'hidden', boxShadow: 'var(--gb-elev-2)' }}>
                 <div style={{ position: 'relative', height: 96 }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <Image src={menuImageSrc(item.image_url)} alt={item.name} fill sizes="132px" style={{ objectFit: imageFit(item.image_url) }} />
+                  <Image src={menuImageSrc(item.image_url, skin)} alt={item.name} fill sizes="132px" style={{ objectFit: imageFit(item.image_url, skin) }} />
                   <button onClick={() => toggleFavorite(item.id)} aria-label="Remove favourite" style={{ position: 'absolute', left: 6, top: 6, width: 26, height: 26, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,.92)', display: 'grid', placeItems: 'center', cursor: 'pointer', boxShadow: 'var(--gb-elev-1)' }}>
                     <MS name="favorite" size={15} fill color="#C0392B" />
                   </button>
@@ -1111,7 +1119,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                       <div key={item.id} onClick={() => setCustomizeItem(item)} style={{ display: 'flex', gap: 12, background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', boxShadow: 'var(--gb-elev-1)', padding: 12, cursor: 'pointer', opacity: item.is_available ? 1 : 0.55 }}>
                         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>{meta}</div>
                         <div style={{ position: 'relative', width: 88, height: 88, borderRadius: 'var(--gb-r-sm)', overflow: 'hidden', flex: 'none' }}>
-                          <Image src={menuImageSrc(item.image_url)} alt={item.name} fill sizes="88px" style={{ objectFit: 'cover' }} />
+                          <Image src={menuImageSrc(item.image_url, skin)} alt={item.name} fill sizes="88px" style={{ objectFit: 'cover' }} />
                         </div>
                       </div>
                     );
@@ -1123,7 +1131,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                     return (
                       <div key={item.id} onClick={() => setCustomizeItem(item)} style={{ background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', overflow: 'hidden', boxShadow: 'var(--gb-elev-1)', cursor: 'pointer', opacity: item.is_available ? 1 : 0.55 }}>
                         <div style={{ position: 'relative', width: '100%', aspectRatio: '4 / 3', background: '#fff' }}>
-                          <Image src={menuImageSrc(item.image_url)} alt={item.name} fill sizes="(max-width: 480px) 100vw, 520px" style={{ objectFit: imageFit(item.image_url) }} />
+                          <Image src={menuImageSrc(item.image_url, skin)} alt={item.name} fill sizes="(max-width: 480px) 100vw, 520px" style={{ objectFit: imageFit(item.image_url, skin) }} />
                           {item.is_bestseller && (
                             <div style={{ position: 'absolute', bottom: 8, left: 8, display: 'flex', alignItems: 'center', gap: 3, background: 'rgba(30,22,14,.86)', color: '#FFD27A', fontSize: 10, fontWeight: 800, padding: '4px 8px 4px 6px', borderRadius: 999, letterSpacing: 0.3 }}>
                               <MS name="local_fire_department" size={12} fill color="#FFD27A" />
@@ -1145,7 +1153,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                   return (
                   <div key={item.id} onClick={() => setCustomizeItem(item)} style={{ background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', overflow: 'hidden', boxShadow: 'var(--gb-elev-1)', display: 'flex', flexDirection: 'column', height: '100%', cursor: 'pointer', opacity: item.is_available ? 1 : 0.55 }}>
                     <div style={{ position: 'relative', width: '100%', aspectRatio: '1 / 1' }}>
-                      <Image src={menuImageSrc(item.image_url)} alt={item.name} fill sizes="(max-width: 480px) 50vw, 220px" style={{ objectFit: 'cover' }} />
+                      <Image src={menuImageSrc(item.image_url, skin)} alt={item.name} fill sizes="(max-width: 480px) 50vw, 220px" style={{ objectFit: 'cover' }} />
                       {item.is_bestseller && (
                         <div style={{ position: 'absolute', bottom: 8, left: 8, display: 'flex', alignItems: 'center', gap: 3, // Opaque, not blurred: this badge repeats once per card, and a backdrop-filter
                             // inside a scrolling list forces a GPU repaint per frame on every one of them.
@@ -1268,6 +1276,13 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
 
 
       </div>
+      {skin && FIND_US[skin] && (
+        <CafeFindUs
+          info={FIND_US[skin]}
+          hours={hours}
+          pageBottomPad={pageBottomPad}
+        />
+      )}
       </div>
 
       {/* The cart bar and Categories shortcut live OUTSIDE the grayscale-filtered block above.
@@ -1333,6 +1348,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       {cartCount > 0 && (
         <PairingSheet
           pairings={pairings}
+          cafeSlug={skin}
           qtyOf={qtyOf}
           onAdd={(item) => guardedAdd(item.id, () => addItem({ menu_item_id: item.id, name: item.name, price: item.price, quantity: 1, image_url: item.image_url, is_veg: item.is_veg }, slug))}
           onQty={(id, qty) => guardedAdd(id, () => updateQty(plainLineKey(id), qty))}
@@ -1437,6 +1453,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
           addons={addonsFor(customizeItem)}
           items={items}
           cafeOpen={open}
+          cafeSlug={skin}
           cookingRequest={cafe.cooking_request_enabled === true}
           onClose={() => setCustomizeItem(null)}
           onAdd={selection => confirmCustomization(customizeItem, selection)}

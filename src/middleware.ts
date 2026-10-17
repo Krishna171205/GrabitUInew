@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { brandSlugForHost } from '@/lib/cafeSkin';
 
 interface StaffPayload {
   exp?: number;
@@ -48,6 +49,18 @@ export function middleware(req: NextRequest) {
   const isStaticAsset = /\.[^/]+$/.test(pathname);
   if (/^(www\.)?grabit365\.com$/i.test(host) && pathname !== '/moved' && !isStaticAsset) {
     return NextResponse.redirect(`https://letsgrabbit.com${pathname}${req.nextUrl.search}`, 301);
+  }
+
+  // A cafe's own address (BRAND_HOSTS, e.g. order.nakedbowl.grabit365.com): its home is the
+  // cafe page. A redirect rather than a rewrite on purpose: next.config gives "/" a
+  // year-long public cache header meant for the landing page, which must not attach to a
+  // rewritten, per-visitor cafe page. The skin itself is applied by the customer layout,
+  // which reads the same host.
+  const brand = brandSlugForHost(req.headers.get('x-forwarded-host') ?? host);
+  if (brand && pathname === '/') {
+    const res = NextResponse.redirect(new URL(`/${brand}${req.nextUrl.search}`, req.url), 307);
+    res.headers.set('Cache-Control', 'no-store');
+    return res;
   }
 
   // Wallet/referral has no deployed backend yet, orphan the routes so a direct

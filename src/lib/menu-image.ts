@@ -22,22 +22,34 @@
 export const MENU_IMAGE_FALLBACK =
   'https://d1k5bio7n5wlqi.cloudfront.net/shared/menu-fallback-v3.png';
 
+// Cafes with their own placeholder art, keyed by slug. Everyone else keeps the shared one.
+// Square on purpose: the menu grid draws every photo at object-fit: cover in a square box.
+// Versioned like the shared one, since Next caches the optimised copy by URL.
+const CAFE_FALLBACK: Record<string, string> = {
+  'the-naked-bowl': '/cafes/the-naked-bowl-no-image-v2.jpg',
+};
+
+/** The placeholder to show for a cafe: its own art when it has some, else the shared one. */
+export function fallbackFor(slug?: string): string {
+  return (slug && CAFE_FALLBACK[slug]) || MENU_IMAGE_FALLBACK;
+}
+
 // A handful of items still carry an OLD fallback URL directly in image_url - stamped in
 // (by an earlier Omega sync, or manually) back when the fallback wasn't versioned/auto-applied
 // yet. menuImageSrc has no way to tell that apart from a real photo unless it recognizes the
 // pattern itself, so a retired version (the v2 margin bug this comment already describes)
 // keeps rendering forever instead of picking up whichever version is current now.
-const OLD_FALLBACK_URL = /\/shared\/menu-fallback-v\d+\.png$/;
+const SHARED_FALLBACK_URL = /\/shared\/menu-fallback-v\d+\.png$/;
 
-/** An item's own photo, or the fallback. Blank, or a stale fallback URL, counts as absent. */
-export function menuImageSrc(imageUrl: string | null | undefined): string {
+/** An item's own photo, or the fallback. Blank, or any shared-fallback URL, counts as absent. */
+export function menuImageSrc(imageUrl: string | null | undefined, slug?: string): string {
   const url = imageUrl?.trim();
-  if (!url) return MENU_IMAGE_FALLBACK;
-  return OLD_FALLBACK_URL.test(url) && url !== MENU_IMAGE_FALLBACK ? MENU_IMAGE_FALLBACK : url;
+  if (!url || SHARED_FALLBACK_URL.test(url)) return fallbackFor(slug);
+  return url;
 }
 
-/** Whether an item has a real photo of its own, as opposed to resolving to the shared
- *  placeholder - same "blank or stale fallback URL" rule menuImageSrc applies. */
-export function hasRealPhoto(imageUrl: string | null | undefined): boolean {
-  return menuImageSrc(imageUrl) !== MENU_IMAGE_FALLBACK;
+/** Whether an item has a real photo of its own, as opposed to resolving to the placeholder -
+ *  same "blank or shared-fallback URL" rule menuImageSrc applies. */
+export function hasRealPhoto(imageUrl: string | null | undefined, slug?: string): boolean {
+  return menuImageSrc(imageUrl, slug) !== fallbackFor(slug);
 }

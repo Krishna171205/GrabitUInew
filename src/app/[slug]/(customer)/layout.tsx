@@ -1,22 +1,17 @@
-'use client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
+import { headers } from 'next/headers';
+import { brandSlugForHost } from '@/lib/cafeSkin';
+import CustomerShell from './CustomerShell';
 
-export default function CustomerLayout({ children }: { children: React.ReactNode }) {
-  const [queryClient] = useState(
-    () => new QueryClient({
-      defaultOptions: { queries: { staleTime: 5 * 60 * 1000 } }
-    })
-  );
-  return (
-    <QueryClientProvider client={queryClient}>
-      <div className="gb-app">
-        {/* Phone column by default. A screen that has a desktop layout marks itself
-            .gb-wide and the shell lets go of the cap (see globals.css). */}
-        <div className="gb-cust-shell">
-          {children}
-        </div>
-      </div>
-    </QueryClientProvider>
-  );
+export default async function CustomerLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const h = await headers();
+  // A cafe's skin shows only on that cafe's own address, not at /<slug> on the main site.
+  const brand = brandSlugForHost(h.get('x-forwarded-host') ?? h.get('host'));
+  return <CustomerShell skin={brand === slug ? brand : null}>{children}</CustomerShell>;
 }

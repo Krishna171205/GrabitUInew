@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Figtree, Mukta, Anton, Caveat } from 'next/font/google';
+import { Figtree, Mukta, Anton, Caveat, Archivo, Instrument_Sans } from 'next/font/google';
 import localFont from 'next/font/local';
 import './globals.css';
 import { SeoScripts } from '@/components/SEOScripts';
@@ -54,6 +54,23 @@ const caveat = Caveat({
   weight: ['400', '700'],
   display: 'swap',
   variable: '--font-caveat',
+});
+
+// Cafe-specific brand type (The Naked Bowl). preload:false so no other page pays for it;
+// the files are only fetched once a .gb-app[data-cafe] skin actually uses the family.
+const archivo = Archivo({
+  subsets: ['latin'],
+  weight: ['700', '800', '900'],
+  display: 'swap',
+  variable: '--font-archivo',
+  preload: false,
+});
+const instrumentSans = Instrument_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  display: 'swap',
+  variable: '--font-instrument',
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -139,7 +156,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`scroll-smooth ${figtree.variable} ${satoshi.variable} ${mukta.variable} ${anton.variable} ${caveat.variable}`}>
+    <html lang="en" className={`scroll-smooth ${figtree.variable} ${satoshi.variable} ${mukta.variable} ${anton.variable} ${caveat.variable} ${archivo.variable} ${instrumentSans.variable}`}>
       <head>
         {/* Preconnect to Google Fonts for faster font loading */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
