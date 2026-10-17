@@ -52,3 +52,23 @@ export const FIND_US: Record<string, FindUs> = {
     mapsQuery: 'The Naked Bowl Model Town 2 New Delhi',
   },
 };
+
+/** Sign-in screen copy and logo for a cafe's own address (replaces the Grabbit cup). */
+export const BRAND_LOGIN: Record<string, { name: string; logo: string; tagline: string }> = {
+  'the-naked-bowl': {
+    name: 'The Naked Bowl',
+    logo: '/cafes/the-naked-bowl-logo.svg',
+    tagline: 'Order ahead and skip the queue.',
+  },
+};
+
+// Paths a cafe's own address may serve besides the cafe itself: sign-in, the legal pages the
+// sign-in screen links to, and the app's own plumbing. Everything else (the Grabbit home,
+// other cafes, the marketplace tabs) belongs to the main site and is sent back to the cafe.
+const BRAND_SHARED_PATHS = ['/login', '/complete-profile', '/terms', '/privacy', '/refunds'];
+
+export function isBrandPathAllowed(pathname: string, brand: string): boolean {
+  if (/\.[^/]+$/.test(pathname)) return true; // static files: images, sw.js, manifest, fonts
+  if (pathname === `/${brand}` || pathname.startsWith(`/${brand}/`)) return true;
+  return BRAND_SHARED_PATHS.some(p => pathname === p || pathname.startsWith(`${p}/`));
+}

@@ -4,12 +4,16 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MS } from '@/components/gb/kit';
 import GrabbitCup3D from '@/components/cup3d/GrabbitCup3D';
+import { useSkin } from '@/lib/skinContext';
+import { BRAND_LOGIN } from '@/lib/cafeSkin';
 import { apiJson, apiJsonOr, ApiError } from '@/lib/api';
 
 type Step = 'phone' | 'otp';
 type Mode = 'login' | 'signup';
 
 function LoginForm() {
+  const skin = useSkin();
+  const brand = skin ? BRAND_LOGIN[skin] : undefined;
   const router = useRouter();
   const params = useSearchParams();
   const item = params.get('item');
@@ -140,20 +144,36 @@ function LoginForm() {
         transition={{ type: 'spring', stiffness: 190, damping: 24 }}
         className="gb-login-hero"
         style={entered
-          ? { position: 'relative', height: 296, flex: 'none', overflow: 'hidden', background: 'linear-gradient(155deg, #0055D4 0%, #0040A1 100%)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20 }
-          : { position: 'fixed', inset: 0, zIndex: 100, overflow: 'hidden', background: 'linear-gradient(155deg, #0055D4 0%, #0040A1 100%)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+          ? { position: 'relative', height: 296, flex: 'none', overflow: 'hidden', background: 'var(--gb-login-hero, linear-gradient(155deg, #0055D4 0%, #0040A1 100%))', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20 }
+          : { position: 'fixed', inset: 0, zIndex: 100, overflow: 'hidden', background: 'var(--gb-login-hero, linear-gradient(155deg, #0055D4 0%, #0040A1 100%))', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 20 }}
       >
         <div aria-hidden="true" style={{ position: 'absolute', top: -70, left: -50, width: 220, height: 220, borderRadius: '50%', background: 'rgba(255,255,255,.08)' }} />
         <div aria-hidden="true" style={{ position: 'absolute', bottom: -90, right: -60, width: 260, height: 260, borderRadius: '50%', background: 'rgba(255,255,255,.06)' }} />
 
-        <div style={{ position: 'relative', width: 130, height: 130 }}>
-          <GrabbitCup3D variant="spot" />
-        </div>
-        <div className="gb-serif" style={{ position: 'relative', fontSize: 28, fontWeight: 500, color: '#fff', lineHeight: 1.1 }}>
-          Welcome to Grabbit
-        </div>
+        {brand ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={brand.logo} alt="" width={96} height={96} style={{ position: 'relative', marginBottom: 14 }} />
+        ) : (
+          <div style={{ position: 'relative', width: 130, height: 130 }}>
+            <GrabbitCup3D variant="spot" />
+          </div>
+        )}
+        {brand ? (
+          // The cafe name is longer than "Grabbit" and wrapped onto two lines at 28px, so the
+          // greeting sits above it and the name gets a line to itself.
+          <>
+            <div style={{ position: 'relative', fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,.8)' }}>Welcome to</div>
+            <div className="gb-serif" style={{ position: 'relative', fontSize: 32, fontWeight: 500, color: '#fff', lineHeight: 1.1, whiteSpace: 'nowrap' }}>
+              {brand.name}
+            </div>
+          </>
+        ) : (
+          <div className="gb-serif" style={{ position: 'relative', fontSize: 28, fontWeight: 500, color: '#fff', lineHeight: 1.1 }}>
+            Welcome to Grabbit
+          </div>
+        )}
         <div className="gb-serif" style={{ position: 'relative', fontSize: 14, fontWeight: 500, color: 'rgba(255,255,255,.85)', marginTop: 8, textAlign: 'center', maxWidth: 260 }}>
-          Order ahead from cafés near you. Skip the queue.
+          {brand ? brand.tagline : 'Order ahead from cafés near you. Skip the queue.'}
         </div>
 
       </motion.div>
@@ -325,8 +345,9 @@ function LoginForm() {
 }
 
 export default function LoginPage() {
+  const skin = useSkin();
   return (
-    <div className="gb-app gb-login-page">
+    <div className="gb-app gb-login-page" data-cafe={skin}>
       <div className="gb-login-shell" style={{ maxWidth: 480, margin: '0 auto', minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--gb-surface)' }}>
         <Suspense fallback={null}>
           <LoginForm />

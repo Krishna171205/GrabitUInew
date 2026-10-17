@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { brandSlugForHost } from '@/lib/cafeSkin';
+import { brandSlugForHost, isBrandPathAllowed } from '@/lib/cafeSkin';
 
 interface StaffPayload {
   exp?: number;
@@ -57,8 +57,14 @@ export function middleware(req: NextRequest) {
   // rewritten, per-visitor cafe page. The skin itself is applied by the customer layout,
   // which reads the same host.
   const brand = brandSlugForHost(req.headers.get('x-forwarded-host') ?? host);
-  if (brand && pathname === '/') {
-    const res = NextResponse.redirect(new URL(`/${brand}${req.nextUrl.search}`, req.url), 307);
+  // The cafe's address serves that cafe only: the root and anything that belongs to the main
+  // site (the Grabbit home, other cafes, marketplace tabs) go back to the cafe page.
+  if (brand && (pathname === '/' || !isBrandPathAllowed(pathname, brand))) {
+    // nextUrl keeps the host the visitor used, so the redirect stays on the cafe's address.
+    const url = req.nextUrl.clone();
+    url.pathname = `/${brand}`;
+    if (pathname !== '/') url.search = '';
+    const res = NextResponse.redirect(url, 307);
     res.headers.set('Cache-Control', 'no-store');
     return res;
   }

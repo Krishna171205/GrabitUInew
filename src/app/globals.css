@@ -458,6 +458,7 @@ html.lenis, html.lenis body {
   --gb-serif: var(--font-archivo), var(--font-deva), system-ui, sans-serif;
   --gb-sans: var(--font-instrument), var(--font-deva), system-ui, -apple-system, sans-serif;
   --gb-add-radius: 999px;
+  --gb-login-hero: linear-gradient(155deg, #2A5034 0%, #1E3B27 100%);
   --gb-cover-overlay: linear-gradient(180deg,rgba(30,59,39,0) 40%,rgba(30,59,39,.82) 100%);
   --gb-card: #FFFBF3;
   --gb-warm-line: #E4D9C4;

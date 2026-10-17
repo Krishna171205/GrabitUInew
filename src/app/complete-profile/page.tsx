@@ -1,6 +1,7 @@
 'use client';
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useSkin } from '@/lib/skinContext';
 
 function CompleteProfileForm() {
   const router = useRouter();
@@ -77,8 +78,9 @@ function CompleteProfileForm() {
 }
 
 export default function CompleteProfilePage() {
+  const skin = useSkin();
   return (
-    <div className="gb-app">
+    <div className="gb-app" data-cafe={skin}>
       <div className="gb-cust-page gb-wide-sm" style={{ maxWidth: 480, margin: '0 auto', minHeight: '100dvh', background: 'var(--gb-surface)' }}>
         <Suspense fallback={null}>
           <CompleteProfileForm />
