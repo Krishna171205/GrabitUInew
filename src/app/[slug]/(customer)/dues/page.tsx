@@ -31,7 +31,7 @@ export default function DuesPage() {
   useEffect(() => {
     Promise.all([
       fetch('/api/proxy/grabit/auth/me').then(r => {
-        if (r.status === 401) { router.replace(`/login?next=/${slug}/dues`); throw new Error('unauth'); }
+        if (r.status === 401) { router.replace(`/login?next=${encodeURIComponent(cafePath('/dues'))}`); throw new Error('unauth'); }
         return r.json();
       }),
       apiJsonOr<{ cafe?: { id?: number; name?: string } }>(`/api/grabit/menu/${slug}`, {}),

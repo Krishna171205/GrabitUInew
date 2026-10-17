@@ -48,7 +48,7 @@ export default function ProfilePage() {
       apiJsonOr<{ cafe?: { id?: number; name?: string } }>(`/api/grabit/menu/${slug}`, {}),
     ])
       .then(([meRes, menu]) => {
-        if (meRes.status === 401) { router.replace(`/login?next=/${slug}/profile`); throw new Error('unauth'); }
+        if (meRes.status === 401) { router.replace(`/login?next=${encodeURIComponent(cafePath('/profile'))}`); throw new Error('unauth'); }
         return Promise.all([meRes.json(), menu]);
       })
       .then(([meData, menuData]) => {
@@ -97,7 +97,7 @@ export default function ProfilePage() {
 
   async function logout() {
     await fetch('/api/auth/logout', { method: 'POST' });
-    router.replace(`/login?next=/${slug}`);
+    router.replace(`/login?next=${encodeURIComponent(cafePath())}`);
   }
 
   const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());

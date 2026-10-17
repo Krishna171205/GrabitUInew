@@ -259,6 +259,26 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   // above the category rail - collapsed to just its icon (matches the compact "Explore
   // items" header reference) until tapped, or until there's already a query to show.
   const [searchOpen, setSearchOpen] = useState(!!initialQuery);
+  // Hide the sticky search/filter header while the user scrolls down through items, bring it
+  // back on any upward scroll (they likely want to search or filter). Small deltas ignored so
+  // touch jitter doesn't flicker it; always shown near the top of the page.
+  const [headerHidden, setHeaderHidden] = useState(false);
+  const headerSentinelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const dy = y - last;
+      if (Math.abs(dy) < 8) return;
+      // only once the header has actually stuck to the top: hiding it while it still sits in
+      // normal flow would leave a blank hole where it was.
+      const stuck = (headerSentinelRef.current?.getBoundingClientRect().top ?? 1) <= 0;
+      setHeaderHidden(dy > 0 && stuck);
+      last = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const [showCategoriesSheet, setShowCategoriesSheet] = useState(false);
   const categoriesGridRef = useRef<HTMLDivElement>(null);
   const [categoriesScrollable, setCategoriesScrollable] = useState(false);
@@ -743,7 +763,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
               <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--gb-primary)' }}>Skip the queue</div>
               <div style={{ fontSize: 12.5, color: 'var(--gb-muted)', marginTop: 1 }}>Order now, pick a 15-min slot, walk past the line.</div>
             </div>
-            <Link href={`/login?next=/${slug}`} style={{ color: 'var(--gb-primary)', fontWeight: 700, fontSize: 13, whiteSpace: 'nowrap' }}>Log in →</Link>
+            <Link href={`/login?next=${encodeURIComponent(cafePath())}`} style={{ color: 'var(--gb-primary)', fontWeight: 700, fontSize: 13, whiteSpace: 'nowrap' }}>Log in →</Link>
           </div>
         </div>
       )}
@@ -752,7 +772,8 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
           search bar is the first thing under the offers, and it doesn't scroll away
           on its own - it used to sit below the favourites and disappear first,
           leaving no way to search once you'd scrolled a little. */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--gb-surface)' }}>
+      <div ref={headerSentinelRef} aria-hidden />
+      <div style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--gb-surface)', transform: headerHidden && !searchOpen ? 'translateY(-110%)' : 'translateY(0)', opacity: headerHidden && !searchOpen ? 0 : 1, transition: 'transform .75s cubic-bezier(.22,1,.36,1), opacity .5s ease', willChange: 'transform' }}>
       {/* menu search: collapsed to an icon until tapped (or a query is already active) */}
       <div style={{ padding: '18px 16px 0' }}>
         {searchOpen ? (
