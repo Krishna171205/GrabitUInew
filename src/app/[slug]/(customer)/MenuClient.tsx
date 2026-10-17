@@ -264,6 +264,21 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   // touch jitter doesn't flicker it; always shown near the top of the page.
   const [headerHidden, setHeaderHidden] = useState(false);
   const headerSentinelRef = useRef<HTMLDivElement>(null);
+  // Floating Categories pill + cart bar get out of the way once the user reaches the end of the
+  // menu (the Find us footer, or the last 120px of the page when there is no footer).
+  const findUsRef = useRef<HTMLDivElement>(null);
+  const [atEnd, setAtEnd] = useState(false);
+  useEffect(() => {
+    let footerVisible = false;
+    const update = () => setAtEnd(footerVisible || window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 120);
+    const io = findUsRef.current ? new IntersectionObserver(([e]) => { footerVisible = e.isIntersecting; update(); }) : null;
+    if (io && findUsRef.current) io.observe(findUsRef.current);
+    window.addEventListener('scroll', update, { passive: true });
+    return () => { io?.disconnect(); window.removeEventListener('scroll', update); };
+  }, [skin]);
+  const fabHide: React.CSSProperties = atEnd
+    ? { opacity: 0, pointerEvents: 'none', translate: '0 16px' }
+    : { opacity: 1, translate: '0 0' };
   useEffect(() => {
     let last = window.scrollY;
     const onScroll = () => {
@@ -1299,11 +1314,13 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
 
       </div>
       {skin && FIND_US[skin] && (
+        <div ref={findUsRef}>
         <CafeFindUs
           info={FIND_US[skin]}
           hours={hours}
           pageBottomPad={pageBottomPad}
         />
+        </div>
       )}
       </div>
 
@@ -1314,7 +1331,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       {/* floating cart bar - solid brand blue, not the translucent glass card style,
           matching the reference's flat bright bar rather than a frosted panel */}
       {cartCount > 0 && (
-        <div className="gb-press gb-cart-pill" style={{ position: 'fixed', bottom: 'calc(24px + env(safe-area-inset-bottom))', left: 16, right: 16, maxWidth: 448, margin: '0 auto', zIndex: 35, borderRadius: 'var(--gb-r-md)', padding: '12px 12px 12px 18px', display: 'flex', alignItems: 'center', gap: 8, background: 'var(--gb-primary)', boxShadow: 'var(--gb-elev-2)' }}>
+        <div className="gb-press gb-cart-pill" style={{ position: 'fixed', bottom: 'calc(24px + env(safe-area-inset-bottom))', left: 16, right: 16, maxWidth: 448, margin: '0 auto', zIndex: 35, borderRadius: 'var(--gb-r-md)', padding: '12px 12px 12px 18px', display: 'flex', alignItems: 'center', gap: 8, background: 'var(--gb-primary)', boxShadow: 'var(--gb-elev-2)', transition: 'opacity .3s ease, translate .4s cubic-bezier(.22,1,.36,1)', ...fabHide }}>
           <Link href={cafePath(`/cart`)} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 12, color: '#fff', minWidth: 0 }}>
             <span style={{ background: 'rgba(255,255,255,.22)', color: '#fff', borderRadius: 'var(--gb-r-xs)', padding: '6px 9px', fontSize: 13, fontWeight: 800 }}>{cartCount}</span>
             <span style={{ flex: 1, fontSize: 15, fontWeight: 700 }}>View cart · {inr(cartTotal())}</span>
@@ -1353,6 +1370,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
           display: 'flex', alignItems: 'center', gap: 8, border: 'none', borderRadius: 999,
           background: 'var(--gb-ink)', color: '#fff', fontSize: 13.5, fontWeight: 700,
           padding: '11px 18px', cursor: 'pointer', boxShadow: 'var(--gb-elev-2)',
+          transition: 'opacity .3s ease, translate .4s cubic-bezier(.22,1,.36,1)', ...fabHide,
         }}
       >
         <MS name="menu" size={17} color="#fff" />
