@@ -416,7 +416,7 @@ function CookingRequest({ note, onChange, chips }: {
                 type="button"
                 onClick={() => toggle(chip)}
                 aria-pressed={on}
-                style={{ flex: 'none', whiteSpace: 'nowrap', cursor: 'pointer', font: 'inherit', fontSize: 13, fontWeight: 600, padding: '7px 13px', borderRadius: 999, border: `1px solid ${on ? 'var(--gb-primary)' : C.line}`, background: on ? 'var(--gb-primary-soft)' : '#fff', color: C.ink }}
+                style={{ flex: 'none', whiteSpace: 'nowrap', cursor: 'pointer', font: 'inherit', fontSize: 13, fontWeight: 600, padding: '7px 13px', borderRadius: 999, border: `1px solid ${on ? 'var(--gb-primary)' : `var(--gb-sheet-chip-line, ${C.line})`}`, background: on ? 'var(--gb-primary-soft)' : 'var(--gb-sheet-chip, #fff)', color: C.ink }}
               >
                 {chip}
               </button>
@@ -555,7 +555,7 @@ function AddonRow({ name, price, qty, veg, onChange }: {
 const C = {
   scrim: 'rgba(0,0,0,.45)',
   page: 'var(--gb-sheet-page, #F0F0F5)',        // sheet body behind the cards
-  card: '#FFFFFF',
+  card: 'var(--gb-sheet-card, #FFFFFF)',
   ink: '#1C1C1C',         // titles and option names
   sub: '#7E808C',         // "Select any 1"
   strike: '#9C9C9C',
@@ -609,7 +609,7 @@ const S: Record<string, React.CSSProperties> = {
   sectionHead: { padding: '0 1px 14px' },
   sectionTitle: { fontSize: 15.5, fontWeight: 700, color: C.ink, letterSpacing: '-.005em' },
   rule: { fontSize: 13.5, fontWeight: 400, color: C.sub, marginTop: 3 },
-  card: { background: C.card, borderRadius: 12, padding: '0 15px' },
+  card: { background: C.card, borderRadius: 12, padding: '0 15px', boxShadow: 'inset 0 0 0 1px var(--gb-sheet-card-line, transparent)' },
 
   // position: relative anchors the visually-hidden input (srOnly, absolute) inside its own
   // row. Unanchored, its containing block was the fixed scrim, above the scrolling body, so

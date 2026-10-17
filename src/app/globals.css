@@ -435,7 +435,11 @@ html.lenis, html.lenis body {
   --gb-add-bg: #33603F;
   --gb-add-fg: #FFFFFF;
   --gb-add-line: #33603F;
-  --gb-sheet-page: #EDE4D2;
+  --gb-sheet-page: #F3EBDC;
+  --gb-sheet-card: #F3EBDC;
+  --gb-sheet-card-line: #DDD0B6;
+  --gb-sheet-chip: #E6EFDF;
+  --gb-sheet-chip-line: #C6D8BD;
   --gb-sheet-line: #E4D9C4;
   --gb-pick: #33603F;
   --gb-ink: #2A5034;
