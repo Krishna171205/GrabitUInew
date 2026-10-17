@@ -11,6 +11,7 @@ import { TopBar, Card, Button, Icon } from '@/components/ui/kit';
 import { GeneratedAvatar } from '@/components/gb/GeneratedAvatar';
 import { useBackTo } from '@/lib/useBackTo';
 import { apiJsonOr } from '@/lib/api';
+import { useCafePath } from '@/lib/skinContext';
 
 interface TopItem {
   menu_item_id: number;
@@ -22,8 +23,9 @@ interface TopItem {
 
 export default function ProfilePage() {
   const { slug } = useParams<{ slug: string }>();
+  const cafePath = useCafePath(slug);
   const router = useRouter();
-  useBackTo(`/${slug}`); // browser back matches the TopBar back arrow
+  useBackTo(cafePath()); // browser back matches the TopBar back arrow
   const { addItem } = useCart();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -87,7 +89,7 @@ export default function ProfilePage() {
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
-      if (fromCart) router.replace(`/${slug}/cart`);
+      if (fromCart) router.replace(cafePath(`/cart`));
     } finally {
       setSaving(false);
     }
@@ -117,7 +119,7 @@ export default function ProfilePage() {
 
   return (
     <div className="gb-cust-page gb-wide-sm" style={{ maxWidth: 480, margin: '0 auto', minHeight: '100dvh', background: 'var(--surface)', position: 'relative' }}>
-      <TopBar title="My Profile" onBack={() => router.push(`/${slug}`)} />
+      <TopBar title="My Profile" onBack={() => router.push(cafePath())} />
 
       {/* Identity */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 20px 18px' }}>

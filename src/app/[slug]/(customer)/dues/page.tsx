@@ -5,6 +5,7 @@ import { TopBar, Button } from '@/components/ui/kit';
 import { inr } from '@/components/gb/format';
 import { launchCashfreeCheckout } from '@/lib/cashfree';
 import { apiJsonOr } from '@/lib/api';
+import { useCafePath } from '@/lib/skinContext';
 
 interface DuesData { owed_paise: number; limit_paise: number; outlet_name: string; }
 
@@ -15,6 +16,7 @@ interface DuesData { owed_paise: number; limit_paise: number; outlet_name: strin
  */
 export default function DuesPage() {
   const { slug } = useParams<{ slug: string }>();
+  const cafePath = useCafePath(slug);
   const searchParams = useSearchParams();
   const router = useRouter();
   const [customerId, setCustomerId] = useState<number | null>(null);
@@ -98,7 +100,7 @@ export default function DuesPage() {
       if (!initRes.ok) throw new Error(init?.error ?? 'Could not start the payment');
       const err = await launchCashfreeCheckout(
         { env: init.env, payment_session_id: init.payment_session_id, cashfree_order_id: init.cashfree_order_id },
-        `/${slug}/dues?settlement=${init.settlement_id}&cfOrder=${init.cashfree_order_id}`,
+        cafePath(`/dues?settlement=${init.settlement_id}&cfOrder=${init.cashfree_order_id}`),
         init.settlement_id,
       );
       if (err) { setError(err); setPhase('ready'); }

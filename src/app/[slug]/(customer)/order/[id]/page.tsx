@@ -12,6 +12,7 @@ import { getSavedCoords } from '@/components/gb/location';
 import { resumePayment, PENDING_ORDER_KEY } from '@/lib/cashfree';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import { tableForOrder } from '@/lib/dinein';
+import { useCafePath } from '@/lib/skinContext';
 
 function stepIndex(s: GrabbitOrderStatus): number {
   const map: Record<GrabbitOrderStatus, number> = {
@@ -104,6 +105,7 @@ function BackToOrdersButton() {
 
 export default function OrderPage() {
   const { id, slug } = useParams<{ slug: string; id: string }>();
+  const cafePath = useCafePath(slug);
   const token = typeof window !== 'undefined'
     ? (new URLSearchParams(window.location.search).get('t') ?? '')
     : '';
@@ -390,7 +392,7 @@ export default function OrderPage() {
   const retryPayment = async () => {
     setRetryError(null);
     setRetrying(true);
-    const err = await resumePayment(order!.id, token, `/${slug}/order/${id}?t=${encodeURIComponent(token)}`);
+    const err = await resumePayment(order!.id, token, cafePath(`/order/${id}?t=${encodeURIComponent(token)}`));
     // No else branch: on success the browser is already navigating to Cashfree.
     if (err) { setRetryError(err); setRetrying(false); }
   };
@@ -507,7 +509,7 @@ export default function OrderPage() {
           </div>
         </div>
         <button
-          onClick={() => router.replace(`/${slug}`)}
+          onClick={() => router.replace(cafePath())}
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '16px 16px 0', border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14.5, fontWeight: 800, padding: 13, borderRadius: 13, cursor: 'pointer', boxShadow: '0 10px 20px -10px rgba(177,90,50,.6)' }}
         >
           Order again<MS name="arrow_forward" size={17} />
@@ -644,7 +646,7 @@ export default function OrderPage() {
                   No
                 </button>
                 <button
-                  onClick={() => router.replace(`/${slug}/cart?cancelled=1`)}
+                  onClick={() => router.replace(cafePath(`/cart?cancelled=1`))}
                   style={{ flex: 1, border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14, fontWeight: 700, padding: 11, borderRadius: 11, cursor: 'pointer' }}
                 >
                   Yes

@@ -25,7 +25,7 @@ import { getSavedCoords } from '@/components/gb/location';
 import { menuImageSrc, hasRealPhoto } from '@/lib/menu-image';
 import { dineInStarted, markDineInStarted } from '@/lib/dinein';
 import { COVER_ART, FIND_US } from '@/lib/cafeSkin';
-import { useSkin } from '@/lib/skinContext';
+import { useSkin, useCafePath } from '@/lib/skinContext';
 import { CafeFindUs } from '@/components/gb/CafeFindUs';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import type { RealCafe } from '@/components/gb/cards';
@@ -102,6 +102,7 @@ interface Props {
 
 export default function MenuClient({ slug, cafeList, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders, initialReopensAt = null }: Props) {
   const skin = useSkin();
+  const cafePath = useCafePath(slug);
   const [favIds, setFavIds] = useState<Set<number>>(new Set(favorites.map(f => f.menu_item_id)));
 
   // A staff member marking an item out of stock (or back in) mid-browse had no way to
@@ -678,7 +679,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             {table ? (
               <>
                 <span style={{ background: 'rgba(255,255,255,.2)', border: '1px solid rgba(255,255,255,.4)', borderRadius: 999, padding: '3px 10px', fontWeight: 800, color: '#fff' }}>Dine in · Table {table}</span>
-                <a href={`/${slug}/table`} style={{ color: '#fff', textDecoration: 'underline', fontWeight: 700 }}>Change</a>
+                <a href={cafePath(`/table`)} style={{ color: '#fff', textDecoration: 'underline', fontWeight: 700 }}>Change</a>
               </>
             ) : 'Order ahead · Skip the queue'}
           </div>
@@ -1263,7 +1264,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                   <span>Item total</span><span>{inr(cartTotal())}</span>
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 3 }}>Offers and the pickup slot come next.</div>
-                <Link href={`/${slug}/cart`} className="gb-press" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12, borderRadius: 'var(--gb-r-sm)', padding: '12px 0', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14.5, fontWeight: 800, boxShadow: '0 12px 24px -14px rgba(177,90,50,.6)' }}>
+                <Link href={cafePath(`/cart`)} className="gb-press" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12, borderRadius: 'var(--gb-r-sm)', padding: '12px 0', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14.5, fontWeight: 800, boxShadow: '0 12px 24px -14px rgba(177,90,50,.6)' }}>
                   Checkout<MS name="arrow_forward" size={18} />
                 </Link>
               </div>
@@ -1293,7 +1294,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
           matching the reference's flat bright bar rather than a frosted panel */}
       {cartCount > 0 && (
         <div className="gb-press gb-cart-pill" style={{ position: 'fixed', bottom: 'calc(24px + env(safe-area-inset-bottom))', left: 16, right: 16, maxWidth: 448, margin: '0 auto', zIndex: 35, borderRadius: 'var(--gb-r-md)', padding: '12px 12px 12px 18px', display: 'flex', alignItems: 'center', gap: 8, background: 'var(--gb-primary)', boxShadow: 'var(--gb-elev-2)' }}>
-          <Link href={`/${slug}/cart`} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 12, color: '#fff', minWidth: 0 }}>
+          <Link href={cafePath(`/cart`)} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 12, color: '#fff', minWidth: 0 }}>
             <span style={{ background: 'rgba(255,255,255,.22)', color: '#fff', borderRadius: 'var(--gb-r-xs)', padding: '6px 9px', fontSize: 13, fontWeight: 800 }}>{cartCount}</span>
             <span style={{ flex: 1, fontSize: 15, fontWeight: 700 }}>View cart · {inr(cartTotal())}</span>
             {/* The arrow gets its own well rather than floating beside the label: the

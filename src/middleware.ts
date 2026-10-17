@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { brandSlugForHost, isBrandPathAllowed } from '@/lib/cafeSkin';
+import { brandSlugForHost, brandRoute } from '@/lib/cafeSkin';
 
 interface StaffPayload {
   exp?: number;
@@ -51,22 +51,29 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(`https://letsgrabbit.com${pathname}${req.nextUrl.search}`, 301);
   }
 
-  // A cafe's own address (BRAND_HOSTS, e.g. order.nakedbowl.grabit365.com): its home is the
-  // cafe page. A redirect rather than a rewrite on purpose: next.config gives "/" a
-  // year-long public cache header meant for the landing page, which must not attach to a
-  // rewritten, per-visitor cafe page. The skin itself is applied by the customer layout,
-  // which reads the same host.
+  // A cafe's own address (BRAND_HOSTS, e.g. order.nakedbowl.grabit365.com) serves that cafe
+  // only, and without the cafe name in the path: / is the cafe page and /cart, /order/<id>
+  // and the like are its customer pages, served from /<slug>/... behind the scenes. The long
+  // /<slug>/... form redirects to the clean one, and anything that belongs to the main site
+  // (other cafes, the Grabbit home, marketplace tabs) goes back to the cafe. The skin itself is
+  // applied by the customer layout, which reads the same host.
   const brand = brandSlugForHost(req.headers.get('x-forwarded-host') ?? host);
-  // The cafe's address serves that cafe only: the root and anything that belongs to the main
-  // site (the Grabbit home, other cafes, marketplace tabs) go back to the cafe page.
-  if (brand && (pathname === '/' || !isBrandPathAllowed(pathname, brand))) {
-    // nextUrl keeps the host the visitor used, so the redirect stays on the cafe's address.
-    const url = req.nextUrl.clone();
-    url.pathname = `/${brand}`;
-    if (pathname !== '/') url.search = '';
-    const res = NextResponse.redirect(url, 307);
-    res.headers.set('Cache-Control', 'no-store');
-    return res;
+  if (brand) {
+    const route = brandRoute(pathname, brand);
+    if (route.action === 'rewrite') {
+      const url = req.nextUrl.clone();
+      url.pathname = route.to;
+      return NextResponse.rewrite(url);
+    }
+    if (route.action === 'redirect') {
+      // nextUrl keeps the host the visitor used, so the redirect stays on the cafe's address.
+      const url = req.nextUrl.clone();
+      url.pathname = route.to;
+      if (!route.keepSearch) url.search = '';
+      const res = NextResponse.redirect(url, 307);
+      res.headers.set('Cache-Control', 'no-store');
+      return res;
+    }
   }
 
   // Wallet/referral has no deployed backend yet, orphan the routes so a direct

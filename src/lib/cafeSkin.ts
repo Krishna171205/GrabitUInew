@@ -67,8 +67,33 @@ export const BRAND_LOGIN: Record<string, { name: string; logo: string; tagline: 
 // other cafes, the marketplace tabs) belongs to the main site and is sent back to the cafe.
 const BRAND_SHARED_PATHS = ['/login', '/complete-profile', '/terms', '/privacy', '/refunds'];
 
-export function isBrandPathAllowed(pathname: string, brand: string): boolean {
-  if (/\.[^/]+$/.test(pathname)) return true; // static files: images, sw.js, manifest, fonts
-  if (pathname === `/${brand}` || pathname.startsWith(`/${brand}/`)) return true;
-  return BRAND_SHARED_PATHS.some(p => pathname === p || pathname.startsWith(`${p}/`));
+// The customer pages under /<slug>/. On a cafe's own address they are reached without the cafe
+// name (/cart, not /the-naked-bowl/cart): the address already says whose it is. Staff pages
+// (manage) and the retired wallet stay on the main site, where their own checks apply.
+const BRAND_CAFE_ROUTES = ['cart', 'order', 'table', 'profile', 'dues'];
+
+export type BrandRoute =
+  | { action: 'pass' }
+  | { action: 'rewrite'; to: string }
+  | { action: 'redirect'; to: string; keepSearch: boolean };
+
+/** What to do with a request path on a cafe's own address (see BRAND_HOSTS). */
+export function brandRoute(pathname: string, brand: string): BrandRoute {
+  if (/\.[^/]+$/.test(pathname)) return { action: 'pass' }; // static files: images, sw.js, manifest, fonts
+  const prefix = `/${brand}`;
+  const home = (): BrandRoute => ({ action: 'redirect', to: '/', keepSearch: false });
+  const first = (p: string) => p.split('/')[1] ?? '';
+
+  // The long form still works, as a redirect to the clean one (old links, order messages).
+  if (pathname === prefix) return { action: 'redirect', to: '/', keepSearch: true };
+  if (pathname.startsWith(`${prefix}/`)) {
+    const rest = pathname.slice(prefix.length);
+    return BRAND_CAFE_ROUTES.includes(first(rest))
+      ? { action: 'redirect', to: rest, keepSearch: true }
+      : home();
+  }
+  if (pathname === '/') return { action: 'rewrite', to: prefix };
+  if (BRAND_CAFE_ROUTES.includes(first(pathname))) return { action: 'rewrite', to: `${prefix}${pathname}` };
+  if (BRAND_SHARED_PATHS.some(p => pathname === p || pathname.startsWith(`${p}/`))) return { action: 'pass' };
+  return home();
 }

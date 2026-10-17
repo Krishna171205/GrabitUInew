@@ -3,6 +3,7 @@
  *  how ordering works, one clear button. Inspired by Chaayos' dine-in landing. */
 import Link from 'next/link';
 import { MS } from '@/components/gb/kit';
+import { useCafePath } from '@/lib/skinContext';
 
 const STEPS = [
   { icon: 'restaurant_menu', title: 'Pick what you like', body: 'Browse the full menu from your phone.' },
@@ -13,6 +14,7 @@ const STEPS = [
 export default function DineInLanding({ slug, cafeName, logoUrl, table, onStart }: {
   slug: string; cafeName: string; logoUrl?: string | null; table: string; onStart: () => void;
 }) {
+  const cafePath = useCafePath(slug);
   return (
     <div className="gb-shell" style={{ background: 'linear-gradient(180deg, #E6F0FF 0%, var(--gb-surface) 55%)', minHeight: '100dvh', display: 'flex', flexDirection: 'column', padding: 'calc(36px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))' }}>
       <div style={{ textAlign: 'center' }}>
@@ -53,7 +55,7 @@ export default function DineInLanding({ slug, cafeName, logoUrl, table, onStart 
         Start ordering
         <MS name="arrow_forward" size={22} color="#fff" />
       </button>
-      <Link href={`/${slug}/table`} style={{ marginTop: 14, textAlign: 'center', fontSize: 13.5, fontWeight: 700, color: 'var(--gb-primary)' }}>
+      <Link href={cafePath(`/table`)} style={{ marginTop: 14, textAlign: 'center', fontSize: 13.5, fontWeight: 700, color: 'var(--gb-primary)' }}>
         Not Table {table}? Change table
       </Link>
     </div>

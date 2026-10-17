@@ -22,7 +22,7 @@ import { offerHeadline, offerTerms, type GrabbitOffer } from '@/components/gb/of
 import { useOfferRotation, OFFER_SLIDE_MS } from '@/components/gb/useOfferRotation';
 import { useBackTo } from '@/lib/useBackTo';
 import { menuImageSrc } from '@/lib/menu-image';
-import { useSkin } from '@/lib/skinContext';
+import { useSkin, useCafePath } from '@/lib/skinContext';
 import { AddressSheet } from '@/components/gb/AddressSheet';
 import { getPickedAddress, listAddresses, quoteDelivery, saveAddress, setPickedAddress, shortAddress, type DeliveryQuote, type DraftAddress } from '@/components/gb/delivery';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
@@ -555,11 +555,12 @@ function readPendingOrder(): PendingOrder | null {
 
 export default function CartPage() {
   const { slug } = useParams<{ slug: string }>();
+  const cafePath = useCafePath(slug);
   const skin = useSkin();
   const router = useRouter();
   // Retry-from-order does router.replace() onto this page, so the entry behind it
   // is the spent Cashfree checkout. Browser back matches the header back arrow.
-  useBackTo(`/${slug}`);
+  useBackTo(cafePath());
   const { items: heldItems, updateQty, removeItem, total, addItem: addItemRaw, setLineNote, cafeSlug: cartCafe } = useCart();
   const addItem: typeof addItemRaw = (item, cafeSlugArg) => {
     addItemRaw(item, cafeSlugArg);
@@ -1335,7 +1336,7 @@ export default function CartPage() {
       }
 
       const token = data.access_token as string;
-      const orderUrl = `/${slug}/order/${data.public_code ?? data.order_id}?t=${token}`;
+      const orderUrl = cafePath(`/order/${data.public_code ?? data.order_id}?t=${token}`);
       // From here on the order EXISTS server-side. Every failure below is a failure
       // to start paying for a real order, not a failure to place one - so the error
       // banner has to hand the customer a way to that order instead of leaving them
@@ -1392,7 +1393,7 @@ export default function CartPage() {
     return (
       <div style={{ minHeight: '100dvh', background: 'var(--gb-surface)' }}>
         <div style={{ background: '#fff', padding: 'calc(14px + env(safe-area-inset-top)) 18px 16px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '1px solid var(--gb-line)' }}>
-          <button onClick={() => router.push(`/${slug}`)} aria-label="Back" style={{ width: 38, height: 38, borderRadius: '50%', border: '1px solid #EEE5D8', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><MS name="arrow_back" size={22} color="var(--gb-ink)" /></button>
+          <button onClick={() => router.push(cafePath())} aria-label="Back" style={{ width: 38, height: 38, borderRadius: '50%', border: '1px solid #EEE5D8', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><MS name="arrow_back" size={22} color="var(--gb-ink)" /></button>
           <div className="gb-serif" style={{ fontSize: 21, fontWeight: 500 }}>Your order</div>
         </div>
         <div style={{ padding: '48px 32px 70px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
@@ -1411,7 +1412,7 @@ export default function CartPage() {
           </div>
           <div className="gb-serif" style={{ fontSize: 22, fontWeight: 500 }}>Your cart is empty</div>
           <div style={{ fontSize: 13.5, color: 'var(--gb-muted)', fontWeight: 500, maxWidth: 240 }}>Add a few things from the menu and pick a pickup slot.</div>
-          <Link href={`/${slug}`} style={{ background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', borderRadius: 14, padding: '13px 22px', fontSize: 15, fontWeight: 800 }}>Browse the menu</Link>
+          <Link href={cafePath()} style={{ background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', borderRadius: 14, padding: '13px 22px', fontSize: 15, fontWeight: 800 }}>Browse the menu</Link>
         </div>
       </div>
     );
@@ -1437,7 +1438,7 @@ export default function CartPage() {
         {/* The bar stays full-bleed; what is written on it lines up with the columns
             below, so the back arrow isn't stranded in the far corner of a wide screen. */}
         <div className="gb-cart-head" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button onClick={() => router.push(`/${slug}`)} aria-label="Back" style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid #EEE5D8', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><MS name="arrow_back" size={19} color="var(--gb-ink)" /></button>
+          <button onClick={() => router.push(cafePath())} aria-label="Back" style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid #EEE5D8', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><MS name="arrow_back" size={19} color="var(--gb-ink)" /></button>
           <div>
             <div className="gb-serif" style={{ fontSize: 17.5, fontWeight: 500, lineHeight: 1 }}>{cafeName}</div>
             <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 2 }}>{items.length} item{items.length > 1 ? 's' : ''} · {dineInTable ? 'Dine-in' : delivering ? 'Delivery' : 'Pickup'}</div>
@@ -1485,7 +1486,7 @@ export default function CartPage() {
                 setResuming(true);
                 const err = await resumePayment(
                   resumable.orderId, resumable.token,
-                  `/${slug}/order/${resumable.orderId}?t=${resumable.token}`,
+                  cafePath(`/order/${resumable.orderId}?t=${resumable.token}`),
                 );
                 if (err) {
                   // Most likely the webhook landed while they were deciding. Send them
@@ -1579,7 +1580,7 @@ export default function CartPage() {
           );
         })}
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-          <Link href={`/${slug}`} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, border: '1px solid var(--gb-line-3)', borderRadius: 11, padding: '9px 10px', color: 'var(--gb-primary)', fontSize: 12.5, fontWeight: 700 }}>
+          <Link href={cafePath()} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, border: '1px solid var(--gb-line-3)', borderRadius: 11, padding: '9px 10px', color: 'var(--gb-primary)', fontSize: 12.5, fontWeight: 700 }}>
             <MS name="add" size={16} />Add more items
           </Link>
           <button
@@ -1613,7 +1614,7 @@ export default function CartPage() {
                 onClick={() => {
                   if (m === 'dine_in') {
                     // A table is the destination, so ask for it straight away, then land back here.
-                    if (!dineInTable) router.push(`/${slug}/table?next=cart`);
+                    if (!dineInTable) router.push(cafePath(`/table?next=cart`));
                     return;
                   }
                   if (dineInTable) {
@@ -1648,7 +1649,7 @@ export default function CartPage() {
             <MS name="restaurant" size={20} fill color="var(--gb-primary)" />
             <div className="gb-serif" style={{ fontSize: 18, fontWeight: 500, flex: 1 }}>Dine-in · Table {dineInTable}</div>
             <a
-              href={`/${slug}/table`}
+              href={cafePath(`/table`)}
               style={{ flex: 'none', border: '1.5px solid #EEE4D6', background: '#fff', color: '#5A4E42', fontSize: 11.5, fontWeight: 700, padding: '6px 11px', borderRadius: 10 }}
             >
               Change table
@@ -2121,7 +2122,7 @@ export default function CartPage() {
               Your order&apos;s saved, log in to place it.
             </div>
             <Link
-              href={`/login?next=${encodeURIComponent(`/${slug}/cart`)}`}
+              href={`/login?next=${encodeURIComponent(cafePath(`/cart`))}`}
               style={{ display: 'block', marginTop: 18, background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', borderRadius: 14, padding: '13px', fontSize: 15, fontWeight: 800 }}
             >
               Log in

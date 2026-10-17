@@ -99,6 +99,8 @@ const nextConfig: NextConfig = {
       // caching, make the browser revalidate.
       {
         source: '/',
+        // Not on a cafe's own address: there / is the cafe page, which is per visitor.
+        missing: Object.keys(BRAND_HOSTS).map(host => ({ type: 'host' as const, value: host.replace(/\./g, '\\.') })),
         headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate, s-maxage=31536000, stale-while-revalidate=60' }],
       },
       // Defense-in-depth: prevent Google from indexing auth gates and app routes

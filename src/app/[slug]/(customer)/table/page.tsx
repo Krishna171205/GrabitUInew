@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { MS } from '@/components/gb/kit';
 import { markDineInStarted } from '@/lib/dinein';
+import { useCafePath } from '@/lib/skinContext';
 
 // Cafes have no table count in the API yet, so offer a generous grid; the QR on the table is
 // still the source of truth for which table a customer is at.
@@ -12,6 +13,7 @@ const TABLE_COUNT = 20;
 
 export default function TablePickerPage() {
   const { slug } = useParams<{ slug: string }>();
+  const cafePath = useCafePath(slug);
   const router = useRouter();
   const [current, setCurrent] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -31,9 +33,9 @@ export default function TablePickerPage() {
     // menu's Change link: back to the menu for this table.
     if (new URLSearchParams(window.location.search).get('next') === 'cart') {
       try { sessionStorage.setItem('grabbit_table', selected); } catch { /* ignore */ }
-      router.replace(`/${slug}/cart`);
+      router.replace(cafePath(`/cart`));
     } else {
-      router.replace(`/${slug}?table=${selected}`);
+      router.replace(cafePath(`?table=${selected}`));
     }
   }
 
