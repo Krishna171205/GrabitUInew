@@ -30,6 +30,7 @@ import { CafeFindUs } from '@/components/gb/CafeFindUs';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import type { RealCafe } from '@/components/gb/cards';
 import DineInLanding from '@/components/dinein/DineInLanding';
+import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 /** The shared mascot illustration is portrait - cropping it with object-fit: cover lops
  *  off its feet in anything wider than roughly square (the large-list card's photo box,
@@ -295,6 +296,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
   const [showCategoriesSheet, setShowCategoriesSheet] = useState(false);
+  useBodyScrollLock(showCategoriesSheet);
   const categoriesGridRef = useRef<HTMLDivElement>(null);
   const [categoriesScrollable, setCategoriesScrollable] = useState(false);
   const [customizeItem, setCustomizeItem] = useState<GrabbitMenuItem | null>(null);
@@ -829,7 +831,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
         // slide-up-from-bottom is for the Filters/subcategory sheets) - the reference
         // floats this one mid-screen with margin and rounded corners on every side.
         <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'rgba(20,12,8,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={() => setShowCategoriesSheet(false)}>
-          <div className="gb-glass-sheet" style={{ borderRadius: 24, width: '100%', maxWidth: 420, maxHeight: '80vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+          <div className="gb-glass-sheet" style={{ borderRadius: 24, width: '100%', maxWidth: 420, maxHeight: 'min(80dvh, calc(100dvh - 48px))', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 20px 16px' }}>
               <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--gb-text)' }}>Categories</span>
               <button onClick={() => setShowCategoriesSheet(false)} aria-label="Close" style={{ width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'var(--gb-line-2)', display: 'grid', placeItems: 'center', cursor: 'pointer', flex: 'none' }}>
@@ -858,7 +860,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                 const el = e.currentTarget;
                 setCategoriesScrollable(el.scrollHeight - el.scrollTop - el.clientHeight > 8);
               }}
-              style={{ overflowY: 'auto', padding: '0 20px calc(20px + env(safe-area-inset-bottom))', display: 'flex', flexWrap: 'wrap', gap: 14, alignContent: 'flex-start', flex: 1, minHeight: 0 }}
+              style={{ overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 20px calc(20px + env(safe-area-inset-bottom))', display: 'flex', flexWrap: 'wrap', gap: 14, alignContent: 'flex-start', flex: 1, minHeight: 0 }}
             >
               {allSubcats.map(name => {
                 const thumbItem = subcatThumb(name);

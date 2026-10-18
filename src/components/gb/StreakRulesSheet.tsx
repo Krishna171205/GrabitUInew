@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MS } from '@/components/gb/kit';
 import type { StreakView } from '@/types/grabbit';
+import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 /**
  * What a streak is, how it survives a miss, and what it earns.
@@ -59,14 +60,9 @@ export function StreakRulesSheet({ streak, onClose }: { streak: StreakView | nul
     setMounted(true);
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
-    // The page behind a sheet should not scroll with it.
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
-    };
+    return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  useBodyScrollLock();
 
   if (!mounted) return null;
 

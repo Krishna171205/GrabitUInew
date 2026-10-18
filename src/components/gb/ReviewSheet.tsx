@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { MS } from '@/components/gb/kit';
+import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 /**
  * Uber-style post-order review. After a customer's order is completed and handed
@@ -104,10 +105,7 @@ export function ReviewSheet({ pending, cafeName, onClose, onReviewed }: {
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackSent, setFeedbackSent] = useState(false);
 
-  useEffect(() => {
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = ''; };
-  }, []);
+  useBodyScrollLock();
 
   const itemsLabel = useMemo(
     () => pending.items.map((i) => (i.quantity > 1 ? `${i.name} ×${i.quantity}` : i.name)).join(', ') || 'Pickup order',

@@ -10,6 +10,7 @@ import type { RealCafe } from '@/components/gb/cards';
 import { rankOutlets, type LatLng } from '@/components/gb/brand-group';
 import { cafeCoords, distanceKm } from '@/components/gb/maps';
 import { openStatusLabel } from '@/lib/utils';
+import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 const FIRST = 5;
 
@@ -33,13 +34,9 @@ export function OutletSheet({
     setMounted(true);
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
-    };
+    return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  useBodyScrollLock();
 
   // Focus moves into the dialog once the portal exists, and back to the opener on close.
   useEffect(() => {
