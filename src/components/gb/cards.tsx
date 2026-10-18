@@ -128,11 +128,11 @@ export function RealCafeCard({
   const subLine = subLineOverride ?? area;
 
   return (
-    <Link href={`/${cafe.slug}`} className="block transition-all duration-300 ease-out" style={{ textDecoration: 'none' }}>
+    <Link href={`/${cafe.slug}`} className="block h-full transition-all duration-300 ease-out" style={{ textDecoration: 'none' }}>
       <div
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className={`rounded-[20px] overflow-hidden border cursor-pointer transition-all duration-300 ease-out group ${
+        className={`h-full flex flex-col rounded-[20px] overflow-hidden border cursor-pointer transition-all duration-300 ease-out group ${
           isSelected ? 'ring-2 ring-[#0055D4] border-transparent shadow-lg' : 'border-black/[0.06]'
         }`}
         style={{
@@ -214,7 +214,7 @@ export function RealCafeCard({
         </div>
 
         {/* Card Body */}
-        <div className="p-2.5 sm:p-3 flex flex-col gap-0.5">
+        <div className="p-2.5 sm:p-3 flex flex-col gap-0.5 flex-1">
           <h3 className="text-[18px] sm:text-[20px] font-bold text-[#0F172A] tracking-tight leading-snug group-hover:text-[#0055D4] transition-colors" style={{ fontFamily: 'var(--font-ui)' }}>
             {titleOverride ?? cafe.name}
           </h3>
@@ -230,7 +230,7 @@ export function RealCafeCard({
           {footerChip}
 
           {/* Interactive CTA Footnote */}
-          <div className="mt-0 pt-0 border-t border-slate-100 flex items-center justify-between">
+          <div className="mt-auto pt-0 border-t border-slate-100 flex items-center justify-between">
             <span className="text-[11px] font-bold tracking-wider uppercase text-[#64748B]">
               {open ? 'Available for pickup' : 'Opens tomorrow'}
             </span>
@@ -276,7 +276,7 @@ export function ComingSoonCafeCard({ name, area, coverUrl, coverHeight = 220 }: 
   return (
     <div
       aria-label={`${name}, coming soon`}
-      style={{ background: 'var(--gb-card)', border: `1px solid ${CARD_BORDER}`, borderRadius: 'var(--gb-r-lg)', overflow: 'hidden', marginTop: 16, boxShadow: CARD_SHADOW }}
+      style={{ background: 'var(--gb-card)', border: `1px solid ${CARD_BORDER}`, borderRadius: 'var(--gb-r-lg)', overflow: 'hidden', marginTop: 16, boxShadow: CARD_SHADOW, height: '100%' }}
     >
       <div style={{ position: 'relative', height: coverHeight, background: 'linear-gradient(135deg, var(--gb-primary) 0%, #7A2E17 100%)', display: 'grid', placeItems: 'center', overflow: 'hidden', filter: 'grayscale(.4)' }}>
         {coverUrl ? (
