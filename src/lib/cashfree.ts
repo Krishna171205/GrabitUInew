@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
+import { launchRazorpayCheckout, type RazorpaySession } from '@/lib/razorpay';
 
 /**
  * sessionStorage key for the order the customer last tried to pay for. Read by the
@@ -15,6 +16,44 @@ export type CashfreeSession = {
   payment_session_id: string;
   cashfree_order_id: string;
 };
+
+/**
+ * What the backend returns for a placed order: exactly one gateway session is set.
+ * Which gateway collects is a server-side switch, so the client follows whichever
+ * session arrives rather than deciding itself.
+ */
+export type PaymentSessions = {
+  cashfree?: CashfreeSession | null;
+  razorpay?: RazorpaySession | null;
+};
+
+/** Hands off to whichever gateway the backend created a session for. */
+export async function launchPayment(
+  sessions: PaymentSessions,
+  returnPath: string,
+  orderId: number,
+): Promise<string | null> {
+  if (sessions.razorpay) return launchRazorpayCheckout(sessions.razorpay, returnPath, orderId);
+  if (sessions.cashfree) return launchCashfreeCheckout(sessions.cashfree, returnPath, orderId);
+  return 'Online payment is temporarily unavailable. Please try again in a moment.';
+}
+
+/**
+ * Maps the POST /orders/{id}/payment-session body to sessions. A Cashfree body is the
+ * old CashfreeSession shape unchanged (plus gateway); a Razorpay body carries razorpay_*.
+ */
+export function sessionsFromRetry(data: Record<string, unknown>): PaymentSessions {
+  if (data.gateway === 'razorpay') {
+    return {
+      razorpay: {
+        razorpay_order_id: String(data.razorpay_order_id),
+        key_id: String(data.key_id),
+        amount_paise: Number(data.amount_paise),
+      },
+    };
+  }
+  return { cashfree: data as unknown as CashfreeSession };
+}
 
 /** Loaded once per document; the SDK is a singleton on window. */
 function loadSdk(): Promise<void> {
@@ -110,5 +149,5 @@ export async function resumePayment(
     // paid order rather than a failure.
     return data?.error || 'Could not restart the payment. Please try again.';
   }
-  return launchCashfreeCheckout(data as CashfreeSession, returnPath, orderId);
+  return launchPayment(sessionsFromRetry(data), returnPath, orderId);
 }

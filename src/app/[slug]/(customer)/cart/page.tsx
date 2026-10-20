@@ -29,7 +29,7 @@ import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import GrabbitCup3D from '@/components/cup3d/GrabbitCup3D';
 import type { LoyaltyBalance } from '@/lib/loyalty';
 import { rememberDineInTable } from '@/lib/dinein';
-import { launchCashfreeCheckout, resumePayment, PENDING_ORDER_KEY, type CashfreeSession } from '@/lib/cashfree';
+import { launchPayment, resumePayment, PENDING_ORDER_KEY, type PaymentSessions } from '@/lib/cashfree';
 
 interface SlotsData { slots: GrabbitAvailableSlot[]; label: string | null; }
 
@@ -591,7 +591,7 @@ export default function CartPage() {
   // Only known when the pre-flight status check below catches it - the order-creation
   // CAFE_OFFLINE path (further down) has no timer info to offer, so this stays null there.
   const [offlineReopensAt, setOfflineReopensAt] = useState<string | null>(null);
-  const [pendingCashfree, setPendingCashfree] = useState<{ data: { order_id: number; payable: number | null; cashfree: { env: string; payment_session_id: string; cashfree_order_id: string } }; orderUrl: string } | null>(null);
+  const [pendingCashfree, setPendingCashfree] = useState<{ data: { order_id: number; payable: number | null } & PaymentSessions; orderUrl: string } | null>(null);
   // Set the moment an order row exists server-side, so a payment step that then
   // fails can point the customer AT that order rather than stranding them on the
   // cart. Cleared when a fresh attempt starts.
@@ -1220,11 +1220,12 @@ export default function CartPage() {
     await createOrder();
   }
 
-  // Loads and launches the Cashfree SDK for an already-created order. Split out
+  // Loads and launches the payment SDK (Cashfree or Razorpay, whichever the server
+  // created a session for) for an already-created order. Split out
   // of createOrder so the price-mismatch confirmation below can call it after
   // the customer explicitly agrees to the server-corrected total.
-  async function launchCashfree(data: { order_id: number; cashfree: CashfreeSession }, orderUrl: string) {
-    const err = await launchCashfreeCheckout(data.cashfree, orderUrl, data.order_id);
+  async function launchCashfree(data: { order_id: number } & PaymentSessions, orderUrl: string) {
+    const err = await launchPayment(data, orderUrl, data.order_id);
     // A non-null error means the browser never left this page (SDK or network failure
     // before navigation). Payment success or failure is decided server-side, never here.
     // Sentry reporting for this lives in @/lib/cashfree, so the cart's first attempt
@@ -1356,7 +1357,7 @@ export default function CartPage() {
       // Online: Cashfree order creation is non-fatal server-side (the order is
       // already placed) - a null session here means the online-payment step itself
       // is down, not that the whole order failed.
-      if (!data.cashfree) {
+      if (!data.cashfree && !data.razorpay) {
         throw new Error('Online payment is temporarily unavailable. Please try again in a moment.');
       }
 
