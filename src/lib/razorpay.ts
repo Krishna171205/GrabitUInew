@@ -1,4 +1,6 @@
 import * as Sentry from '@sentry/nextjs';
+import { brandSlugForHost } from '@/lib/cafeSkin';
+import { SITE_NAME } from '@/lib/seo';
 
 /**
  * Razorpay session for one order. Matches CreateOrderResponse.RazorpayData on the
@@ -9,6 +11,14 @@ export type RazorpaySession = {
   key_id: string;
   amount_paise: number;
 };
+
+/** Checkout chrome: always the site name; the cafe's green on its brand host, Grabit blue elsewhere. */
+function checkoutBrand(): { name: string; color: string } {
+  return {
+    name: SITE_NAME,
+    color: brandSlugForHost(window.location.host) === 'the-naked-bowl' ? '#33603F' : '#0055D4',
+  };
+}
 
 /** Loaded once per document; Checkout is a constructor on window. */
 function loadSdk(): Promise<void> {
@@ -45,13 +55,14 @@ export async function launchRazorpayCheckout(
     return 'Could not reach the payment provider. Please check your connection and try again.';
   }
 
+  const brand = checkoutBrand();
   return new Promise<string | null>((resolve) => {
     // @ts-ignore - injected on window by the SDK script above
     const rzp = new window.Razorpay({
       key: session.key_id,
       order_id: session.razorpay_order_id,
-      name: 'Grabit',
-      theme: { color: '#FFB100' },
+      name: brand.name,
+      theme: { color: brand.color },
       handler: () => {
         window.location.assign(`${window.location.origin}${returnPath}`);
         resolve(null);
