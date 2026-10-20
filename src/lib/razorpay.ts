@@ -20,6 +20,18 @@ function checkoutBrand(): { name: string; color: string } {
   };
 }
 
+/** Logged-in customer's name and phone so Checkout skips its contact step. Best effort: a miss just means Checkout asks. */
+async function customerPrefill(): Promise<{ name?: string; contact?: string }> {
+  try {
+    const res = await fetch('/api/proxy/grabit/auth/me', { headers: { 'x-grabbit-actor': 'customer' } });
+    if (!res.ok) return {};
+    const me = await res.json();
+    return { name: me.name || undefined, contact: me.phone || undefined };
+  } catch {
+    return {};
+  }
+}
+
 /** Loaded once per document; Checkout is a constructor on window. */
 function loadSdk(): Promise<void> {
   return new Promise<void>((resolve, reject) => {
@@ -56,6 +68,7 @@ export async function launchRazorpayCheckout(
   }
 
   const brand = checkoutBrand();
+  const prefill = await customerPrefill();
   return new Promise<string | null>((resolve) => {
     // @ts-ignore - injected on window by the SDK script above
     const rzp = new window.Razorpay({
@@ -63,6 +76,7 @@ export async function launchRazorpayCheckout(
       order_id: session.razorpay_order_id,
       name: brand.name,
       theme: { color: brand.color },
+      prefill,
       handler: () => {
         window.location.assign(`${window.location.origin}${returnPath}`);
         resolve(null);
