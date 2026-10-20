@@ -77,6 +77,22 @@ export async function launchRazorpayCheckout(
       name: brand.name,
       theme: { color: brand.color },
       prefill,
+      // No saved-customer shortcut: it collapses Checkout to one preferred UPI app
+      // (Google Pay) behind "More Options". Show every method, in our order.
+      remember_customer: false,
+      config: {
+        display: {
+          blocks: {
+            upi: { name: 'UPI', instruments: [{ method: 'upi' }] },
+            card: { name: 'Cards', instruments: [{ method: 'card' }] },
+            netbanking: { name: 'Netbanking', instruments: [{ method: 'netbanking' }] },
+            wallet: { name: 'Wallets', instruments: [{ method: 'wallet' }] },
+            paylater: { name: 'Pay Later', instruments: [{ method: 'paylater' }] },
+          },
+          sequence: ['block.upi', 'block.card', 'block.netbanking', 'block.wallet', 'block.paylater'],
+          preferences: { show_default_blocks: false },
+        },
+      },
       handler: () => {
         window.location.assign(`${window.location.origin}${returnPath}`);
         resolve(null);
