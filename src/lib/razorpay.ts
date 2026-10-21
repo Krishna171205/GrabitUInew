@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
-import { brandSlugForHost } from '@/lib/cafeSkin';
+import { brandSlugForHost, BRAND_LOGIN } from '@/lib/cafeSkin';
 import { SITE_NAME } from '@/lib/seo';
 
 /**
@@ -12,11 +12,14 @@ export type RazorpaySession = {
   amount_paise: number;
 };
 
-/** Checkout chrome: always the site name; the cafe's green on its brand host, Grabit blue elsewhere. */
-function checkoutBrand(): { name: string; color: string } {
+/** Checkout chrome: the cafe's own name, logo and green on its brand host; Grabit's name, icon and blue elsewhere. */
+function checkoutBrand(): { name: string; color: string; image: string } {
+  const slug = brandSlugForHost(window.location.host);
+  const cafe = slug ? BRAND_LOGIN[slug] : null;
   return {
-    name: SITE_NAME,
-    color: brandSlugForHost(window.location.host) === 'the-naked-bowl' ? '#33603F' : '#0055D4',
+    name: cafe?.name ?? SITE_NAME,
+    color: slug === 'the-naked-bowl' ? '#33603F' : '#0055D4',
+    image: `${window.location.origin}${cafe?.logo ?? '/icons/icon-512.png'}`,
   };
 }
 
@@ -75,6 +78,8 @@ export async function launchRazorpayCheckout(
       key: session.key_id,
       order_id: session.razorpay_order_id,
       name: brand.name,
+      image: brand.image,
+      description: `Order #${orderId}`,
       theme: { color: brand.color },
       prefill,
       // No saved-customer shortcut: it collapses Checkout to one preferred UPI app
