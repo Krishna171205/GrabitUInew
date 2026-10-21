@@ -259,10 +259,8 @@ export function RealCafeCard({
 // An entry here MUST be removed in the same breath as the cafe going live, because
 // nothing dedupes the two lists: the API starts returning the cafe and the placeholder
 // keeps rendering, so the storefront shows it twice, once orderable and once as
-// "Coming soon". The Hims Cafe sat here until it went live on Grabit.
-export const COMING_SOON_CAFES: { name: string; area: string; coverUrl?: string }[] = [
-  { name: 'Know Your Coffee', area: 'DC Chowk, Rohini', coverUrl: '/cafes/kyc-cover.jpg' },
-];
+// "Coming soon". The Hims Cafe and Know Your Coffee sat here until they were listed on Grabit.
+export const COMING_SOON_CAFES: { name: string; area: string; coverUrl?: string }[] = [];
 
 // Same shape as RealCafeCard - same border, same cover height, same name/area row -
 // so it reads as one more card in the row, not a different kind of tile. The only
