@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -826,11 +827,15 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
           item in it, same source as the circle rail), same "tap to browse the whole
           catalogue" affordance as tapping any one circle in that rail - just all of them
           at once, for a menu with more categories than fit in the rail's visible width. */}
-      {showCategoriesSheet && (
+      {showCategoriesSheet && createPortal(
         // Centered dialog, not the usual bottom sheet (gb-sheet-in/gb-scrim-in's own
         // slide-up-from-bottom is for the Filters/subcategory sheets) - the reference
         // floats this one mid-screen with margin and rounded corners on every side.
-        <div style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'rgba(20,12,8,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={() => setShowCategoriesSheet(false)}>
+        // Portaled to body: this block lives inside the sticky header (transform) and the
+        // closed-cafe grayscale wrapper (filter), and either makes position:fixed pin to
+        // that box instead of the viewport, so the dialog hid/clipped with the header.
+        // The portal lands outside .gb-app, so the palette class and skin are set here.
+        <div className="gb-app" data-cafe={skin} style={{ position: 'fixed', inset: 0, zIndex: 55, background: 'rgba(20,12,8,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={() => setShowCategoriesSheet(false)}>
           <div className="gb-glass-sheet" style={{ borderRadius: 24, width: '100%', maxWidth: 420, maxHeight: 'min(80dvh, calc(100dvh - 48px))', display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative' }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 20px 16px' }}>
               <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--gb-text)' }}>Categories</span>
@@ -883,7 +888,8 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Subcategory rail: a circular thumbnail (first available item's photo in it)
