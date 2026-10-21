@@ -103,6 +103,10 @@ export async function launchRazorpayCheckout(
         resolve(null);
       },
       modal: {
+        // Checkout's default pushes its own history entries and, on exit, pops back through
+        // them and past this page (to the Grabbit home, cart state and all). Handle the
+        // arrow inside the modal only, so exiting just closes it and leaves the cart as is.
+        handleback: false,
         ondismiss: () => resolve('Payment was not completed. Please try again.'),
       },
     });
