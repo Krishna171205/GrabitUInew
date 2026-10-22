@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
+import { upstreamPath } from '@/lib/upstream-path';
 
 // Long-lived SSE passthrough: allow the max function duration so the stream is not
 // cut mid-connection. When it does end, the client's EventSource reconnects and we
@@ -12,7 +13,8 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ orderId: string }> },
 ) {
-  const { orderId } = await params;
+  const orderId = upstreamPath([(await params).orderId]);
+  if (orderId === null) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   // Prefer the httpOnly cookie; fall back to the per-order access token in ?t=
   // so magic-link visitors (token in URL, no cookie) also get the live stream
   // (matches how the order REST refetch authenticates). EventSource can't send

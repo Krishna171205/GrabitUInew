@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
+import { upstreamPath } from '@/lib/upstream-path';
 
 // Long-lived SSE passthrough: allow the max function duration so the stream is not
 // cut mid-connection. When it does end, the client's EventSource reconnects and we
@@ -12,7 +13,8 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ cafeId: string }> },
 ) {
-  const { cafeId } = await params;
+  const cafeId = upstreamPath([(await params).cafeId]);
+  if (cafeId === null) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const token = (await cookies()).get('grabbit_staff_token')?.value;
   if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 

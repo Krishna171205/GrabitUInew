@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { upstreamPath } from '@/lib/upstream-path';
 
 // Long-lived SSE passthrough for cafe-config changes (delivery/COD toggles, Omega
 // menu-push). Public, unlike the order streams: a storefront visitor has no session
@@ -13,7 +14,8 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ) {
-  const { slug } = await params;
+  const slug = upstreamPath([(await params).slug]);
+  if (slug === null) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   const headers: Record<string, string> = { Accept: 'text/event-stream' };
   const lastEventId = req.headers.get('last-event-id');

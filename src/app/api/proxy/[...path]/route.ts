@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
+import { upstreamPath } from '@/lib/upstream-path';
 
 // Only allow proxying to grabit/* routes, prevents this proxy from reaching
 // Gradient 365 portals, admin routes, or any non-grabit Express endpoints.
@@ -8,7 +9,8 @@ function isPathAllowed(pathParts: string[]): boolean {
 }
 
 async function proxyRequest(req: NextRequest, pathParts: string[], method: string) {
-  if (!isPathAllowed(pathParts)) {
+  const path = upstreamPath(pathParts);
+  if (!isPathAllowed(pathParts) || path === null) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
@@ -21,7 +23,7 @@ async function proxyRequest(req: NextRequest, pathParts: string[], method: strin
   const asCustomer = req.headers.get('x-grabbit-actor') === 'customer';
   const token = asCustomer ? customerToken : (staffToken || customerToken);
 
-  const url = `${process.env.NEXT_PUBLIC_API_URL}/api/${pathParts.join('/')}${req.nextUrl.search}`;
+  const url = `${process.env.NEXT_PUBLIC_API_URL}/api/${path}${req.nextUrl.search}`;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
