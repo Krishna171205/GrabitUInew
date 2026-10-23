@@ -105,6 +105,9 @@ interface Props {
 export default function MenuClient({ slug, cafeList, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders, initialReopensAt = null }: Props) {
   const skin = useSkin();
   const cafePath = useCafePath(slug);
+  // On the cafe's own address there is no Grabbit home to go back to (/home redirects to the cafe
+  // page), and the home is where profile/orders live, so show a profile icon instead of Back.
+  const ownAddress = !!skin && skin === slug;
   const [favIds, setFavIds] = useState<Set<number>>(new Set(favorites.map(f => f.menu_item_id)));
 
   // A staff member marking an item out of stock (or back in) mid-browse had no way to
@@ -698,9 +701,15 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             this one only covers the hero itself, since a fixed copy here used to float
             over whatever scrolled underneath it, at one point overlapping the filter
             row closely enough to read as one confused control. */}
-        <button onClick={() => router.push('/home')} aria-label="Back" className="gb-glass gb-press" style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', left: 18, width: 38, height: 38, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-          <MS name="arrow_back" size={22} color="var(--gb-ink)" />
-        </button>
+        {ownAddress ? (
+          <Link href={cafePath('/profile')} aria-label="My profile" className="gb-glass gb-press" style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', right: 18, width: 38, height: 38, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+            <MS name="person" size={22} color="var(--gb-ink)" />
+          </Link>
+        ) : (
+          <button onClick={() => router.push('/home')} aria-label="Back" className="gb-glass gb-press" style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', left: 18, width: 38, height: 38, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+            <MS name="arrow_back" size={22} color="var(--gb-ink)" />
+          </button>
+        )}
         <div style={{ position: 'absolute', bottom: 18, left: 20, right: 20, color: '#fff' }}>
           <div className="gb-serif" style={{ fontSize: 30, fontWeight: 500, lineHeight: 1.05 }}>{outlets.enabled && outlets.current?.brand_name ? outlets.current.brand_name : cafe.name}</div>
           {outlets.enabled && (
@@ -805,9 +814,11 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
         ) : (
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-              <button onClick={() => router.push('/home')} aria-label="Back" style={{ flex: 'none', width: 38, height: 38, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-                <MS name="arrow_back" size={19} color="var(--gb-ink)" />
-              </button>
+              {!ownAddress && (
+                <button onClick={() => router.push('/home')} aria-label="Back" style={{ flex: 'none', width: 38, height: 38, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                  <MS name="arrow_back" size={19} color="var(--gb-ink)" />
+                </button>
+              )}
               <button type="button" onClick={() => setShowCategoriesSheet(true)} style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
                 <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--gb-text)' }}>Explore items</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 14, fontWeight: 700, color: 'var(--gb-primary)', marginTop: 2 }}>
@@ -816,9 +827,16 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                 </div>
               </button>
             </div>
-            <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search this menu" style={{ flex: 'none', width: 40, height: 40, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer', boxShadow: 'var(--gb-elev-1)' }}>
-              <MS name="search" size={20} color="var(--gb-primary)" />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>
+              {ownAddress && (
+                <Link href={cafePath('/profile')} aria-label="My profile" style={{ width: 40, height: 40, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'grid', placeItems: 'center', boxShadow: 'var(--gb-elev-1)' }}>
+                  <MS name="person" size={20} color="var(--gb-primary)" />
+                </Link>
+              )}
+              <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search this menu" style={{ width: 40, height: 40, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer', boxShadow: 'var(--gb-elev-1)' }}>
+                <MS name="search" size={20} color="var(--gb-primary)" />
+              </button>
+            </div>
           </div>
         )}
       </div>
