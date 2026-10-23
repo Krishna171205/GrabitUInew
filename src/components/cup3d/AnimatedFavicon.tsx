@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { BRAND_FAVICON, brandSlugForHost } from '@/lib/cafeSkin';
 import GrabbitCup3D from './GrabbitCup3D';
 
 // Sampling the WebGL canvas into the tab icon a few times a second reads as a
@@ -13,8 +14,29 @@ const CAPTURE_MS = 130;
  */
 export default function AnimatedFavicon() {
   const hostRef = useRef<HTMLDivElement>(null);
+  // On a cafe's own address the tab shows that cafe's icon, not the Grabbit cup.
+  const [brandIcon, setBrandIcon] = useState<{ svg: string; png: string } | null>(null);
 
   useEffect(() => {
+    const slug = brandSlugForHost(window.location.host);
+    const icon = slug ? BRAND_FAVICON[slug] : undefined;
+    if (!icon) return;
+    setBrandIcon(icon);
+    // Next swaps in a fresh <link rel="icon"> on route changes, so keep re-applying ours.
+    const apply = () => {
+      document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((l) => {
+        const href = l.rel === 'icon' && l.type === 'image/svg+xml' ? icon.svg : icon.png;
+        if (l.getAttribute('href') !== href) { l.type = href === icon.svg ? 'image/svg+xml' : 'image/png'; l.removeAttribute('sizes'); l.href = href; }
+      });
+    };
+    apply();
+    const mo = new MutationObserver(apply);
+    mo.observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+    return () => mo.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (brandIcon) return; // cup is not rendered on a cafe's own address
     let cancelled = false;
     let findCanvasFrame: number;
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -58,8 +80,9 @@ export default function AnimatedFavicon() {
       cancelAnimationFrame(findCanvasFrame);
       if (timer) clearInterval(timer);
     };
-  }, []);
+  }, [brandIcon]);
 
+  if (brandIcon) return null;
   return (
     <div
       ref={hostRef}

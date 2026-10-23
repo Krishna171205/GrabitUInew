@@ -33,15 +33,23 @@ const TABS = [
   { href: '/profile', icon: 'person', label: 'Profile' },
 ] as const;
 
-export function BottomNav() {
+/** On a cafe's own address Home/Explore (the Grabbit-wide screens) are replaced by the cafe's menu. */
+const BRAND_TABS = [
+  { href: '/', icon: 'restaurant_menu', label: 'Menu' },
+  { href: '/orders', icon: 'receipt_long', label: 'Orders' },
+  { href: '/profile', icon: 'person', label: 'Profile' },
+] as const;
+
+export function BottomNav({ brand = false }: { brand?: boolean }) {
   const pathname = usePathname();
+  const TABS_ = brand ? BRAND_TABS : TABS;
   return (
     <nav
       className="gb-bottomnav gb-glass"
       style={{ padding: '11px 14px calc(26px + env(safe-area-inset-bottom))' }}
     >
-      {TABS.map((t) => {
-        const active = pathname === t.href || pathname.startsWith(t.href + '/');
+      {TABS_.map((t) => {
+        const active = t.href === '/' ? pathname === '/' : pathname === t.href || pathname.startsWith(t.href + '/');
         const color = active ? 'var(--gb-primary)' : 'var(--gb-nav-inactive)';
         return (
           <Link

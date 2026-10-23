@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { MS, TopBar, NavSpacer } from '@/components/gb/kit';
 import { offerHeadline, offerTerms, type GrabbitOffer } from '@/components/gb/offers';
 import type { RealCafe } from '@/components/gb/cards';
+import { useSkin } from '@/lib/skinContext';
 
 interface CafeOffers { cafe: RealCafe; offers: GrabbitOffer[] }
 
@@ -39,6 +40,7 @@ function OfferCard({ offer, cafe }: { offer: GrabbitOffer; cafe: RealCafe }) {
 }
 
 export default function OffersPage() {
+  const skin = useSkin(); // a cafe's own address shows only that cafe's offers
   const [groups, setGroups] = useState<CafeOffers[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -47,9 +49,10 @@ export default function OffersPage() {
     fetch('/api/proxy/grabit/cafes')
       .then((r) => (r.ok ? r.json() : []))
       .then((cafes: RealCafe[]) => Promise.all(
+        (skin ? cafes.filter((c) => c.slug === skin) : cafes).
         // One call per cafe: the offers API is per-slug and there are a handful of
         // cafes. Worth a single cross-cafe endpoint if that list ever gets long.
-        cafes.map((cafe) =>
+        map((cafe) =>
           fetch(`/api/proxy/grabit/offers/${cafe.slug}`)
             .then((r) => (r.ok ? r.json() : []))
             .then((offers: GrabbitOffer[]) => ({ cafe, offers }))
@@ -58,7 +61,7 @@ export default function OffersPage() {
       .then((all: CafeOffers[]) => setGroups(all.filter((g) => g.offers.length > 0)))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [skin]);
 
   const total = groups.reduce((n, g) => n + g.offers.length, 0);
 

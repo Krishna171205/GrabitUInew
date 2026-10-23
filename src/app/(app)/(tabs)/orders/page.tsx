@@ -8,6 +8,7 @@ import { isRealOrder, isAwaitingPayment } from '@/components/gb/orders';
 import type { RealCafe } from '@/components/gb/cards';
 import { useCart } from '@/store/cart';
 import { apiJsonOr } from '@/lib/api';
+import { useSkin } from '@/lib/skinContext';
 
 interface OrderItem {
   id: number; menu_item_id: number; menu_item_name: string; quantity: number; unit_price: number;
@@ -278,6 +279,7 @@ function OrderRow({ o, cafeName, cafeSlug, cafeLogo }: { o: Order; cafeName: str
 }
 
 export default function OrdersPage() {
+  const skin = useSkin();
   const [tab, setTab] = useState<'active' | 'past'>('active');
   const [query, setQuery] = useState('');
   const [orders, setOrders] = useState<Order[]>([]);
@@ -300,11 +302,13 @@ export default function OrdersPage() {
   }, []);
 
   const cafeById = new Map(cafes.map((c) => [c.id, c]));
-  const realOrders = orders.filter(isRealOrder);
+  // A cafe's own address shows only that cafe's orders.
+  const skinCafeId = skin ? cafes.find((c) => c.slug === skin)?.id : undefined;
+  const realOrders = orders.filter((o) => isRealOrder(o) && (!skin || o.cafe_id === skinCafeId));
   // Unpaid checkouts are not history, but they are the customer's only route back
   // to the order screen that explains a declined payment - so they lead Active,
   // newest first, rather than being filtered out of the app entirely.
-  const awaitingPayment = orders.filter(isAwaitingPayment);
+  const awaitingPayment = orders.filter((o) => isAwaitingPayment(o) && (!skin || o.cafe_id === skinCafeId));
   const active = [...awaitingPayment, ...realOrders.filter(isActive)];
   const past = realOrders.filter((o) => !isActive(o));
   const q = query.trim().toLowerCase();

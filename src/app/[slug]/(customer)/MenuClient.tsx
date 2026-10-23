@@ -702,7 +702,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             over whatever scrolled underneath it, at one point overlapping the filter
             row closely enough to read as one confused control. */}
         {ownAddress ? (
-          <Link href={cafePath('/profile')} aria-label="My profile" className="gb-glass gb-press" style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', right: 18, width: 38, height: 38, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+          <Link href={isLoggedIn ? cafePath('/profile') : `/login?next=${encodeURIComponent(cafePath('/profile'))}`} aria-label="My profile" className="gb-glass gb-press" style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', right: 18, width: 38, height: 38, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
             <MS name="person" size={22} color="var(--gb-ink)" />
           </Link>
         ) : (
@@ -828,11 +828,6 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
               </button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>
-              {ownAddress && (
-                <Link href={cafePath('/profile')} aria-label="My profile" style={{ width: 40, height: 40, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'grid', placeItems: 'center', boxShadow: 'var(--gb-elev-1)' }}>
-                  <MS name="person" size={20} color="var(--gb-primary)" />
-                </Link>
-              )}
               <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search this menu" style={{ width: 40, height: 40, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer', boxShadow: 'var(--gb-elev-1)' }}>
                 <MS name="search" size={20} color="var(--gb-primary)" />
               </button>

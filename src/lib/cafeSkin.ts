@@ -20,6 +20,11 @@ export function brandSlugForHost(host: string | null | undefined): string | null
   return (name && BRAND_HOSTS[name]) || null;
 }
 
+/** Tab / home-screen icon for a cafe's own address (replaces the Grabbit cup). */
+export const BRAND_FAVICON: Record<string, { svg: string; png: string }> = {
+  'the-naked-bowl': { svg: '/cafes/the-naked-bowl-favicon.svg', png: '/cafes/the-naked-bowl-favicon.png' },
+};
+
 /** Banner art, keyed by slug. Replaces the cover the cafe uploaded. */
 export const COVER_ART: Record<string, string> = {
   // Their own collage, with the cream background recoloured to brand green.
@@ -65,12 +70,16 @@ export const BRAND_LOGIN: Record<string, { name: string; logo: string; tagline: 
 // Paths a cafe's own address may serve besides the cafe itself: sign-in, the legal pages the
 // sign-in screen links to, and the app's own plumbing. Everything else (the Grabbit home,
 // other cafes, the marketplace tabs) belongs to the main site and is sent back to the cafe.
-const BRAND_SHARED_PATHS = ['/login', '/complete-profile', '/terms', '/privacy', '/refunds'];
+const BRAND_SHARED_PATHS = [
+  '/login', '/complete-profile', '/terms', '/privacy', '/refunds',
+  // The customer's account pages (not the cafe's): served as they are, in the cafe's skin.
+  '/profile', '/orders', '/favourites', '/addresses', '/offers', '/support', '/notifications', '/settings', '/coins',
+];
 
 // The customer pages under /<slug>/. On a cafe's own address they are reached without the cafe
 // name (/cart, not /the-naked-bowl/cart): the address already says whose it is. Staff pages
 // (manage) and the retired wallet stay on the main site, where their own checks apply.
-const BRAND_CAFE_ROUTES = ['cart', 'order', 'table', 'profile', 'dues'];
+const BRAND_CAFE_ROUTES = ['cart', 'order', 'table', 'dues'];
 
 export type BrandRoute =
   | { action: 'pass' }
@@ -88,6 +97,7 @@ export function brandRoute(pathname: string, brand: string): BrandRoute {
   if (pathname === prefix) return { action: 'redirect', to: '/', keepSearch: true };
   if (pathname.startsWith(`${prefix}/`)) {
     const rest = pathname.slice(prefix.length);
+    if (first(rest) === 'profile') return { action: 'redirect', to: '/profile', keepSearch: true };
     return BRAND_CAFE_ROUTES.includes(first(rest))
       ? { action: 'redirect', to: rest, keepSearch: true }
       : home();

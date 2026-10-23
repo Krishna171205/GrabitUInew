@@ -11,9 +11,10 @@ import { StreakCard } from '@/components/gb/StreakCard';
 import type { RealCafe } from '@/components/gb/cards';
 import type { StreakView } from '@/types/grabbit';
 import { apiJsonOr } from '@/lib/api';
+import { useSkin } from '@/lib/skinContext';
 
 interface Me { customerId: number; name: string | null; email: string | null; phone: string; avatar_url: string | null; }
-interface OrderView { status: string; payment_method: string; payment_status: string; total_amount: number; created_at: string; }
+interface OrderView { status: string; payment_method: string; payment_status: string; total_amount: number; created_at: string; cafe_id?: number; }
 
 /**
  * Index of the local calendar week (Monday to Sunday) a timestamp falls in.
@@ -51,6 +52,7 @@ function MenuRow({ icon, label, href, badge, last }: { icon: string; label: stri
 }
 
 export default function ProfilePage() {
+  const skin = useSkin();
   const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
   const [primaryCafe, setPrimaryCafe] = useState<RealCafe | undefined>(undefined);
@@ -76,9 +78,19 @@ export default function ProfilePage() {
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/proxy/grabit/auth/me').then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/proxy/grabit/auth/me').then((r) => {
+        // A cookie the API no longer accepts (expired or revoked): the page would sit on
+        // empty placeholders forever. Clear it and sign in again.
+        if (r.status === 401) {
+          fetch('/api/auth/logout', { method: 'POST' }).finally(() => { window.location.href = '/login'; });
+          return null;
+        }
+        return r.ok ? r.json() : null;
+      }),
       apiJsonOr<RealCafe[]>('/api/grabit/cafes', []),
-    ]).then(([meData, cafes]: [Me | null, RealCafe[]]) => {
+    ]).then(([meData, allCafes]: [Me | null, RealCafe[]]) => {
+      // A cafe's own address scopes every number below to that cafe.
+      const cafes = skin ? allCafes.filter((c) => c.slug === skin) : allCafes;
       if (meData) { setMe(meData); setName(meData.name ?? ''); setEmail(meData.email ?? ''); }
       const cafe = cafes[0];
       setPrimaryCafe(cafe);
@@ -87,8 +99,10 @@ export default function ProfilePage() {
         // counted the first cafe in the list.
         fetch('/api/proxy/grabit/favorites/mine')
           .then((r) => (r.ok ? r.json() : { items: [], cafes: [] }))
-          .then((favs: { items: unknown[]; cafes: unknown[] }) =>
-            setFavouritesCount((favs.items?.length ?? 0) + (favs.cafes?.length ?? 0)))
+          .then((favs: { items: { cafe_slug?: string }[]; cafes: { slug?: string }[] }) =>
+            setFavouritesCount(
+              (favs.items ?? []).filter((i) => !skin || i.cafe_slug === skin).length +
+              (favs.cafes ?? []).filter((c) => !skin || c.slug === skin).length))
           .catch(() => setFavouritesCount(0));
       }
       if (meData?.customerId) {
@@ -97,7 +111,7 @@ export default function ProfilePage() {
           .then((orders: OrderView[]) => {
             // Same rule as the Orders tab, so this stat always matches what's
             // actually findable there (Active + Past).
-            setOrdersCount(orders.filter(isRealOrder).length);
+            setOrdersCount(orders.filter((o) => isRealOrder(o) && (!skin || o.cafe_id === cafes[0]?.id)).length);
           })
           .catch(() => setOrdersCount(0));
         // Loyalty and khata both live per outlet, but the customer doesn't know or
@@ -149,7 +163,7 @@ export default function ProfilePage() {
           .catch(() => setStreak(null));
       }
     });
-  }, []);
+  }, [skin]);
 
   // One retry on a network-level failure (fetch throwing rather than a clean
   // HTTP error) — the direct-to-S3 PUT is a single flaky connection with no

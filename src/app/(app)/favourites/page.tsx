@@ -6,6 +6,7 @@ import { MS, TopBar, Eyebrow, NavSpacer } from '@/components/gb/kit';
 import { inr } from '@/components/gb/format';
 import { RealCafeCard, type RealCafe } from '@/components/gb/cards';
 import { menuImageSrc } from '@/lib/menu-image';
+import { useSkin } from '@/lib/skinContext';
 
 interface FavItem {
   menu_item_id: number;
@@ -35,6 +36,7 @@ function ItemRow({ item }: { item: FavItem }) {
 }
 
 export default function FavouritesPage() {
+  const skin = useSkin(); // a cafe's own address shows only that cafe's favourites
   const [items, setItems] = useState<FavItem[]>([]);
   const [cafes, setCafes] = useState<RealCafe[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,12 +50,12 @@ export default function FavouritesPage() {
       })
       .then((data: { items: FavItem[]; cafes: RealCafe[] } | null) => {
         if (!data) return;
-        setItems(data.items ?? []);
-        setCafes(data.cafes ?? []);
+        setItems((data.items ?? []).filter((i) => !skin || i.cafe_slug === skin));
+        setCafes((data.cafes ?? []).filter((c) => !skin || c.slug === skin));
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [skin]);
 
   const empty = !loading && !signedOut && items.length === 0 && cafes.length === 0;
 
