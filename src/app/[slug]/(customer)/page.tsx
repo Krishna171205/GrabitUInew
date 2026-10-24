@@ -87,7 +87,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!cafe) return { title: 'Cafe not found', robots: { index: false, follow: true } };
 
   const where = [cafe.address?.trim(), cafe.city].filter(Boolean).join(', ');
-  const title = `${cafe.name}: Order Ahead & Menu`;
+  // Same fetch the page body makes, so Next dedupes it. Adds the neighbourhood to the title
+  // ("The Raydee Cafe at DTU") unless the name already says it ("CookiePookie - Ashok Vihar").
+  const list = await apiJsonOr<RealCafe[]>('/api/grabit/cafes', [], { next: { revalidate: 300 } });
+  const area = list.find((c) => c.slug === slug)?.outlet_area?.trim();
+  const named = area && cafe.name.toLowerCase().includes(area.toLowerCase());
+  const title = `${cafe.name}${area && !named ? ` at ${area}` : ''}: Order Ahead & Menu`;
   const description =
     `Order ahead from ${cafe.name}${where ? ` in ${where}` : ''} on ${SITE_NAME}. ` +
     'See the live menu, pay online with UPI or card, and pick your order up at the counter without queueing.';

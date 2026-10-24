@@ -4,6 +4,7 @@ import LandingNav from '@/components/landing/LandingNav';
 import Hero from '@/components/landing/Hero';
 import AppShowcase from '@/components/landing/AppShowcase';
 import FinalCTA from '@/components/landing/FinalCTA';
+import WhatIsGrabbit from '@/components/landing/WhatIsGrabbit';
 import ScrollProgress from '@/components/landing/ScrollProgress';
 import ScrollQuickNav from '@/components/landing/ScrollQuickNav';
 import ScrollParallaxBackground from '@/components/landing/ScrollParallaxBackground';
@@ -29,6 +30,7 @@ export default function LandingClient() {
 
           <Hero />
           <AppShowcase />
+          <WhatIsGrabbit />
           <FinalCTA />
         </main>
 
