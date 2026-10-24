@@ -22,7 +22,7 @@ import { CustomizeSheet, type CustomizeSelection } from '@/components/gb/Customi
 import { CafeReviewsSheet } from '@/components/gb/CafeReviewsSheet';
 import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
-import { getSavedCoords } from '@/components/gb/location';
+import { useSavedCoords } from '@/components/gb/location';
 import { menuImageSrc, hasRealPhoto } from '@/lib/menu-image';
 import { dineInStarted, markDineInStarted } from '@/lib/dinein';
 import { COVER_ART, FIND_US } from '@/lib/cafeSkin';
@@ -522,8 +522,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     city: cafe.city,
     ...(cafe as { latitude?: number | string | null; longitude?: number | string | null }),
   };
-  const [myCoords, setMyCoords] = useState<{ lat: number; lng: number } | null>(null);
-  useEffect(() => { setMyCoords(getSavedCoords()); }, []);
+  const myCoords = useSavedCoords();
   const myDistance = distanceLabel(mapCafe, myCoords);
   const outlets = useBrandOutlets(slug, cafeList ?? []);
   const outletLine = outlets.current

@@ -9,7 +9,7 @@ import { RealCafeCard, type RealCafe } from '@/components/gb/cards';
 import { BrandCafeCard, SeeAllOutletsRow } from '@/components/gb/BrandCafeCard';
 import { useLiveStatus } from '@/components/gb/useLiveStatus';
 import { collapseForQuery, type BrandEntry, type LatLng } from '@/components/gb/brand-group';
-import { getSavedCoords } from '@/components/gb/location';
+import { useSavedCoords } from '@/components/gb/location';
 import { menuImageSrc } from '@/lib/menu-image';
 
 interface DishResult {
@@ -58,8 +58,7 @@ export function ExploreSearch({ cafes, initialQuery }: { cafes: RealCafe[]; init
   const [nearby, setNearby] = useState<RealCafe[]>([]);
   const query = q.trim();
   // Client-only, read after mount so the server and first client render agree.
-  const [me, setMe] = useState<LatLng | null>(null);
-  useEffect(() => { setMe(getSavedCoords()); }, []);
+  const me = useSavedCoords();
 
   // Cafes within 5km of the customer, when the browser will say where that is. A cafe
   // with no pin set can't be measured and never comes back. No fix, no permission or no

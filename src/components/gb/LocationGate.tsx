@@ -60,7 +60,7 @@ export function LocationGate() {
           // no-op: keep the coordinate fallback above
         }
         setSavedLocation(label, city);
-        setSavedCoords(pos.coords.latitude, pos.coords.longitude);
+        setSavedCoords(pos.coords.latitude, pos.coords.longitude, 'gps');
         setPhase('done');
         setLocating(false);
       },
@@ -75,7 +75,7 @@ export function LocationGate() {
     // - good enough to sort cafés by. A hand-curated suggestion with no point behind
     // it still clears any older fix rather than measuring from a place the customer
     // no longer says they are.
-    if (r.lat != null && r.lng != null) setSavedCoords(r.lat, r.lng);
+    if (r.lat != null && r.lng != null) setSavedCoords(r.lat, r.lng, 'area');
     else clearSavedCoords();
     setPhase('done');
   }
@@ -138,9 +138,11 @@ export function LocationGate() {
           )}
         </div>
 
-        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--gb-faint)', padding: '14px 4px 4px' }}>
-          {query.trim() ? 'Search results' : 'Suggested areas'}
-        </div>
+        {(query.trim() || results.length > 0) && (
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--gb-faint)', padding: '14px 4px 4px' }}>
+            {query.trim() ? 'Search results' : 'Suggested areas'}
+          </div>
+        )}
         {searching && <p style={{ padding: '10px 4px', color: 'var(--gb-muted)', fontSize: 13.5, fontWeight: 600 }}>Searching…</p>}
         {!searching && results.map((r) => (
           <button
@@ -153,7 +155,7 @@ export function LocationGate() {
             <MS name="chevron_right" size={18} color="var(--gb-faint)" />
           </button>
         ))}
-        {!searching && results.length === 0 && (
+        {!searching && query.trim() && results.length === 0 && (
           <p style={{ padding: '12px 4px', color: 'var(--gb-muted)', fontSize: 13.5, fontWeight: 600 }}>No matches, try a different search.</p>
         )}
       </div>

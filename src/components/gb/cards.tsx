@@ -9,7 +9,7 @@ import { ph, type GbItem, type GbCategory } from './data';
 import { type DayHours } from './format';
 import { useFavoriteCafe } from './favorites';
 import { directionsUrl, distanceLabel } from './maps';
-import { getSavedCoords } from './location';
+import { useSavedCoords } from './location';
 import { useCart } from '@/store/cart';
 import { openStatusLabel } from '@/lib/utils';
 
@@ -115,8 +115,7 @@ export function RealCafeCard({
   const open = acceptingOrders;
   const initial = cafe.name.trim().charAt(0).toUpperCase();
   // localStorage is read after mount so the server and first client render agree.
-  const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
-  useEffect(() => { setMe(getSavedCoords()); }, []);
+  const me = useSavedCoords();
   const distText = cafe.distanceKm != null
     ? `${cafe.distanceKm.toFixed(1)} km away`
     : distanceLabel(cafe, me);

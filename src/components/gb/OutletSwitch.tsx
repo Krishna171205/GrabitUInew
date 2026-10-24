@@ -5,9 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useCart } from '@/store/cart';
 import { useLiveStatus } from '@/components/gb/useLiveStatus';
 import { OutletSheet } from '@/components/gb/OutletSheet';
-import { getSavedCoords } from '@/components/gb/location';
+import { useSavedCoords } from '@/components/gb/location';
 import type { RealCafe } from '@/components/gb/cards';
-import type { LatLng } from '@/components/gb/brand-group';
 
 const EMPTY: RealCafe[] = [];
 
@@ -22,10 +21,9 @@ export function useBrandOutlets(slug: string, initialList?: RealCafe[]) {
   const cartSlug = useCart(s => s.cafeSlug);
   const hasItems = useCart(s => s.items.length > 0);
   const [list, setList] = useState<RealCafe[] | null>(initialList ?? null);
-  const [me, setMe] = useState<LatLng | null>(null);
+  const me = useSavedCoords();
   const [open, setOpen] = useState(false);
 
-  useEffect(() => { setMe(getSavedCoords()); }, []);
   useEffect(() => {
     if (initialList || !slug) return;
     let cancelled = false;

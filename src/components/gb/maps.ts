@@ -59,14 +59,17 @@ export function distanceKm(
 /**
  * How far the cafe is from the customer, or null when either end is unknown.
  * Never guessed: the screen shows nothing rather than a number that is made up.
+ * A point that is only the centre of a searched area (`approx`) is not the customer,
+ * so it prints nothing; and a GPS fix is not trusted below 100 m.
  */
 export function distanceLabel(
   cafe: MappableCafe,
-  me: { lat: number; lng: number } | null,
+  me: { lat: number; lng: number; approx?: boolean } | null,
 ): string | null {
   const pin = cafeCoords(cafe);
-  if (!pin || !me) return null;
+  if (!pin || !me || me.approx) return null;
   const km = distanceKm(me, pin);
-  if (km < 1) return `${Math.max(50, Math.round((km * 1000) / 50) * 50)} m away`;
+  if (km < 0.1) return 'Under 100 m away';
+  if (km < 1) return `${Math.max(100, Math.round((km * 1000) / 50) * 50)} m away`;
   return `${km.toFixed(1)} km away`;
 }

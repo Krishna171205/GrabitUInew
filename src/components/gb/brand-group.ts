@@ -1,7 +1,7 @@
 import { cafeCoords, distanceKm } from './maps';
 import type { RealCafe } from './cards';
 
-export type LatLng = { lat: number; lng: number };
+export type LatLng = { lat: number; lng: number; approx?: boolean };
 
 export type BrandEntry =
   | { kind: 'single'; cafe: RealCafe }

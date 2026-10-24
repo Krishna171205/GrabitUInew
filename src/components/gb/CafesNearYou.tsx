@@ -1,8 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
 import { RealCafeCard, ComingSoonCafeCard, COMING_SOON_CAFES, type RealCafe } from '@/components/gb/cards';
-import { useSavedLocation, getSavedCoords } from '@/components/gb/location';
+import { useSavedLocation, useSavedCoords } from '@/components/gb/location';
 import { BrandCafeCard } from '@/components/gb/BrandCafeCard';
 import { useLiveStatus } from '@/components/gb/useLiveStatus';
 import { groupByBrand } from '@/components/gb/brand-group';
@@ -12,8 +11,7 @@ export function CafesNearYou({ cafes, cta }: { cafes: RealCafe[]; cta: string })
   const { city } = useSavedLocation();
   // Read after mount, like RealCafeCard's own `me` - localStorage is client-only,
   // so the server and first client render must agree on "no coords yet".
-  const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
-  useEffect(() => { setMe(getSavedCoords()); }, []);
+  const me = useSavedCoords();
 
   // Real distance once the customer has granted GPS; otherwise the old city-match
   // fallback (a cafe with no pin sorts last rather than dropping off the list).

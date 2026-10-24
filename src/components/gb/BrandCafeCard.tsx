@@ -1,10 +1,10 @@
 'use client';
 /** One card for a multi-outlet brand: the picked outlet's menu, plus a chip to browse every outlet. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { RealCafeCard, type RealCafe } from '@/components/gb/cards';
 import { OutletSheet } from '@/components/gb/OutletSheet';
-import { getSavedCoords } from '@/components/gb/location';
+import { useSavedCoords } from '@/components/gb/location';
 import { distanceLabel } from '@/components/gb/maps';
 import type { BrandEntry, LatLng } from '@/components/gb/brand-group';
 
@@ -18,8 +18,7 @@ export function BrandCafeCard({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   // Client-only, read after mount so the server and first client render agree.
-  const [me, setMe] = useState<LatLng | null>(null);
-  useEffect(() => { setMe(getSavedCoords()); }, []);
+  const me = useSavedCoords();
   const close = useCallback(() => setOpen(false), []);
 
   const { brandName, pick, outlets } = entry;

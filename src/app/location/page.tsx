@@ -28,11 +28,12 @@ export default function LocationPickerPage() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  function choose(label: string, city?: string, lat?: number, lng?: number) {
+  function choose(label: string, city?: string, lat?: number, lng?: number, source: 'gps' | 'area' = 'area') {
     setSavedLocation(label, city);
-    // Nominatim resolved this pick to a point - good enough to sort cafés by.
-    // A hand-curated suggestion with no point behind it clears any older fix.
-    if (lat != null && lng != null) setSavedCoords(lat, lng);
+    // Nominatim resolved this pick to a point - good enough to sort cafés by, not to
+    // measure a distance from. A hand-curated suggestion with no point behind it
+    // clears any older fix.
+    if (lat != null && lng != null) setSavedCoords(lat, lng, source);
     else clearSavedCoords();
     router.back();
   }
@@ -48,7 +49,7 @@ export default function LocationPickerPage() {
       async (pos) => {
         try {
           const { label, city } = await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
-          choose(label, city, pos.coords.latitude, pos.coords.longitude);
+          choose(label, city, pos.coords.latitude, pos.coords.longitude, 'gps');
         } catch {
           setError('Could not determine your address');
         } finally {
@@ -103,9 +104,11 @@ export default function LocationPickerPage() {
         </div>
 
         <div style={{ padding: '10px 4px 30px' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--gb-faint)', padding: '10px 18px 6px' }}>
-            {query.trim() ? 'Search results' : 'Suggested areas'}
-          </div>
+          {(query.trim() || results.length > 0) && (
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--gb-faint)', padding: '10px 18px 6px' }}>
+              {query.trim() ? 'Search results' : 'Suggested areas'}
+            </div>
+          )}
           {results.map((r, i) => (
             <button
               key={`${r.label}-${i}`}
@@ -116,7 +119,7 @@ export default function LocationPickerPage() {
               <span style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--gb-text)' }}>{r.label}</span>
             </button>
           ))}
-          {!searching && results.length === 0 && (
+          {!searching && query.trim() && results.length === 0 && (
             <p style={{ padding: '14px 18px', color: 'var(--gb-muted)', fontSize: 14 }}>No matches, try a different search.</p>
           )}
         </div>

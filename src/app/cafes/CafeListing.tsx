@@ -1,14 +1,14 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { RealCafeCard, type RealCafe } from '@/components/gb/cards';
 import { MS } from '@/components/gb/kit';
 import { BrandCafeCard, SeeAllOutletsRow } from '@/components/gb/BrandCafeCard';
 import { useLiveStatus } from '@/components/gb/useLiveStatus';
-import { collapseForQuery, dropdownRows, type LatLng } from '@/components/gb/brand-group';
-import { getSavedCoords } from '@/components/gb/location';
+import { collapseForQuery, dropdownRows } from '@/components/gb/brand-group';
+import { useSavedCoords } from '@/components/gb/location';
 
 const staggerContainer = {
   hidden: { opacity: 0 },
@@ -41,8 +41,7 @@ export default function CafeListing({ cafes }: { cafes: RealCafe[] }) {
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [activeFilter, setActiveFilter] = useState('all');
   // Client-only, read after mount so the server and first client render agree.
-  const [me, setMe] = useState<LatLng | null>(null);
-  useEffect(() => { setMe(getSavedCoords()); }, []);
+  const me = useSavedCoords();
   const [sortBy, setSortBy] = useState<'distance' | 'rating' | 'name'>('distance');
 
   const filters: FilterOption[] = [

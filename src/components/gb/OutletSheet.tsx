@@ -88,7 +88,7 @@ export function OutletSheet({
         <div style={{ overflowY: 'auto', padding: '2px 16px calc(18px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {rows.map((c, i) => {
             const pin = me ? cafeCoords(c) : null;
-            const km = me && pin ? distanceKm(me, pin) : null;
+            const km = me && !me.approx && pin ? distanceKm(me, pin) : null;
             const open = c.acceptingOrders !== false;
             const selected = c.slug === currentSlug;
             const nearest = !!me && i === 0;
