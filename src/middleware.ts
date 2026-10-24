@@ -51,6 +51,13 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(`https://letsgrabbit.com${pathname}${req.nextUrl.search}`, 301);
   }
 
+  // www is a second origin for the same site. Search Console already reports
+  // impressions and clicks on www.letsgrabbit.com, which splits ranking signals
+  // across two hosts; the canonical tag alone does not stop that.
+  if (/^www\.letsgrabbit\.com$/i.test(host)) {
+    return NextResponse.redirect(`https://letsgrabbit.com${pathname}${req.nextUrl.search}`, 301);
+  }
+
   // A cafe's own address (BRAND_HOSTS, e.g. order.nakedbowl.grabit365.com) serves that cafe
   // only, and without the cafe name in the path: / is the cafe page and /cart, /order/<id>
   // and the like are its customer pages, served from /<slug>/... behind the scenes. The long

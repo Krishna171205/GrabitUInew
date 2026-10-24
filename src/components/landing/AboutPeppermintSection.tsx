@@ -110,13 +110,13 @@ export default function AboutPeppermintSection() {
           <div className="w-full lg:w-[42%] flex flex-col z-20 py-8 lg:py-0 pr-0 lg:pr-12">
 
             {/* Main Section Headline */}
-            <h2
+            <h1
               className="text-[14vw] min-[380px]:text-[64px] sm:text-[76px] lg:text-[88px] xl:text-[96px] leading-[1.05] tracking-[0.02em] font-normal uppercase text-[#111317] mb-6 lg:mb-8"
               style={{ fontFamily: 'var(--font-anton)' }}
             >
               BUILT FOR <br />
               <span className="text-[#0757D5]">THE BREAK.</span>
-            </h2>
+            </h1>
 
             {/* Editorial Subtitle with left blue border accent (matching FAQ) */}
             <p className="text-[16px] lg:text-[17px] text-[#4A4E58] font-medium leading-[1.6] max-w-[420px] border-l-2 border-[#0757D5]/30 pl-4 mb-8 lg:mb-10">

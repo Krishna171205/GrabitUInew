@@ -164,6 +164,8 @@ export default async function HomePage(
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
+      {/* The visible cafe name is not a heading element; this gives the page its H1. */}
+      <h1 className="sr-only">{cafe.name}: order ahead and pick up{cafe.city ? ` in ${cafe.city}` : ''}</h1>
     <MenuClient
       slug={slug}
       cafeList={cafeList}

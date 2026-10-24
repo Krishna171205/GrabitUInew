@@ -491,13 +491,13 @@ export default function PartnerPitch() {
             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
         <div className="w-full lg:w-[42%] flex flex-col z-20 py-12 lg:py-0 pr-0 lg:pr-12">
           
-          <h2 
+          <h1 
             className="text-[14vw] min-[380px]:text-[64px] sm:text-[76px] lg:text-[88px] xl:text-[96px] leading-[1.05] tracking-[0.02em] font-normal uppercase text-[#111317] mb-12 lg:mb-20"
             style={{ fontFamily: 'var(--font-anton)' }}
           >
             CAFÉ <br/>
             <span className="text-[#0055D4]">OPERATIONS</span>
-          </h2>
+          </h1>
 
           <div className="flex flex-col gap-6 lg:gap-8">
             {FEATURES.map((feature, index) => {

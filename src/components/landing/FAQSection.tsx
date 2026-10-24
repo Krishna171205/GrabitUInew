@@ -242,13 +242,13 @@ export default function FAQSection() {
 
         {/* Left Column: Headline */}
         <div className="w-full lg:w-[42%] flex flex-col z-20 py-12 lg:py-0 pr-0 lg:pr-12 lg:sticky lg:top-32">
-          <h2
+          <h1
             className="text-[14vw] min-[380px]:text-[64px] sm:text-[76px] lg:text-[88px] xl:text-[96px] leading-[1.05] tracking-[0.02em] font-normal uppercase text-[#111317] mb-6 lg:mb-8"
             style={{ fontFamily: 'var(--font-anton)' }}
           >
             <span>YOU ASK,</span><br />
             <span className="text-[#0757D5]">WE ANSWER!</span>
-          </h2>
+          </h1>
           <p className="text-[16px] lg:text-[17px] text-[#4A4E58] font-medium leading-[1.6] max-w-[420px] border-l-2 border-[#0757D5]/30 pl-4">
             Everything you need to know about skipping the queue and pre-ordering your coffee with Grabbit.
           </p>

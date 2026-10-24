@@ -235,7 +235,7 @@ export function HeroPhone({ activeState = 'CAFE', activeEnergyCard = 'cafes', on
 
                     <div className="flex flex-col items-center flex-1 w-full pt-6 px-4">
                       {/* Headline */}
-                      <h1 
+                      <div 
                         className="text-[36px] font-black leading-[0.9] text-center uppercase tracking-normal text-[#0F172A] flex flex-col items-center drop-shadow-sm w-fit mt-6"
                         style={{ fontFamily: 'var(--font-anton)' }}
                       >
@@ -262,7 +262,7 @@ export function HeroPhone({ activeState = 'CAFE', activeEnergyCard = 'cafes', on
                         <span className="text-[#0055D4] block drop-shadow-sm pointer-events-auto cursor-default relative origin-center self-center">
                           GRABBIT.
                         </span>
-                      </h1>
+                      </div>
 
                       {/* Description */}
                       <p className="text-[10px] text-center text-[#334155] font-medium leading-relaxed mt-3 max-w-[220px]">

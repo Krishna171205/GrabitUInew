@@ -146,11 +146,12 @@ export const metadata: Metadata = {
 // No viewport meta at all left tap-zoom up to the browser default - most mobile browsers
 // auto-zoom to fit a tapped element, which read as "the page zoomed in" on every filter tap.
 // App-shell UI (bottom sheets, floating cart bar, sticky chip rows) assumes no page zoom.
+// maximumScale is 1 but userScalable is left on: iOS Safari ignores maximum-scale for
+// pinch-zoom anyway, and user-scalable=no is an accessibility failure (WCAG 1.4.4).
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
-  userScalable: false,
   themeColor: '#F8FAFC',
 };
 
