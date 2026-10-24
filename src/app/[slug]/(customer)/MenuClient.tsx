@@ -26,6 +26,7 @@ import { useSavedCoords } from '@/components/gb/location';
 import { menuImageSrc, hasRealPhoto } from '@/lib/menu-image';
 import { dineInStarted, markDineInStarted } from '@/lib/dinein';
 import { COVER_ART, FIND_US } from '@/lib/cafeSkin';
+import { splitNutrition } from '@/lib/nutrition';
 import { useSkin, useCafePath } from '@/lib/skinContext';
 import { CafeFindUs } from '@/components/gb/CafeFindUs';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
@@ -1152,7 +1153,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                           </div>
                         )}
                       </div>
-                      {item.description && <div style={{ fontSize: 12, color: 'var(--gb-muted)', lineHeight: 1.35, marginTop: 3, fontWeight: 500 }}>{item.description}</div>}
+                      {item.description && (() => { const n = splitNutrition(item.description); return (<>{n.text && <div style={{ fontSize: 12, color: 'var(--gb-muted)', lineHeight: 1.35, marginTop: 3, fontWeight: 500 }}>{n.text}</div>}{n.nutrition && <div style={{ fontSize: 11.5, color: 'var(--gb-primary)', lineHeight: 1.35, marginTop: 3, fontWeight: 700 }}>{n.nutrition}</div>}</>); })()}
                       <div onClick={e => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: viewMode === 'list' ? 'auto' : 10, paddingTop: 8 }}>
                         {mrpByItem.get(item.id) != null && mrpByItem.get(item.id)! > item.price ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -1238,7 +1239,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                           </div>
                         )}
                       </div>
-                      {item.description && <div style={{ fontSize: 12, color: 'var(--gb-muted)', lineHeight: 1.35, marginTop: 3, fontWeight: 500, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.description}</div>}
+                      {item.description && (() => { const n = splitNutrition(item.description); return (<>{n.text && <div style={{ fontSize: 12, color: 'var(--gb-muted)', lineHeight: 1.35, marginTop: 3, fontWeight: 500, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{n.text}</div>}{n.nutrition && <div style={{ fontSize: 11.5, color: 'var(--gb-primary)', lineHeight: 1.35, marginTop: 3, fontWeight: 700 }}>{n.nutrition}</div>}</>); })()}
                       <div onClick={e => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 'auto', paddingTop: 8 }}>
                         {mrpByItem.get(item.id) != null && mrpByItem.get(item.id)! > item.price ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
