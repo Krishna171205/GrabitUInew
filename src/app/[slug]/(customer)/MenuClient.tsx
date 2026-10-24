@@ -270,6 +270,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   // touch jitter doesn't flicker it; always shown near the top of the page.
   const [headerHidden, setHeaderHidden] = useState(false);
   const headerSentinelRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   // Floating Categories pill + cart bar get out of the way once the user reaches the end of the
   // menu (the Find us footer, or the last 120px of the page when there is no footer).
   const findUsRef = useRef<HTMLDivElement>(null);
@@ -291,9 +292,10 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       const y = window.scrollY;
       const dy = y - last;
       if (Math.abs(dy) < 8) return;
-      // only once the header has actually stuck to the top: hiding it while it still sits in
-      // normal flow would leave a blank hole where it was.
-      const stuck = (headerSentinelRef.current?.getBoundingClientRect().top ?? 1) <= 0;
+      // only once the content under the header has scrolled up past the viewport top. The header
+      // keeps its place in the page flow while it is stuck, so hiding it any sooner leaves a blank
+      // band (as tall as the header) above the first items until they scroll up into it.
+      const stuck = (headerSentinelRef.current?.getBoundingClientRect().top ?? 1) <= -(headerRef.current?.offsetHeight ?? 0);
       setHeaderHidden(dy > 0 && stuck);
       last = y;
     };
@@ -800,7 +802,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
           on its own - it used to sit below the favourites and disappear first,
           leaving no way to search once you'd scrolled a little. */}
       <div ref={headerSentinelRef} aria-hidden />
-      <div style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--gb-surface)', transform: headerHidden && !searchOpen ? 'translateY(-110%)' : 'translateY(0)', opacity: headerHidden && !searchOpen ? 0 : 1, transition: 'transform .75s cubic-bezier(.22,1,.36,1), opacity .5s ease', willChange: 'transform' }}>
+      <div ref={headerRef} style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--gb-surface)', transform: headerHidden && !searchOpen ? 'translateY(-110%)' : 'translateY(0)', opacity: headerHidden && !searchOpen ? 0 : 1, transition: 'transform .75s cubic-bezier(.22,1,.36,1), opacity .5s ease', willChange: 'transform' }}>
       {/* menu search: collapsed to an icon until tapped (or a query is already active) */}
       <div style={{ padding: '18px 16px 0' }}>
         {searchOpen ? (
