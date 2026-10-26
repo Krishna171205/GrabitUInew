@@ -21,9 +21,12 @@ export const SUPPORT_EMAIL = 'support@letsgrabbit.com';
  * `sameAs` entity signals. Only profiles we actually own belong here, because pointing
  * at a same-named profile owned by someone else tells Google the Grabbit entity
  * is that other account, which is worse than having no sameAs at all.
- * Empty until each handle is confirmed.
+ * Add each handle only once it is confirmed ours. The unrelated "Grabbit" LinkedIn page
+ * lives at /company/letsgrabbit and /company/getgrabbit; ours is letsgrabbit-india.
  */
-export const SOCIAL_PROFILES: string[] = [];
+export const SOCIAL_PROFILES: string[] = [
+  'https://www.linkedin.com/company/letsgrabbit-india',
+];
 
 export const BRAND_KEYWORDS = [
   'lets grabbit',

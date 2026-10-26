@@ -29,6 +29,14 @@ export default function LandingFooter() {
                 {label}
               </Link>
             ))}
+            <a
+              href="https://www.linkedin.com/company/letsgrabbit-india"
+              target="_blank"
+              rel="noopener me"
+              className="text-[13px] text-gray-500 hover:text-[#1A1311] transition-colors font-medium w-fit"
+            >
+              LinkedIn
+            </a>
           </div>
 
           {/* Column 2: Order Support */}
