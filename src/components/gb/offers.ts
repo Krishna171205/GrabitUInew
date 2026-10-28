@@ -13,6 +13,45 @@ export interface GrabbitOffer {
   free_item_menu_item_id: number | null;
   free_item_name: string | null;
   free_item_price: number | null;
+  /** The customer's own offer from the cafe (Omega personal offer). Its id is negative. */
+  personal?: boolean;
+}
+
+/** The signed-in customer's own offer, as returned by GET /api/grabit/loyalty/personal-offer. */
+export interface PersonalOffer {
+  id: number;
+  offerType: 'percent' | 'flat';
+  percentOff: number | null;
+  flatOff: number | null;
+  maxDiscount: number | null;
+  minOrderValue: number | null;
+  expiresAt: string;
+  title: string;
+}
+
+/**
+ * A personal offer in the cafe-offer shape, so the cart's banner, picker and preview maths
+ * treat it like any other offer. The id is negated to keep it apart from cafe offer ids;
+ * checkout sends it back as personal_offer_id.
+ */
+export function personalAsOffer(p: PersonalOffer, cafeId: number): GrabbitOffer {
+  return {
+    id: -p.id,
+    cafe_id: cafeId,
+    title: p.title,
+    // The banner and picker list the terms next to this already.
+    description: 'Just for you',
+    offer_type: p.offerType === 'flat' ? 'FLAT' : 'PERCENT',
+    percent_off: p.percentOff,
+    flat_off: p.flatOff,
+    max_discount: p.maxDiscount,
+    min_order_value: p.minOrderValue != null && p.minOrderValue > 0 ? p.minOrderValue : null,
+    ends_at: p.expiresAt,
+    free_item_menu_item_id: null,
+    free_item_name: null,
+    free_item_price: null,
+    personal: true,
+  };
 }
 
 /** Short "what you get" line, e.g. "20% off" or "Free Cold Coffee". */

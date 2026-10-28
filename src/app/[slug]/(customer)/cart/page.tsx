@@ -18,7 +18,7 @@ import { MS } from '@/components/gb/kit';
 import { LineNote } from '@/components/gb/LineNote';
 import { inr } from '@/components/gb/format';
 
-import { offerHeadline, offerTerms, type GrabbitOffer } from '@/components/gb/offers';
+import { offerHeadline, offerTerms, personalAsOffer, type GrabbitOffer, type PersonalOffer } from '@/components/gb/offers';
 import { useOfferRotation, OFFER_SLIDE_MS } from '@/components/gb/useOfferRotation';
 import { useBackTo } from '@/lib/useBackTo';
 import { menuImageSrc } from '@/lib/menu-image';
@@ -815,6 +815,8 @@ export default function CartPage() {
   // Which offer the customer explicitly applied (OfferBanner's Apply, a picker row).
   // null = nothing applied yet, even if one is eligible - see chosenOffer.
   const [chosenOfferId, setChosenOfferId] = useState<number | null>(null);
+  // The signed-in customer's own offer from the cafe, listed first among the offers.
+  const [personalOffer, setPersonalOffer] = useState<GrabbitOffer | null>(null);
   const [showOfferPicker, setShowOfferPicker] = useState(false);
   useEffect(() => {
     if (!slug) { setOffersLoading(false); return; }
@@ -851,6 +853,11 @@ export default function CartPage() {
         fetch(`/api/proxy/grabit/loyalty?cafeId=${cid}`)
           .then(r => (r.ok ? r.json() : null))
           .then((d: LoyaltyBalance | null) => setLoyaltyBalance(d?.active ? d : null))
+          .catch(() => {});
+        // 204 when they have none; a guest gets a 401. Either way nothing is listed.
+        fetch(`/api/proxy/grabit/loyalty/personal-offer?cafeId=${cid}`)
+          .then(r => (r.status === 200 ? r.json() : null))
+          .then((d: PersonalOffer | null) => setPersonalOffer(d?.id ? personalAsOffer(d, cid!) : null))
           .catch(() => {});
       }
     };
@@ -957,7 +964,7 @@ export default function CartPage() {
   // FIRST_ORDER eligibility (has this customer ever ordered here?) is decided
   // server-side: GET /api/grabit/offers already drops a FIRST_ORDER offer unless
   // the caller is a logged-in customer who has never ordered at this cafe.
-  const applicableOffers = offers;
+  const applicableOffers = personalOffer ? [personalOffer, ...offers] : offers;
   // What the customer actually spent, which is what earns an offer: a giveaway line
   // sitting in the cart never counts toward any min_order_value. For the FREE_ITEM
   // offer that granted it this mirrors OfferService.applyToOrder (dropping real items
@@ -1274,7 +1281,9 @@ export default function CartPage() {
               : { pickup_slot: selectedSlot }),
           ...(notes ? { notes } : {}),
           payment_method: paymentMethod ?? 'online',
-          offer_id: offerIdToSend,
+          // A personal offer travels under its own field (its id is negated client-side).
+          offer_id: offerIdToSend != null && offerIdToSend > 0 ? offerIdToSend : undefined,
+          personal_offer_id: offerIdToSend != null && offerIdToSend < 0 ? -offerIdToSend : undefined,
           loyalty_points_redeem: loyaltyPointsToSend,
           items: items.map(i => ({
             menu_item_id: i.menu_item_id,
@@ -1318,7 +1327,7 @@ export default function CartPage() {
         // The offer stopped being valid between preview and submit. Retry once
         // at full price instead of dead-ending checkout on an offer the
         // customer didn't cause the problem with.
-        if ((data.code === 'OFFER_INVALID' || data.code === 'OFFER_MIN_ORDER') && offerIdToSend != null) {
+        if ((data.code === 'OFFER_INVALID' || data.code === 'OFFER_MIN_ORDER' || data.code === 'PERSONAL_OFFER_REJECTED') && offerIdToSend != null) {
           submitting.current = false;
           setPlacing(false);
           await createOrder(null);
