@@ -1,7 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import Image from 'next/image';
+import { useEffect, useMemo, useState } from 'react';
+import Image, { getImageProps } from 'next/image';
 import { MS, Veg } from '@/components/gb/kit';
 import { inr } from '@/components/gb/format';
 import { DRINK_CHIPS, FOOD_CHIPS, NOTE_MAX } from '@/components/gb/LineNote';
@@ -58,6 +58,10 @@ interface Props {
   cookingRequest?: boolean;
   onClose: () => void;
   onAdd: (selection: CustomizeSelection) => void;
+  /** Laptop dialog only: jump to another dish from the same section without closing. */
+  onPick?: (item: GrabbitMenuItem) => void;
+  /** Reached by onPick: the dialog is already on screen, so skip its entrance animation. */
+  swapped?: boolean;
 }
 
 /** One pickable row, whatever section it belongs to. */
@@ -72,7 +76,7 @@ interface Choice {
   onSelect: () => void;
 }
 
-export function CustomizeSheet({ item, variations, groups, addons, items, cafeOpen, cafeSlug, cookingRequest, onClose, onAdd }: Props) {
+export function CustomizeSheet({ item, variations, groups, addons, items, cafeOpen, cafeSlug, cookingRequest, onClose, onAdd, onPick, swapped }: Props) {
   // An item with variations has no meaningful "plain" price, so the first one is the
   // opening position - same as every aggregator sheet, and the guest can move off it.
   const [variationId, setVariationId] = useState<number | null>(variations[0]?.id ?? null);
@@ -169,16 +173,36 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
     });
   }
 
+  const section = item.subcategory_name || item.category;
+  const more = useMemo(
+    () => items.filter(i => i.id !== item.id && i.is_available && (i.subcategory_name || i.category) === section).slice(0, 4),
+    [items, item.id, section],
+  );
+
+  // Warm the browser cache with the photos a click on "More in ..." will show, using the same
+  // srcset the hero asks for, so the swap paints a decoded image instead of an empty pane.
+  useEffect(() => {
+    if (!onPick || !window.matchMedia('(min-width: 860px)').matches) return;
+    for (const m of more) {
+      const { props } = getImageProps({ src: menuImageSrc(m.image_url, cafeSlug), alt: '', fill: true, sizes: '(min-width: 860px) 520px, 448px' });
+      const img = new window.Image();
+      img.sizes = props.sizes ?? '';
+      img.srcset = props.srcSet ?? '';
+      img.src = props.src;
+    }
+  }, [more, onPick, cafeSlug]);
+
   return (
-    <div className="gb-scrim-in" style={S.scrim} onClick={onClose}>
-      <div className="gb-sheet-in" style={{ ...S.sheet, filter: cafeOpen ? 'none' : 'grayscale(1)' }} onClick={e => e.stopPropagation()}>
-        <div style={S.body}>
-          <div style={S.hero}>
+    <div className={`gb-scrim-in gb-sheet-scrim${swapped ? ' gb-sheet-swap' : ''}`} style={S.scrim} onClick={onClose}>
+      <div className="gb-sheet-in gb-sheet-card" style={{ ...S.sheet, filter: cafeOpen ? 'none' : 'grayscale(1)' }} onClick={e => e.stopPropagation()}>
+        <div className="gb-sheet-body" style={S.body}>
+          <div className="gb-sheet-hero" style={S.hero}>
             <Image
               src={menuImageSrc(item.image_url, cafeSlug)}
               alt=""
               fill
-              sizes="448px"
+              loading="eager"
+              sizes="(min-width: 860px) 520px, 448px"
               style={{ objectFit: 'cover' }}
             />
             <button onClick={onClose} aria-label="Close" className="gb-press" style={S.heroClose}>
@@ -186,12 +210,13 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
             </button>
           </div>
 
-          <div style={S.contentWrap}>
+          <div className="gb-sheet-content" style={S.contentWrap}>
             <div>
               <div style={S.nameRow}>
                 <Veg veg={item.is_veg} />
                 <span style={S.name}>{item.name}</span>
               </div>
+              {!showMrp && <div className="gb-sheet-price">{inr(item.price)}</div>}
               {showMrp && (
                 <div style={S.mrpRow}>
                   <span style={S.mrpStrike}>{inr(mrp!)}</span>
@@ -205,8 +230,23 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
                   BESTSELLER
                 </div>
               )}
-              {cleanDescription && <div style={S.description}>{cleanDescription}</div>}
+              {cleanDescription && <div className="gb-sheet-desc" style={S.description}>{cleanDescription}</div>}
             </div>
+
+            {onPick && more.length > 0 && (
+              <div className="gb-sheet-more">
+                <div className="gb-sheet-more-title">More in {section}</div>
+                {more.map(m => (
+                  <button key={m.id} type="button" className="gb-sheet-more-row" onClick={() => onPick(m)}>
+                    <span className="gb-sheet-more-thumb">
+                      <Image src={menuImageSrc(m.image_url, cafeSlug)} alt="" fill sizes="56px" style={{ objectFit: 'cover' }} />
+                    </span>
+                    <span className="gb-sheet-more-name">{m.name}</span>
+                    <span className="gb-sheet-more-price">{inr(m.price)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
 
             {variations.length > 0 && (
             <Section title="Customized" rule="Select any 1">
@@ -326,7 +366,7 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
           </div>
         </div>
 
-        <footer style={S.footer}>
+        <footer className="gb-sheet-footer" style={S.footer}>
           <div style={S.stepper}>
             <button onClick={() => setQuantity(q => Math.max(1, q - 1))} aria-label="Reduce quantity" style={S.stepBtn}>
               <MS name="remove" size={19} />

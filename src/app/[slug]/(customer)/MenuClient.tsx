@@ -260,6 +260,11 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   // silently show nothing, same trap Non-Veg would be in if item.is_veg didn't exist.
   const [activeTags, setActiveTags] = useState<Set<'in_stock' | 'bestseller' | 'highly_reordered' | 'on_offer'>>(new Set(['in_stock']));
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  // Laptop only: the cart is a drawer from the right, not a permanent column.
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  // Set once a laptop customer jumps between dishes inside the item dialog, so it crossfades
+  // in place instead of replaying its entrance each time.
+  const [sheetSwapped, setSheetSwapped] = useState(false);
   const [query, setQuery] = useState(initialQuery ?? '');
   // The search bar used to sit open and full-width every time, permanently eating a row
   // above the category rail - collapsed to just its icon (matches the compact "Explore
@@ -324,6 +329,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   const cartItems = cartIsThisCafe ? heldItems : [];
   const cartTotal = () => (cartIsThisCafe ? total() : 0);
   const cartCount = cartItems.reduce((s, i) => s + i.quantity, 0);
+  useEffect(() => { if (cartCount === 0) setCartDrawerOpen(false); }, [cartCount]);
   // Inline steppers (menu grid + carousels) have no addon context, so they only ever
   // adjust the plain (no-addon) line. Addon-variant quantities are adjusted on the cart page.
   const plainLineKey = (id: number) => cartLineKey({ menu_item_id: id, addons: undefined });
@@ -655,7 +661,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     return (
       <button
         onClick={() => guardedAdd(item.id, () => handleAddClick(item))}
-        className={`gb-press ${shakeId === item.id ? 'gb-shake' : ''}`}
+        className={`gb-press gb-add-btn ${shakeId === item.id ? 'gb-shake' : ''}`}
         style={{ background: 'var(--gb-add-bg, #fff)', border: '1.5px solid var(--gb-add-line, var(--gb-primary))', borderRadius: 'var(--gb-add-radius, var(--gb-r-xs))', padding: '6px 16px', color: 'var(--gb-add-fg, var(--gb-primary))', fontSize: 13, fontWeight: 800, cursor: 'pointer', boxShadow: 'var(--gb-elev-1)', flex: 'none' }}
       >
         Add
@@ -695,7 +701,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
           closed, since logging in to see past orders/profile doesn't need the cafe to be open. */}
       <div style={{ filter: open ? 'none' : 'grayscale(1)' }}>
       {/* cover */}
-      <div style={{ position: 'relative', height: 250 }}>
+      <div className="gb-cover" style={{ position: 'relative', height: 250 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <Image src={cover} alt={cafe.name} fill priority sizes="100vw" style={{ objectFit: 'cover' }} />
         <div style={{ position: 'absolute', inset: 0, background: 'var(--gb-cover-overlay, linear-gradient(180deg,rgba(20,12,6,.5) 0%,rgba(20,12,6,0) 34%,rgba(20,12,6,.35) 74%,rgba(20,12,6,.7) 100%))' }} />
@@ -912,7 +918,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
           and the Categories sheet, not the coarse category enum, so a real menu's
           actual sections (Cold Coffee, Mojitos, Snacks, ...) are what's browsable here. */}
       {allSubcats.length > 0 && (
-        <div className="gb-scroll" style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '14px 16px 2px' }}>
+        <div className="gb-scroll gb-subcat-row" style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '14px 16px 2px' }}>
           <button onClick={() => setActiveSubcat('all')} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flex: 'none', width: 80, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}>
             <div style={{ width: 56, height: 56, borderRadius: '50%', display: 'grid', placeItems: 'center', background: activeSubcat === 'all' ? 'var(--gb-primary-soft)' : '#F3EEE6', border: activeSubcat === 'all' ? '2px solid var(--gb-primary)' : '1px solid var(--gb-line-2)' }}>
               <MS name="apps" size={22} color={activeSubcat === 'all' ? 'var(--gb-primary)' : 'var(--gb-muted-2)'} />
@@ -1095,11 +1101,19 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--gb-muted-2)', padding: '0 12px 10px' }}>Menu</div>
         <nav style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <button style={railItem(activeSubcat === 'all')} onClick={() => setActiveSubcat('all')}>
-            All items<span style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted-2)' }}>{available.length}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+              <span style={{ width: 40, height: 40, borderRadius: 10, display: 'grid', placeItems: 'center', background: 'var(--gb-primary-soft)', flex: 'none' }}><MS name="apps" size={20} color="var(--gb-primary)" /></span>
+              All items
+            </span><span style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted-2)' }}>{available.length}</span>
           </button>
           {allSubcats.map(name => (
             <button key={name} style={railItem(activeSubcat === name)} onClick={() => setActiveSubcat(name)}>
-              {name}
+              <span style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+                <span style={{ position: 'relative', width: 40, height: 40, borderRadius: 10, overflow: 'hidden', background: '#F3EEE6', flex: 'none' }}>
+                  {(() => { const t = subcatThumb(name); return t ? <Image src={menuImageSrc(t.image_url, skin)} alt="" fill sizes="40px" style={{ objectFit: 'cover' }} /> : null; })()}
+                </span>
+                <span>{name}</span>
+              </span>
               <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted-2)' }}>{available.filter(i => (i.subcategory_name || CATEGORY_LABELS[i.category]) === name).length}</span>
             </button>
           ))}
@@ -1212,8 +1226,8 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                   // Default: the original 2-up grid card.
                   return (
                   <div key={item.id} onClick={() => setCustomizeItem(item)} style={{ background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', overflow: 'hidden', boxShadow: 'var(--gb-elev-1)', display: 'flex', flexDirection: 'column', height: '100%', cursor: 'pointer', opacity: item.is_available ? 1 : 0.55 }}>
-                    <div style={{ position: 'relative', width: '100%', aspectRatio: '1 / 1' }}>
-                      <Image src={menuImageSrc(item.image_url, skin)} alt={item.name} fill sizes="(max-width: 480px) 50vw, 220px" style={{ objectFit: 'cover' }} />
+                    <div className="gb-card-photo" style={{ position: 'relative', width: '100%', aspectRatio: '1 / 1' }}>
+                      <Image src={menuImageSrc(item.image_url, skin)} alt={item.name} fill sizes="(max-width: 480px) 50vw, 300px" style={{ objectFit: 'cover' }} />
                       {item.is_bestseller && (
                         <div style={{ position: 'absolute', bottom: 8, left: 8, display: 'flex', alignItems: 'center', gap: 3, // Opaque, not blurred: this badge repeats once per card, and a backdrop-filter
                             // inside a scrolling list forces a GPU repaint per frame on every one of them.
@@ -1241,7 +1255,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                           </div>
                         )}
                       </div>
-                      {item.description && (() => { const n = splitNutrition(item.description); return (<>{n.text && <div style={{ fontSize: 12, color: 'var(--gb-muted)', lineHeight: 1.35, marginTop: 3, fontWeight: 500, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{n.text}</div>}{n.nutrition && <div style={{ fontSize: 11.5, color: 'var(--gb-primary)', lineHeight: 1.35, marginTop: 3, fontWeight: 700 }}>{n.nutrition}</div>}</>); })()}
+                      {item.description && (() => { const n = splitNutrition(item.description); return (<>{n.text && <div className="gb-card-desc" style={{ fontSize: 12, color: 'var(--gb-muted)', lineHeight: 1.35, marginTop: 3, fontWeight: 500, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{n.text}</div>}{n.nutrition && <div style={{ fontSize: 11.5, color: 'var(--gb-primary)', lineHeight: 1.35, marginTop: 3, fontWeight: 700 }}>{n.nutrition}</div>}</>); })()}
                       <div onClick={e => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 'auto', paddingTop: 8 }}>
                         {mrpByItem.get(item.id) != null && mrpByItem.get(item.id)! > item.price ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -1270,7 +1284,8 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
 
       {/* The cart the phone can only afford to show as a pill. Same store and the same
           steppers as the grid; checkout still happens on the cart page. */}
-      <aside className="gb-cart-rail">
+      {cartDrawerOpen && <div className="gb-drawer-scrim" onClick={() => setCartDrawerOpen(false)} />}
+      <aside className="gb-cart-rail" data-open={cartDrawerOpen}>
         <div style={{ background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 'var(--gb-r-md)', boxShadow: 'var(--gb-elev-2)', overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 16px', borderBottom: '1px solid var(--gb-line)' }}>
             <MS name="shopping_bag" size={18} fill color="var(--gb-primary)" />
@@ -1278,6 +1293,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             {cartCount > 0 && (
               <button onClick={() => setShowClearConfirm(true)} style={{ border: 'none', background: 'transparent', color: 'var(--gb-muted)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Clear</button>
             )}
+            <button className="gb-drawer-close" onClick={() => setCartDrawerOpen(false)} aria-label="Close cart"><MS name="close" size={20} /></button>
           </div>
 
           {cartCount === 0 ? (
@@ -1298,28 +1314,54 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                     + (line.addons ?? []).reduce((sum, a) => sum + a.price, 0)
                     + (line.options ?? []).reduce((sum, o) => sum + o.price, 0);
                   return (
-                    <div key={key} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 16px' }}>
+                    <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 20px', borderBottom: '1px solid var(--gb-line)' }}>
+                      <div style={{ position: 'relative', width: 64, height: 64, borderRadius: 12, overflow: 'hidden', background: '#F3EEE6', flex: 'none' }}>
+                        <Image src={menuImageSrc(line.image_url, skin)} alt="" fill sizes="64px" style={{ objectFit: 'cover' }} />
+                      </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--gb-text)', lineHeight: 1.3 }}>{line.name}</div>
+                        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--gb-text)', lineHeight: 1.3 }}>{line.name}</div>
                         {extras.length > 0 && (
-                          <div className="clamp2" style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 2 }}>{extras.join(' · ')}</div>
+                          <div className="clamp2" style={{ fontSize: 12.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 2 }}>{extras.join(' · ')}</div>
                         )}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 7 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 10 }}>
                           <div style={{ display: 'flex', alignItems: 'center', border: '1.5px solid var(--gb-primary)', borderRadius: 'var(--gb-r-xs)', overflow: 'hidden' }}>
-                            <button onClick={() => updateQty(key, line.quantity - 1)} aria-label={`Remove one ${line.name}`} style={{ width: 24, height: 26, border: 'none', background: 'transparent', color: 'var(--gb-primary)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}><MS name="remove" size={15} /></button>
-                            <span style={{ minWidth: 16, textAlign: 'center', fontSize: 12.5, fontWeight: 800, color: 'var(--gb-primary)' }}>{line.quantity}</span>
-                            <button onClick={() => guardedAdd(line.menu_item_id, () => updateQty(key, line.quantity + 1))} aria-label={`Add one ${line.name}`} style={{ width: 24, height: 26, border: 'none', background: 'transparent', color: 'var(--gb-primary)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}><MS name="add" size={15} /></button>
+                            <button onClick={() => updateQty(key, line.quantity - 1)} aria-label={`Remove one ${line.name}`} style={{ width: 34, height: 34, border: 'none', background: 'transparent', color: 'var(--gb-primary)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}><MS name="remove" size={18} /></button>
+                            <span style={{ minWidth: 24, textAlign: 'center', fontSize: 14.5, fontWeight: 800, color: 'var(--gb-primary)' }}>{line.quantity}</span>
+                            <button onClick={() => guardedAdd(line.menu_item_id, () => updateQty(key, line.quantity + 1))} aria-label={`Add one ${line.name}`} style={{ width: 34, height: 34, border: 'none', background: 'transparent', color: 'var(--gb-primary)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}><MS name="add" size={18} /></button>
                           </div>
-                          <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--gb-text)' }}>{inr(unit * line.quantity)}</span>
+                          <span style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--gb-text)' }}>{inr(unit * line.quantity)}</span>
                         </div>
                       </div>
                     </div>
                   );
                 })}
+                {pairings.length > 0 && (
+                  <div style={{ padding: '18px 20px 8px' }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--gb-muted-2)', marginBottom: 8 }}>{pairings[0].prompt}</div>
+                    {pairings[0].items.slice(0, 4).map(it => (
+                      <div key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 0' }}>
+                        <div style={{ position: 'relative', width: 48, height: 48, borderRadius: 10, overflow: 'hidden', background: '#F3EEE6', flex: 'none' }}>
+                          <Image src={menuImageSrc(it.image_url, skin)} alt="" fill sizes="48px" style={{ objectFit: 'cover' }} />
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--gb-text)' }}>{it.name}</div>
+                          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--gb-text)' }}>{inr(it.price)}</div>
+                        </div>
+                        <button
+                          onClick={() => guardedAdd(it.id, () => addItem({ menu_item_id: it.id, name: it.name, price: it.price, quantity: 1, image_url: it.image_url, is_veg: it.is_veg }, slug))}
+                          className="gb-press"
+                          style={{ flex: 'none', border: '1.5px solid var(--gb-primary)', background: '#fff', color: 'var(--gb-primary)', borderRadius: 'var(--gb-r-xs)', padding: '6px 16px', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}
+                        >
+                          Add
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <div style={{ borderTop: '1px solid var(--gb-line)', padding: '12px 16px 16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, fontWeight: 700, color: 'var(--gb-text)' }}>
+              <div style={{ borderTop: '1px solid var(--gb-line)', padding: '16px 20px 20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 800, color: 'var(--gb-text)' }}>
                   <span>Item total</span><span>{inr(cartTotal())}</span>
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 3 }}>Offers and the pickup slot come next.</div>
@@ -1355,7 +1397,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
           matching the reference's flat bright bar rather than a frosted panel */}
       {cartCount > 0 && (
         <div className="gb-press gb-cart-pill" style={{ position: 'fixed', bottom: 'calc(24px + env(safe-area-inset-bottom))', left: 16, right: 16, maxWidth: 448, margin: '0 auto', zIndex: 35, borderRadius: 'var(--gb-r-md)', padding: '12px 12px 12px 18px', display: 'flex', alignItems: 'center', gap: 8, background: 'var(--gb-primary)', boxShadow: 'var(--gb-elev-2)', transition: 'opacity .3s ease, translate .4s cubic-bezier(.22,1,.36,1)', ...fabHide }}>
-          <Link href={cafePath(`/cart`)} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 12, color: '#fff', minWidth: 0 }}>
+          <Link href={cafePath(`/cart`)} onClick={(e) => { if (window.matchMedia('(min-width: 860px)').matches) { e.preventDefault(); setCartDrawerOpen(true); } }} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 12, color: '#fff', minWidth: 0 }}>
             <span style={{ background: 'rgba(255,255,255,.22)', color: '#fff', borderRadius: 'var(--gb-r-xs)', padding: '6px 9px', fontSize: 13, fontWeight: 800 }}>{cartCount}</span>
             <span style={{ flex: 1, fontSize: 15, fontWeight: 700 }}>View cart · {inr(cartTotal())}</span>
             {/* The arrow gets its own well rather than floating beside the label: the
@@ -1382,7 +1424,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       {!showCategoriesSheet && (
       <button
         onClick={() => setShowCategoriesSheet(true)}
-        className="gb-press"
+        className="gb-press gb-cats-fab"
         style={{
           position: 'fixed', bottom: cartCount > 0 ? 'calc(84px + env(safe-area-inset-bottom))' : 'calc(24px + env(safe-area-inset-bottom))',
           // Centred with auto margins, not translateX(-50%): .gb-press:active sets its own
@@ -1510,6 +1552,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
 
       {customizeItem && (
         <CustomizeSheet
+          key={customizeItem.id}
           item={customizeItem}
           variations={variationsFor(customizeItem)}
           groups={groupsFor(customizeItem)}
@@ -1518,8 +1561,10 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
           cafeOpen={open}
           cafeSlug={skin}
           cookingRequest={cafe.cooking_request_enabled === true}
-          onClose={() => setCustomizeItem(null)}
-          onAdd={selection => confirmCustomization(customizeItem, selection)}
+          onClose={() => { setSheetSwapped(false); setCustomizeItem(null); }}
+          onAdd={selection => { setSheetSwapped(false); confirmCustomization(customizeItem, selection); }}
+          swapped={sheetSwapped}
+          onPick={it => { setSheetSwapped(true); setCustomizeItem(it); }}
         />
       )}
 

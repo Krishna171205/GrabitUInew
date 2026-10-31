@@ -1523,7 +1523,7 @@ export default function CartPage() {
       )}
 
       {/* items */}
-      <div style={{ padding: '4px 16px 2px' }}>
+      <div className="gb-cart-items" style={{ padding: '4px 16px 2px' }}>
         {items.map(item => {
           // Options are priced like add-ons; item.price is already the chosen variation's.
           const addonsSum = (item.addons ?? []).reduce((s, a) => s + a.price, 0)
@@ -1534,13 +1534,14 @@ export default function CartPage() {
           const isFreeGift = chosenOffer?.offer.offer_type === 'FREE_ITEM'
             && item.menu_item_id === chosenOffer.offer.free_item_menu_item_id;
           return (
-            <div key={lineKey} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 0', borderBottom: '1px solid var(--gb-line)' }}>
+            <div key={lineKey} className="gb-cart-line" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 0', borderBottom: '1px solid var(--gb-line)' }}>
+              <div className="gb-cart-thumb"><Image src={menuImageSrc(item.image_url, skin)} alt="" fill sizes="76px" style={{ objectFit: 'cover' }} /></div>
               <Veg veg={item.is_veg} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--gb-text)' }}>
+                <div className="gb-cart-line-name" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--gb-text)' }}>
                   {item.name}{item.variation ? ` · ${item.variation.name}` : ''}
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--gb-muted-2)', fontWeight: 600, marginTop: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div className="gb-cart-line-price" style={{ fontSize: 11.5, color: 'var(--gb-muted-2)', fontWeight: 600, marginTop: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
                   {isFreeGift ? (
                     <>
                       <span style={{ textDecoration: 'line-through' }}>{inr(item.price)}</span>
@@ -1579,7 +1580,7 @@ export default function CartPage() {
               ) : (
                 <Stepper qty={item.quantity} onChange={(v) => updateQty(lineKey, v)} />
               )}
-              <div style={{ minWidth: 52, textAlign: 'right', fontSize: 13.5, fontWeight: 800, color: 'var(--gb-text)' }}>
+              <div className="gb-cart-line-total" style={{ minWidth: 52, textAlign: 'right', fontSize: 13.5, fontWeight: 800, color: 'var(--gb-text)' }}>
                 {isFreeGift ? (
                   <span style={{ textDecoration: 'line-through', color: 'var(--gb-muted-2)' }}>{inr((item.price + addonsSum) * item.quantity)}</span>
                 ) : (
@@ -1669,7 +1670,7 @@ export default function CartPage() {
         </div>
       ) : delivering ? (
       /* delivery: an address instead of a slot. Delivery is as soon as it is ready. */
-      <div ref={slotRef} className={shakeSlot ? 'gb-shake' : undefined} style={{ margin: '22px 16px 0', background: '#fff', border: `1px solid ${shakeSlot ? 'var(--gb-primary)' : 'var(--gb-line-2)'}`, borderRadius: 20, padding: 18, boxShadow: '0 12px 26px -20px rgba(15,23,42,.4)' }}>
+      <div ref={slotRef} className={`gb-cart-card${shakeSlot ? ' gb-shake' : ''}`} style={{ margin: '22px 16px 0', background: '#fff', border: `1px solid ${shakeSlot ? 'var(--gb-primary)' : 'var(--gb-line-2)'}`, borderRadius: 20, padding: 18, boxShadow: '0 12px 26px -20px rgba(15,23,42,.4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <MS name="delivery_dining" size={20} fill color="var(--gb-primary)" />
           <div className="gb-serif" style={{ fontSize: 18, fontWeight: 500, flex: 1 }}>Delivery address</div>
@@ -1720,7 +1721,7 @@ export default function CartPage() {
       </div>
       ) : (
       /* pickup slot */
-      <div ref={slotRef} className={shakeSlot ? 'gb-shake' : undefined} style={{ margin: '22px 16px 0', background: '#fff', border: `1px solid ${shakeSlot ? 'var(--gb-primary)' : 'var(--gb-line-2)'}`, borderRadius: 20, padding: 18, boxShadow: '0 12px 26px -20px rgba(15,23,42,.4)' }}>
+      <div ref={slotRef} className={`gb-cart-card${shakeSlot ? ' gb-shake' : ''}`} style={{ margin: '22px 16px 0', background: '#fff', border: `1px solid ${shakeSlot ? 'var(--gb-primary)' : 'var(--gb-line-2)'}`, borderRadius: 20, padding: 18, boxShadow: '0 12px 26px -20px rgba(15,23,42,.4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <MS name="schedule" size={20} fill color="var(--gb-primary)" />
           <div className="gb-serif" style={{ fontSize: 18, fontWeight: 500, flex: 1 }}>Pickup time</div>
@@ -1818,15 +1819,15 @@ export default function CartPage() {
 
       {/* complete your meal — recommendations */}
       {recs.length > 0 && (
-        <div style={{ margin: '12px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 16, padding: '14px 0 10px' }}>
+        <div className="gb-cart-card gb-rec" style={{ margin: '12px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 16, padding: '14px 0 10px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', marginBottom: 10 }}>
             <div style={{ width: 26, height: 26, borderRadius: 8, background: 'var(--gb-primary-pale)', display: 'grid', placeItems: 'center', flex: 'none' }}>
               <MS name="grid_view" size={15} color="var(--gb-primary)" />
             </div>
-            <span className="gb-serif" style={{ fontSize: 14.5, fontWeight: 500 }}>Complete your meal with</span>
+            <span className="gb-serif gb-rec-title" style={{ fontSize: 14.5, fontWeight: 500 }}>Complete your meal with</span>
           </div>
           {recCats.length > 1 && (
-            <div style={{ margin: '0 14px 10px', display: 'flex', gap: 2, background: 'var(--gb-surface)', borderRadius: 11, padding: 3, overflowX: 'auto' }} className="gb-scroll">
+            <div style={{ margin: '0 14px 10px', display: 'flex', gap: 2, background: 'var(--gb-surface)', borderRadius: 11, padding: 3, overflowX: 'auto' }} className="gb-scroll gb-rec-tabs">
               <button onClick={() => setRecCat('all')} style={{ flex: 'none', padding: '6px 12px', borderRadius: 9, fontSize: 11.5, fontWeight: 700, border: 'none', background: activeRecCat === 'all' ? '#fff' : 'transparent', color: activeRecCat === 'all' ? 'var(--gb-text)' : '#8A7C6C', boxShadow: activeRecCat === 'all' ? '0 1px 4px rgba(15,23,42,.15)' : 'none', cursor: 'pointer' }}>Popular</button>
               {recCats.map(c => (
                 <button key={c} onClick={() => setRecCat(c)} style={{ flex: 'none', padding: '6px 12px', borderRadius: 9, fontSize: 11.5, fontWeight: 700, border: 'none', background: activeRecCat === c ? '#fff' : 'transparent', color: activeRecCat === c ? 'var(--gb-text)' : '#8A7C6C', boxShadow: activeRecCat === c ? '0 1px 4px rgba(15,23,42,.15)' : 'none', cursor: 'pointer', textTransform: 'capitalize' }}>{c}</button>
@@ -1835,9 +1836,9 @@ export default function CartPage() {
           )}
           <div className="gb-scroll" style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '0 14px 2px' }}>
             {shownRecs.map(r => (
-              <div key={r.id} style={{ flex: 'none', width: 116, background: 'var(--gb-card)', border: '1px solid var(--gb-line-2)', borderRadius: 15, overflow: 'hidden', boxShadow: 'var(--gb-shadow-soft)' }}>
-                <div style={{ position: 'relative', height: 84 }}>
-                  <Image src={menuImageSrc(r.image_url, skin)} alt={r.name} fill sizes="116px" style={{ objectFit: 'cover' }} />
+              <div key={r.id} className="gb-rec-item" style={{ flex: 'none', width: 116, background: 'var(--gb-card)', border: '1px solid var(--gb-line-2)', borderRadius: 15, overflow: 'hidden', boxShadow: 'var(--gb-shadow-soft)' }}>
+                <div className="gb-rec-photo" style={{ position: 'relative', height: 84 }}>
+                  <Image src={menuImageSrc(r.image_url, skin)} alt={r.name} fill sizes="(min-width: 1180px) 176px, 116px" style={{ objectFit: 'cover' }} />
                   {r.is_bestseller && (
                     <div style={{ position: 'absolute', top: 6, left: 6, display: 'flex', alignItems: 'center', gap: 2, background: 'rgba(30,22,14,.72)', backdropFilter: 'blur(3px)', color: '#FFD27A', fontSize: 8.5, fontWeight: 800, padding: '3px 6px 3px 5px', borderRadius: 999, letterSpacing: 0.3 }}>
                       <MS name="local_fire_department" size={10} fill color="#FFD27A" />
@@ -1847,6 +1848,7 @@ export default function CartPage() {
                   <button
                     onClick={() => addItem({ menu_item_id: r.id, name: r.name, price: r.price, quantity: 1, image_url: r.image_url, is_veg: r.is_veg }, slug)}
                     aria-label={`Add ${r.name}`}
+                    className="gb-rec-add"
                     style={{ position: 'absolute', right: 6, bottom: 6, width: 26, height: 26, borderRadius: '50%', border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', display: 'grid', placeItems: 'center', cursor: 'pointer', boxShadow: '0 3px 10px rgba(255,177,0,.45)' }}
                   >
                     <MS name="add" size={15} />
@@ -1855,9 +1857,9 @@ export default function CartPage() {
                 <div style={{ padding: '7px 9px 9px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     <Veg size={11} veg={r.is_veg} />
-                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gb-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{r.name}</div>
+                    <div className="gb-rec-name" style={{ fontSize: 12, fontWeight: 700, color: 'var(--gb-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{r.name}</div>
                   </div>
-                  <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--gb-text)', marginTop: 3 }}>{inr(r.price)}</div>
+                  <div className="gb-rec-price" style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--gb-text)', marginTop: 3 }}>{inr(r.price)}</div>
                 </div>
               </div>
             ))}
