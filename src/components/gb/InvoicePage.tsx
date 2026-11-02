@@ -9,6 +9,7 @@ import { downloadReceipt } from '@/components/gb/receipt';
 import { billTotals } from '@/components/gb/billTotals';
 import { FeedbackForm } from '@/components/gb/StepFeedback';
 import { isReviewed } from '@/components/gb/ReviewSheet';
+import { PrintConfetti } from '@/components/gb/PrintConfetti';
 import { BillBestsellers, BillFindUs, BillPoweredBy, BillProfileCard } from '@/components/gb/BillExtras';
 
 const INK = '#202020';
@@ -64,7 +65,7 @@ function PinIcon() {
 }
 
 /** Logo tile, or the cafe's name on Grabbit blue when it has no logo yet. */
-function CafeLogo({ cafe, size }: { cafe: InvoiceCafe; size: number }) {
+export function CafeLogo({ cafe, size }: { cafe: InvoiceCafe; size: number }) {
   if (cafe.logoUrl) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={cafe.logoUrl} alt={cafe.name} style={{ width: size, height: size, objectFit: 'contain', display: 'block' }} />;
@@ -112,29 +113,23 @@ function TotalRow({ label, value, grand }: { label: string; value: string; grand
 }
 
 /**
- * What a completed order opens to, from the receipt link or the orders list: the cafe's
- * bill printed out of a slot under its header, then the rating one tap away at the bottom.
- * Same figures as the PDF and the POS bill (billTotals).
+ * The cafe card with the printer's slot and the bill feeding out of it. The bill page shows
+ * it under its band; the tracking screen shows it in a sheet before the order is handed over.
  */
-export function InvoicePage({ order, cafe, token, openFeedback }: {
-  order: GrabbitOrderWithItems;
-  cafe: InvoiceCafe;
-  token?: string;
-  /** The receipt link asks for the rating with review=1: open it straight away. */
-  openFeedback?: boolean;
-}) {
+function PrintedReceipt({ order, cafe, animate }: { order: GrabbitOrderWithItems; cafe: InvoiceCafe; animate: boolean }) {
   const reduceMotion = useReducedMotion();
-  const [animate] = useState(() => !alreadyPrinted(order.id));
   const [expanded, setExpanded] = useState(false);
-  const [feedbackOpen, setFeedbackOpen] = useState(!!openFeedback && !isReviewed(order.id));
-  const [reviewed, setReviewed] = useState(() => isReviewed(order.id));
+  // Poppers go off once the paper is out, then clear themselves.
+  const [celebrate, setCelebrate] = useState(false);
+  useEffect(() => {
+    if (!celebrate) return;
+    const id = setTimeout(() => setCelebrate(false), 2200);
+    return () => clearTimeout(id);
+  }, [celebrate]);
   const t = billTotals(order);
   const placed = new Date(order.created_at);
   const itemCount = order.items.reduce((n, i) => n + i.quantity, 0);
   const online = order.payment_method === 'online';
-
-  useEffect(() => { markPrinted(order.id); }, [order.id]);
-
   const feed = !animate
     ? {}
     : reduceMotion
@@ -142,113 +137,150 @@ export function InvoicePage({ order, cafe, token, openFeedback }: {
       : { initial: { y: '-100%' }, animate: { y: FEED_Y, scale: FEED_SCALE }, transition: { duration: 1.8, times: FEED_TIMES, ease: 'easeOut' as const } };
 
   return (
+    <>
+    <CafeHeaderCard cafe={cafe} radius={12}>
+      {/* the printer's slot */}
+      <div aria-hidden style={{ height: 10, background: INK, borderRadius: 50, marginTop: 5 }} />
+    </CafeHeaderCard>
+
+    {/* Clipped at the slot so the paper comes out of it rather than sliding over it.
+        Room underneath for the "See Full Info" pill that hangs off the paper. */}
+    <div style={{ overflow: 'hidden', margin: '-17px 0 0', padding: '0 23px 20px', position: 'relative', zIndex: 1 }}>
+      <motion.div {...feed} onAnimationComplete={() => { if (animate && !reduceMotion) setCelebrate(true); }} style={{ position: 'relative' }}>
+        <div style={{ background: '#fff', padding: '32px 0 15px', maxHeight: expanded ? 3000 : 300, overflow: 'hidden', transition: 'max-height .3s ease-in-out' }}>
+          {(order.cafe_gstin || order.cafe_fssai_number) && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, padding: '0 15px', marginBottom: 8 }}>
+              {order.cafe_gstin && (
+                <p style={{ margin: 0, color: MUTED, fontWeight: 600, lineHeight: '20px' }}>GSTIN:<span style={{ display: 'block', fontWeight: 400 }}>{order.cafe_gstin}</span></p>
+              )}
+              {order.cafe_fssai_number && (
+                <p style={{ margin: 0, color: MUTED, fontWeight: 600, lineHeight: '20px' }}>FSSAI:<span style={{ display: 'block', fontWeight: 400 }}>{order.cafe_fssai_number}</span></p>
+              )}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', alignItems: 'center', padding: '12px 15px', borderTop: '1px dashed #E2E2E2', borderBottom: '1px dashed #E2E2E2' }}>
+            <p style={{ margin: 0, flex: 1, fontWeight: 600 }}>
+              Hi {order.customer_name?.trim().split(/\s+/)[0] || 'there'}, here&apos;s your bill!
+            </p>
+            <button onClick={() => downloadReceipt(order, cafe.name)} aria-label="Download bill as PDF" style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', lineHeight: 0 }}>
+              <MS name="download" size={26} color={INK} />
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '12px 15px', fontWeight: 600 }}>
+            <p style={{ margin: 0 }}>
+              <span style={{ display: 'block', marginBottom: 4, color: MUTED }}>Amount:</span>
+              {inr(order.total_amount)} ({online ? 'Online' : 'Counter'})
+            </p>
+            <p style={{ margin: 0, textAlign: 'right' }}>
+              <span style={{ display: 'block', marginBottom: 4 }}>
+                {placed.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })} | {placed.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }).toLowerCase().replace(' ', '')}
+              </span>
+              {itemCount} item{itemCount === 1 ? '' : 's'}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 15px', fontWeight: 600, boxShadow: '0 -1px 4px -1px rgba(0,0,0,.14)' }}>
+            <p style={{ margin: 0 }}><span style={{ display: 'block', marginBottom: 4, color: MUTED }}>Order Id:</span>{order.public_code ?? order.id}</p>
+            {online && order.payment_status === 'paid' && (
+              <span aria-label="Paid" style={{ border: '2px solid var(--gb-green)', color: 'var(--gb-green)', borderRadius: 6, padding: '2px 8px', fontWeight: 800, fontSize: 15, letterSpacing: '.12em', transform: 'rotate(-12deg)' }}>PAID</span>
+            )}
+            <p style={{ margin: 0, textAlign: 'right' }}><span style={{ display: 'block', marginBottom: 4, color: MUTED }}>Mobile No:</span>{maskPhone(order.customer_phone)}</p>
+          </div>
+
+          <div style={{ margin: '0 15px 8px', paddingBottom: 8, borderBottom: `1px dashed ${MUTED}` }} />
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr>
+                <th style={{ ...th, width: '40%', textAlign: 'left' }}>Item</th>
+                <th style={{ ...th, width: '12%' }}>Qty</th>
+                <th style={{ ...th, width: '24%' }}>Rate</th>
+                <th style={{ ...th, width: '24%' }}>Amt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {order.items.map((item) => (
+                <tr key={item.id}>
+                  <td style={{ ...td, textAlign: 'left' }}>
+                    {item.menu_item_name}
+                    {item.addons && item.addons.length > 0 && (
+                      <div style={{ fontSize: 12, fontWeight: 500, color: MUTED, marginTop: 2 }}>+ {item.addons.map((a) => a.name).join(', ')}</div>
+                    )}
+                  </td>
+                  <td style={td}>{item.quantity}</td>
+                  <td style={td}>{inr(item.unit_price)}</td>
+                  <td style={td}>{inr(item.unit_price * item.quantity + (item.addons_total ?? 0))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div style={{ margin: '8px 15px 0', paddingTop: 8, borderTop: `1px dashed ${MUTED}` }} />
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <tbody>
+              <TotalRow label="Subtotal" value={inr(t.foodTotal)} />
+              {t.deliveryCharge > 0 && <TotalRow label="Delivery Charges" value={inr(t.deliveryCharge)} />}
+              {t.taxed && <TotalRow label="Net Amount" value={inr(t.taxable)} />}
+              {t.taxed && <TotalRow label={`GST (CGST ${inr(t.cgst)} + SGST ${inr(t.sgst)})`} value={inr(t.cgst + t.sgst)} />}
+              <TotalRow label="Grand Total" value={inr(order.total_amount)} grand />
+            </tbody>
+          </table>
+        </div>
+        {/* scalloped tear-off edge */}
+        <div aria-hidden style={{ height: 13, marginTop: -1, background: 'radial-gradient(circle at 50% 100%, transparent 6.5px, #fff 7px) 0 0 / 20px 13px repeat-x' }} />
+        <button
+          onClick={() => setExpanded((v) => !v)}
+          style={{ position: 'absolute', left: '50%', bottom: -15, transform: 'translateX(-50%)', background: '#fff', color: BLUE, border: `1px solid ${BLUE}`, borderRadius: 50, padding: '8px 16px', fontSize: 16, fontWeight: 500, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit' }}
+        >
+          {expanded ? 'See Less' : 'See Full Info'}
+        </button>
+      </motion.div>
+    </div>
+      {celebrate && <PrintConfetti />}
+    </>
+  );
+}
+
+/**
+ * What a completed order opens to, from the receipt link or the orders list: the cafe's
+ * bill printed out of a slot under its header, then the rating one tap away at the bottom.
+ * Same figures as the PDF and the POS bill (billTotals).
+ */
+export function InvoicePage({ order, cafe, token, openFeedback, onClose }: {
+  order: GrabbitOrderWithItems;
+  cafe: InvoiceCafe;
+  token?: string;
+  /** Shown as a sheet over the tracker: a close button on the title strip. */
+  onClose?: () => void;
+  /** The receipt link asks for the rating with review=1: open it straight away. */
+  openFeedback?: boolean;
+}) {
+  const reduceMotion = useReducedMotion();
+  // Opened as a sheet from the tracker it prints every time; the bill page itself prints once.
+  const [animate] = useState(() => !!onClose || !alreadyPrinted(order.id));
+  const [feedbackOpen, setFeedbackOpen] = useState(!!openFeedback && !isReviewed(order.id));
+  const [reviewed, setReviewed] = useState(() => isReviewed(order.id));
+
+  useEffect(() => { markPrinted(order.id); }, [order.id]);
+
+  return (
     <div style={{ minHeight: '100dvh', background: '#F3F5F9', color: INK, fontSize: 14 }}>
       <div style={{ maxWidth: 500, margin: '0 auto', background: '#F1F0F5', minHeight: '100dvh', paddingBottom: reviewed ? 90 : 180 }}>
         {/* blue band: title strip, cafe card, and the bill printing out of it */}
         <div style={{ background: BLUE, padding: '0 12px 12px' }}>
           <div style={{ margin: '0 -12px 20px', position: 'relative' }}>
-            <div style={{ background: '#fff', textAlign: 'center', padding: 'calc(8px + env(safe-area-inset-top)) 10px 6px', fontSize: 14 }}>Invoice</div>
+            <div style={{ position: 'relative', background: '#fff', textAlign: 'center', padding: 'calc(8px + env(safe-area-inset-top)) 10px 6px', fontSize: 14 }}>
+              Invoice
+              {onClose && (
+                <button onClick={onClose} aria-label="Close receipt" style={{ position: 'absolute', right: 8, bottom: 2, width: 30, height: 30, border: 'none', borderRadius: '50%', background: '#F1F0F5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <MS name="close" size={18} color={INK} />
+                </button>
+              )}
+            </div>
             <div aria-hidden style={{ height: 10, background: '#fff', WebkitMask: 'conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 0 0 / 12px 100%', mask: 'conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 0 0 / 12px 100%' }} />
           </div>
 
-          <CafeHeaderCard cafe={cafe} radius={12}>
-            {/* the printer's slot */}
-            <div aria-hidden style={{ height: 10, background: INK, borderRadius: 50, marginTop: 5 }} />
-          </CafeHeaderCard>
-
-          {/* Clipped at the slot so the paper comes out of it rather than sliding over it.
-              Room underneath for the "See Full Info" pill that hangs off the paper. */}
-          <div style={{ overflow: 'hidden', margin: '-17px 0 0', padding: '0 23px 20px', position: 'relative', zIndex: 1 }}>
-            <motion.div {...feed} style={{ position: 'relative' }}>
-              <div style={{ background: '#fff', padding: '32px 0 15px', maxHeight: expanded ? 3000 : 300, overflow: 'hidden', transition: 'max-height .3s ease-in-out' }}>
-                {(order.cafe_gstin || order.cafe_fssai_number) && (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, padding: '0 15px', marginBottom: 8 }}>
-                    {order.cafe_gstin && (
-                      <p style={{ margin: 0, color: MUTED, fontWeight: 600, lineHeight: '20px' }}>GSTIN:<span style={{ display: 'block', fontWeight: 400 }}>{order.cafe_gstin}</span></p>
-                    )}
-                    {order.cafe_fssai_number && (
-                      <p style={{ margin: 0, color: MUTED, fontWeight: 600, lineHeight: '20px' }}>FSSAI:<span style={{ display: 'block', fontWeight: 400 }}>{order.cafe_fssai_number}</span></p>
-                    )}
-                  </div>
-                )}
-
-                <div style={{ display: 'flex', alignItems: 'center', padding: '12px 15px', borderTop: '1px dashed #E2E2E2', borderBottom: '1px dashed #E2E2E2' }}>
-                  <p style={{ margin: 0, flex: 1, fontWeight: 600 }}>
-                    Hi {order.customer_name?.trim().split(/\s+/)[0] || 'there'}, here&apos;s your bill!
-                  </p>
-                  <button onClick={() => downloadReceipt(order, cafe.name)} aria-label="Download bill as PDF" style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', lineHeight: 0 }}>
-                    <MS name="download" size={26} color={INK} />
-                  </button>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '12px 15px', fontWeight: 600 }}>
-                  <p style={{ margin: 0 }}>
-                    <span style={{ display: 'block', marginBottom: 4, color: MUTED }}>Amount:</span>
-                    {inr(order.total_amount)} ({online ? 'Online' : 'Counter'})
-                  </p>
-                  <p style={{ margin: 0, textAlign: 'right' }}>
-                    <span style={{ display: 'block', marginBottom: 4 }}>
-                      {placed.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })} | {placed.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }).toLowerCase().replace(' ', '')}
-                    </span>
-                    {itemCount} item{itemCount === 1 ? '' : 's'}
-                  </p>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 15px', fontWeight: 600, boxShadow: '0 -1px 4px -1px rgba(0,0,0,.14)' }}>
-                  <p style={{ margin: 0 }}><span style={{ display: 'block', marginBottom: 4, color: MUTED }}>Order Id:</span>{order.public_code ?? order.id}</p>
-                  {online && order.payment_status === 'paid' && (
-                    <span aria-label="Paid" style={{ border: '2px solid var(--gb-green)', color: 'var(--gb-green)', borderRadius: 6, padding: '2px 8px', fontWeight: 800, fontSize: 15, letterSpacing: '.12em', transform: 'rotate(-12deg)' }}>PAID</span>
-                  )}
-                  <p style={{ margin: 0, textAlign: 'right' }}><span style={{ display: 'block', marginBottom: 4, color: MUTED }}>Mobile No:</span>{maskPhone(order.customer_phone)}</p>
-                </div>
-
-                <div style={{ margin: '0 15px 8px', paddingBottom: 8, borderBottom: `1px dashed ${MUTED}` }} />
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr>
-                      <th style={{ ...th, width: '40%', textAlign: 'left' }}>Item</th>
-                      <th style={{ ...th, width: '12%' }}>Qty</th>
-                      <th style={{ ...th, width: '24%' }}>Rate</th>
-                      <th style={{ ...th, width: '24%' }}>Amt</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {order.items.map((item) => (
-                      <tr key={item.id}>
-                        <td style={{ ...td, textAlign: 'left' }}>
-                          {item.menu_item_name}
-                          {item.addons && item.addons.length > 0 && (
-                            <div style={{ fontSize: 12, fontWeight: 500, color: MUTED, marginTop: 2 }}>+ {item.addons.map((a) => a.name).join(', ')}</div>
-                          )}
-                        </td>
-                        <td style={td}>{item.quantity}</td>
-                        <td style={td}>{inr(item.unit_price)}</td>
-                        <td style={td}>{inr(item.unit_price * item.quantity + (item.addons_total ?? 0))}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <div style={{ margin: '8px 15px 0', paddingTop: 8, borderTop: `1px dashed ${MUTED}` }} />
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <tbody>
-                    <TotalRow label="Subtotal" value={inr(t.foodTotal)} />
-                    {t.deliveryCharge > 0 && <TotalRow label="Delivery Charges" value={inr(t.deliveryCharge)} />}
-                    {t.taxed && <TotalRow label="Net Amount" value={inr(t.taxable)} />}
-                    {t.taxed && <TotalRow label={`GST (CGST ${inr(t.cgst)} + SGST ${inr(t.sgst)})`} value={inr(t.cgst + t.sgst)} />}
-                    <TotalRow label="Grand Total" value={inr(order.total_amount)} grand />
-                  </tbody>
-                </table>
-              </div>
-              {/* scalloped tear-off edge */}
-              <div aria-hidden style={{ height: 13, marginTop: -1, background: 'radial-gradient(circle at 50% 100%, transparent 6.5px, #fff 7px) 0 0 / 20px 13px repeat-x' }} />
-              <button
-                onClick={() => setExpanded((v) => !v)}
-                style={{ position: 'absolute', left: '50%', bottom: -15, transform: 'translateX(-50%)', background: '#fff', color: BLUE, border: `1px solid ${BLUE}`, borderRadius: 50, padding: '8px 16px', fontSize: 16, fontWeight: 500, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit' }}
-              >
-                {expanded ? 'See Less' : 'See Full Info'}
-              </button>
-            </motion.div>
-          </div>
+          <PrintedReceipt order={order} cafe={cafe} animate={animate} />
 
           {/* coins note */}
           <div style={{ position: 'relative', marginTop: 12, background: '#fff', borderRadius: 12, padding: '15px 20px 25px', textAlign: 'center', overflow: 'hidden' }}>

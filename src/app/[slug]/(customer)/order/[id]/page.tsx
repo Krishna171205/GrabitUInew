@@ -7,6 +7,7 @@ import { MS } from '@/components/gb/kit';
 import { inr } from '@/components/gb/format';
 import { downloadReceipt } from '@/components/gb/receipt';
 import { InvoicePage } from '@/components/gb/InvoicePage';
+import { PickupTracker } from '@/components/gb/PickupTracker';
 import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
@@ -477,9 +478,6 @@ export default function OrderPage() {
   // The order view carries the fulfilment mode but not the table; the cart kept that locally.
   const isDineIn = (order as { order_type?: string }).order_type === 'dine_in';
   const dineInTable = isDineIn ? tableForOrder(order.public_code ?? order.id) : null;
-  const pickupTime = pickupBasis
-    ? new Date(pickupBasis).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
-    : null;
   const idx = stepIndex(order.status);
   const nodeState = (threshold: number): NodeState => idx > threshold ? 'done' : idx === threshold ? 'current' : 'upcoming';
   // A failed delivery still paid and still happened, so it stays on this screen rather than
@@ -493,26 +491,21 @@ export default function OrderPage() {
   // was ever collected). Without this, stepIndex's 'cancelled' -> 0 mapping made
   // this fall through to the normal tracker showing "Order confirmed" as the
   // *current* active step - a cancelled order silently reading as still in progress.
-  // A finished order is a bill, not something to track: it opens on the cafe's invoice,
-  // with the rating one tap away. The receipt link's review=1 opens that rating directly.
-  if (order.status === 'completed') {
-    return (
-      <InvoicePage
-        order={order}
-        token={token || undefined}
-        openFeedback={typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('review') === '1'}
-        cafe={{
-          name: cafeName,
-          area: [cafeGeo?.outlet_area, cafeGeo?.city].filter(Boolean).join(', ') || null,
-          logoUrl: cafeGeo?.logo_url,
-          storeHref: cafePath(),
-          slug,
-          cartHref: cafePath('/cart'),
-          address: cafeGeo?.address?.trim() || null,
-          mapsHref: cafeGeo ? directionsUrl(cafeGeo) : null,
-        }}
-      />
-    );
+  // The cafe's bill: the tracker's "View receipt" opens it, and a finished delivery opens on
+  // it. The receipt link's review=1 opens it with the rating already up.
+  const invoiceCafe = {
+    name: cafeName,
+    area: [cafeGeo?.outlet_area, cafeGeo?.city].filter(Boolean).join(', ') || null,
+    logoUrl: cafeGeo?.logo_url,
+    storeHref: cafePath(),
+    slug,
+    cartHref: cafePath('/cart'),
+    address: cafeGeo?.address?.trim() || null,
+    mapsHref: cafeGeo ? directionsUrl(cafeGeo) : null,
+  };
+  const askedForReview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('review') === '1';
+  if (order.status === 'completed' && delivery) {
+    return <InvoicePage order={order} token={token || undefined} openFeedback={askedForReview} cafe={invoiceCafe} />;
   }
 
   if (order.status === 'cancelled') {
@@ -686,6 +679,24 @@ export default function OrderPage() {
     );
   }
 
+  if (!delivery) {
+    return (
+      <PickupTracker
+        order={order}
+        cafeName={cafeName}
+        cafeLogo={cafeGeo?.logo_url}
+        cafeSub={(brandOutlets.enabled && (cafeGeo?.address?.trim() || cafeGeo?.outlet_area)) || cafeDistance || cafeGeo?.outlet_area || null}
+        invoiceCafe={invoiceCafe}
+        token={token || undefined}
+        openReviewOnLoad={askedForReview}
+        directionsHref={directionsUrl(mapCafe)}
+        readyAt={pickupBasis}
+        isDineIn={isDineIn}
+        table={dineInTable}
+      />
+    );
+  }
+
   return (
     <div className="gb-track gb-wide-lg" style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: 40 }}>
       {/* Where the order stands on the left, what is in it on the right, once
@@ -701,25 +712,15 @@ export default function OrderPage() {
         </div>
         <div className="gb-serif" style={{ fontSize: 26, fontWeight: 500, marginTop: 14 }}>{deliveryFailed ? 'Delivery unsuccessful' : 'Order placed'}</div>
         <div style={{ fontSize: 13.5, color: 'rgba(255,255,255,.82)', fontWeight: 500, marginTop: 4 }}>
-          {delivery
-            ? delivery.status === 'failed'
-              ? `${cafeName} could not complete this delivery`
-              : delivery.status === 'delivered'
-                ? `${cafeName} delivered your order`
-                : `${cafeName} is delivering to you`
-            : isDineIn
-              ? dineInTable ? `Will be served at Table ${dineInTable} · ${cafeName}` : `Will be served at your table · ${cafeName}`
-              : pickupTime ? `Pickup at ${cafeName} · ${pickupTime}` : `Order at ${cafeName}`}
+          {delivery.status === 'failed'
+            ? `${cafeName} could not complete this delivery`
+            : delivery.status === 'delivered'
+              ? `${cafeName} delivered your order`
+              : `${cafeName} is delivering to you`}
         </div>
-        {!delivery && !isDineIn && brandOutlets.enabled && (cafeGeo?.address?.trim() || cafeGeo?.outlet_area) && (
-          <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.82)', fontWeight: 500, marginTop: 2 }}>
-            {cafeGeo?.address?.trim() || cafeGeo?.outlet_area}
-          </div>
-        )}
       </div>
 
-      {/* where it is going (delivery), or the code to show at the counter (pickup) */}
-      {delivery ? (
+      {/* where it is going */}
         <div style={{ margin: '-16px 16px 0', position: 'relative', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 20, padding: 18, boxShadow: 'var(--gb-shadow-pop)' }}>
           <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--gb-muted-2)' }}>Delivering to</div>
           <div style={{ display: 'flex', gap: 9, marginTop: 8 }}>
@@ -748,19 +749,11 @@ export default function OrderPage() {
             </div>
           )}
         </div>
-      ) : (
-        <div style={{ margin: '-16px 16px 0', position: 'relative', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 20, padding: 20, boxShadow: 'var(--gb-shadow-pop)', textAlign: 'center' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--gb-muted-2)' }}>Show this at the counter</div>
-          <div className="gb-serif" style={{ fontSize: 44, fontWeight: 600, letterSpacing: '.16em', color: 'var(--gb-primary)', marginTop: 6 }}>{order.public_code ?? `GB-${order.id}`}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--gb-muted)', fontWeight: 600 }}>Skip the queue, collect &amp; go</div>
-        </div>
-      )}
 
       {/* timeline */}
       <div style={{ margin: '20px 20px 0' }}>
         <TimelineNode state={nodeState(0)} icon="check" title="Order confirmed" sub={`${cafeName} got your order`} />
         <TimelineNode state={nodeState(1)} icon="restaurant" title="Preparing your order" sub="Barista is on it" />
-        {delivery ? (
           <>
             {/* The leg has five states, not two: pending_assignment, assigned, picked_up,
                 delivered, failed. Reading only the last two left an assigned rider
@@ -799,12 +792,6 @@ export default function OrderPage() {
               />
             )}
           </>
-        ) : (
-          <>
-            <TimelineNode state={idx >= 2 ? (idx >= 3 ? 'done' : 'current') : 'upcoming'} icon="shopping_bag" title="Ready for pickup" sub="We'll ping you, skip the queue" />
-            <TimelineNode state={idx >= 3 ? 'done' : 'upcoming'} icon="check_circle" title="Handed over" sub="Collected at the counter" last />
-          </>
-        )}
       </div>
 
       </div>
@@ -819,23 +806,9 @@ export default function OrderPage() {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--gb-text)' }}>{cafeName}</div>
           <div style={{ fontSize: 12, color: 'var(--gb-muted-2)', fontWeight: 600 }}>
-            {delivery ? cafeRowDeliverySub(delivery.status, delivery.distance_km) : cafeDistance ?? 'Tap for directions'}
+            {cafeRowDeliverySub(delivery.status, delivery.distance_km)}
           </div>
         </div>
-        {/* Directions to the cafe help someone collecting. They are noise when the
-            cafe is the one travelling. */}
-        {!delivery && (
-          <a
-            href={directionsUrl(mapCafe)}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Directions to ${cafeName}`}
-            className="gb-press"
-            style={{ background: '#F4EBDF', color: 'var(--gb-primary)', width: 42, height: 42, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}
-          >
-            <MS name="directions" size={22} />
-          </a>
-        )}
       </div>
 
       {/* order summary */}
