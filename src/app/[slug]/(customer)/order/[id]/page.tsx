@@ -6,6 +6,7 @@ import { useCart } from '@/store/cart';
 import { MS } from '@/components/gb/kit';
 import { inr } from '@/components/gb/format';
 import { downloadReceipt } from '@/components/gb/receipt';
+import { InvoicePage } from '@/components/gb/InvoicePage';
 import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
@@ -158,7 +159,7 @@ export default function OrderPage() {
   // The order carries the cafe's name but not where it is, and there is no
   // single-cafe endpoint. The list is two rows today and the browser already has
   // it from the screens before this one.
-  const [cafeGeo, setCafeGeo] = useState<{ name: string; outlet_area?: string | null; address?: string | null; city?: string | null; latitude?: number | string | null; longitude?: number | string | null } | null>(null);
+  const [cafeGeo, setCafeGeo] = useState<{ name: string; outlet_area?: string | null; address?: string | null; city?: string | null; latitude?: number | string | null; longitude?: number | string | null; logo_url?: string | null } | null>(null);
   const [myCoords, setMyCoords] = useState<{ lat: number; lng: number } | null>(null);
   const brandOutlets = useBrandOutlets(slug);
   // Guards the GA4 purchase push below against firing twice for the same order -
@@ -171,7 +172,7 @@ export default function OrderPage() {
     let cancelled = false;
     fetch('/api/proxy/grabit/cafes')
       .then(r => (r.ok ? r.json() : []))
-      .then((list: { slug: string; name: string; outlet_area?: string | null; address?: string | null; city?: string | null; latitude?: number | string | null; longitude?: number | string | null }[]) => {
+      .then((list: { slug: string; name: string; outlet_area?: string | null; address?: string | null; city?: string | null; latitude?: number | string | null; longitude?: number | string | null; logo_url?: string | null }[]) => {
         if (!cancelled) setCafeGeo(list.find(c => c.slug === slug) ?? null);
       })
       .catch(() => {});
@@ -492,6 +493,28 @@ export default function OrderPage() {
   // was ever collected). Without this, stepIndex's 'cancelled' -> 0 mapping made
   // this fall through to the normal tracker showing "Order confirmed" as the
   // *current* active step - a cancelled order silently reading as still in progress.
+  // A finished order is a bill, not something to track: it opens on the cafe's invoice,
+  // with the rating one tap away. The receipt link's review=1 opens that rating directly.
+  if (order.status === 'completed') {
+    return (
+      <InvoicePage
+        order={order}
+        token={token || undefined}
+        openFeedback={typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('review') === '1'}
+        cafe={{
+          name: cafeName,
+          area: [cafeGeo?.outlet_area, cafeGeo?.city].filter(Boolean).join(', ') || null,
+          logoUrl: cafeGeo?.logo_url,
+          storeHref: cafePath(),
+          slug,
+          cartHref: cafePath('/cart'),
+          address: cafeGeo?.address?.trim() || null,
+          mapsHref: cafeGeo ? directionsUrl(cafeGeo) : null,
+        }}
+      />
+    );
+  }
+
   if (order.status === 'cancelled') {
     const refunding = order.payment_method === 'online'
       && ['paid', 'refund_initiated', 'refunded'].includes(order.payment_status);

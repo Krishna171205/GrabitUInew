@@ -25,7 +25,7 @@ export interface PendingReview {
   items: PendingItem[];
 }
 
-const TAGS = ['Taste', 'Food quality', 'Preparation', 'Packaging', 'Portion', 'Value', 'Timeliness'];
+export const TAGS = ['Taste', 'Food quality', 'Preparation', 'Packaging', 'Portion', 'Value', 'Timeliness'];
 const FEEDBACK_CATEGORIES = ['Bug', 'Broken flow', 'Payment issue', 'Order issue', 'Other'];
 
 const KEY_DISMISSED = 'grabit.review.dismissed';
@@ -43,6 +43,10 @@ function remember(key: string, orderId: number) {
   set.add(orderId);
   try { localStorage.setItem(key, JSON.stringify([...set])); } catch {}
 }
+// Shared with the order page's inline feedback, so an order rated there is never asked
+// about again by the sheet, and the other way round.
+export const isReviewed = (orderId: number) => readSet(KEY_DONE).has(orderId);
+export const markReviewed = (orderId: number) => remember(KEY_DONE, orderId);
 
 /* ------------------------------ Star rating ------------------------------ */
 function Stars({ value, onChange }: { value: number; onChange: (v: number) => void }) {

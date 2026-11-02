@@ -1,10 +1,10 @@
 import { jsPDF } from 'jspdf';
 import type { GrabbitOrderWithItems } from '@gradient365/gradient-commons';
+import { billTotals } from './billTotals';
 
 // jsPDF's built-in fonts have no ₹ glyph (renders as a missing-box), so
 // amounts use "Rs." here instead of the inr() helper used on-screen.
 const rs = (n: number) => `Rs. ${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // 80mm thermal roll, the width the cafe's own printer uses. The page grows with the
 // order rather than sitting on a fixed A4 sheet with white space under it.
@@ -52,8 +52,6 @@ export function downloadReceipt(order: GrabbitOrderWithItems, cafeName: string) 
 }
 
 function render(order: GrabbitOrderWithItems, cafeName: string, doc: jsPDF): { doc: jsPDF; end: number } {
-  const gstRate = Number(order.cafe_gst_rate ?? 0);
-  const taxed = gstRate > 0;
   let y = MARGIN + 10;
 
   const centre = (text: string, size: number, bold = false, colour = INK) => {
@@ -128,33 +126,20 @@ function render(order: GrabbitOrderWithItems, cafeName: string, doc: jsPDF): { d
 
   // ---- what it cost ----
   rule();
-  // On a delivery order the total carries the ride as well as the food. The cafe's
-  // GST rate belongs to what it cooked, so the tax is carved out of the food alone
-  // and the delivery charge is shown as its own line: billing it at the food rate
-  // overstated the customer's CGST and SGST, and leaving it out entirely meant the
-  // item rows above did not add up to the total below.
-  const deliveryCharge = Number(order.delivery?.charge ?? 0);
-  const foodTotal = round2(order.total_amount - deliveryCharge);
-  if (taxed) {
-    // The price already contains the GST, so the bill shows the value it was carved
-    // out of and the two halves. Same arithmetic as the POS bill, down to the odd
-    // paisa going to SGST, so the two documents agree to the last rupee.
-    const taxable = round2(foodTotal / (1 + gstRate / 100));
-    const gst = round2(foodTotal - taxable);
-    const cgst = Math.floor((gst / 2) * 100) / 100;
-    const halfPct = String(Math.round((gstRate / 2) * 100) / 100);
-    row('Taxable value', rs(taxable));
-    row(`CGST @ ${halfPct}%`, rs(cgst));
-    row(`SGST @ ${halfPct}%`, rs(round2(gst - cgst)));
+  const t = billTotals(order);
+  if (t.taxed) {
+    row('Taxable value', rs(t.taxable));
+    row(`CGST @ ${t.halfPct}%`, rs(t.cgst));
+    row(`SGST @ ${t.halfPct}%`, rs(t.sgst));
   } else {
-    row('Subtotal', rs(foodTotal));
+    row('Subtotal', rs(t.foodTotal));
   }
-  if (deliveryCharge > 0) row('Delivery', rs(deliveryCharge));
+  if (t.deliveryCharge > 0) row('Delivery', rs(t.deliveryCharge));
 
   y += 2;
   rule(false);
   row('Total', rs(order.total_amount), true, 9);
-  if (taxed) centre('(Inclusive of all taxes)', 6.5, false, MUTED);
+  if (t.taxed) centre('(Inclusive of all taxes)', 6.5, false, MUTED);
   y += 4;
 
   // ---- how it was paid ----
