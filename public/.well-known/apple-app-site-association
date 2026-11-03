@@ -1,0 +1,187 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "TEAMID.com.unifiednexgrade.grabbit"
+        ],
+        "components": [
+          {
+            "/": "/",
+            "exclude": true,
+            "comment": "The marketing home page stays in the browser."
+          },
+          {
+            "/": "/login",
+            "exclude": true,
+            "comment": "/login is a web page, not a cafe."
+          },
+          {
+            "/": "/login/*",
+            "exclude": true,
+            "comment": "and everything under /login."
+          },
+          {
+            "/": "/location",
+            "exclude": true,
+            "comment": "/location is a web page, not a cafe."
+          },
+          {
+            "/": "/location/*",
+            "exclude": true,
+            "comment": "and everything under /location."
+          },
+          {
+            "/": "/offers",
+            "exclude": true,
+            "comment": "/offers is a web page, not a cafe."
+          },
+          {
+            "/": "/offers/*",
+            "exclude": true,
+            "comment": "and everything under /offers."
+          },
+          {
+            "/": "/favourites",
+            "exclude": true,
+            "comment": "/favourites is a web page, not a cafe."
+          },
+          {
+            "/": "/favourites/*",
+            "exclude": true,
+            "comment": "and everything under /favourites."
+          },
+          {
+            "/": "/notifications",
+            "exclude": true,
+            "comment": "/notifications is a web page, not a cafe."
+          },
+          {
+            "/": "/notifications/*",
+            "exclude": true,
+            "comment": "and everything under /notifications."
+          },
+          {
+            "/": "/settings",
+            "exclude": true,
+            "comment": "/settings is a web page, not a cafe."
+          },
+          {
+            "/": "/settings/*",
+            "exclude": true,
+            "comment": "and everything under /settings."
+          },
+          {
+            "/": "/support",
+            "exclude": true,
+            "comment": "/support is a web page, not a cafe."
+          },
+          {
+            "/": "/support/*",
+            "exclude": true,
+            "comment": "and everything under /support."
+          },
+          {
+            "/": "/contact",
+            "exclude": true,
+            "comment": "/contact is a web page, not a cafe."
+          },
+          {
+            "/": "/contact/*",
+            "exclude": true,
+            "comment": "and everything under /contact."
+          },
+          {
+            "/": "/faq",
+            "exclude": true,
+            "comment": "/faq is a web page, not a cafe."
+          },
+          {
+            "/": "/faq/*",
+            "exclude": true,
+            "comment": "and everything under /faq."
+          },
+          {
+            "/": "/privacy",
+            "exclude": true,
+            "comment": "/privacy is a web page, not a cafe."
+          },
+          {
+            "/": "/privacy/*",
+            "exclude": true,
+            "comment": "and everything under /privacy."
+          },
+          {
+            "/": "/refunds",
+            "exclude": true,
+            "comment": "/refunds is a web page, not a cafe."
+          },
+          {
+            "/": "/refunds/*",
+            "exclude": true,
+            "comment": "and everything under /refunds."
+          },
+          {
+            "/": "/terms",
+            "exclude": true,
+            "comment": "/terms is a web page, not a cafe."
+          },
+          {
+            "/": "/terms/*",
+            "exclude": true,
+            "comment": "and everything under /terms."
+          },
+          {
+            "/": "/partner",
+            "exclude": true,
+            "comment": "/partner is a web page, not a cafe."
+          },
+          {
+            "/": "/partner/*",
+            "exclude": true,
+            "comment": "and everything under /partner."
+          },
+          {
+            "/": "/brand-type",
+            "exclude": true,
+            "comment": "/brand-type is a web page, not a cafe."
+          },
+          {
+            "/": "/brand-type/*",
+            "exclude": true,
+            "comment": "and everything under /brand-type."
+          },
+          {
+            "/": "/complete-profile",
+            "exclude": true,
+            "comment": "/complete-profile is a web page, not a cafe."
+          },
+          {
+            "/": "/complete-profile/*",
+            "exclude": true,
+            "comment": "and everything under /complete-profile."
+          },
+          {
+            "/": "/cafes",
+            "exclude": true,
+            "comment": "/cafes is a web page, not a cafe."
+          },
+          {
+            "/": "/cafes/*",
+            "exclude": true,
+            "comment": "and everything under /cafes."
+          },
+          {
+            "/": "/*/manage*",
+            "exclude": true,
+            "comment": "The cafe staff board is web-only and out of this app's scope."
+          },
+          {
+            "/": "/*",
+            "comment": "A cafe slug, optionally with ?table=N from a dine-in QR."
+          }
+        ]
+      }
+    ]
+  }
+}

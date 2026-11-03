@@ -103,6 +103,15 @@ const nextConfig: NextConfig = {
         missing: Object.keys(BRAND_HOSTS).map(host => ({ type: 'host' as const, value: host.replace(/\./g, '\\.') })),
         headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate, s-maxage=31536000, stale-while-revalidate=60' }],
       },
+      // Apple fetches this one with no .json extension, so Next serves it as
+      // application/octet-stream and the App Site Association is rejected. The file also
+      // has to answer 200 with no redirect: neither Apple's CDN nor Android's verifier
+      // follows one, which is why only the apex hosts are claimed. grabit-app's
+      // tools/deeplinks/verify.sh checks all of that against the deployed site.
+      {
+        source: '/.well-known/apple-app-site-association',
+        headers: [{ key: 'Content-Type', value: 'application/json' }],
+      },
       // Defense-in-depth: prevent Google from indexing auth gates and app routes
       // even if a robots.txt entry is missed. Matches NOINDEX_ROUTES in src/lib/seo.ts
       {

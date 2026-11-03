@@ -47,7 +47,10 @@ export function middleware(req: NextRequest) {
   // /moved still exists for anything linking to it directly.
   const host = req.headers.get('host') || '';
   const isStaticAsset = /\.[^/]+$/.test(pathname);
-  if (/^(www\.)?grabit365\.com$/i.test(host) && pathname !== '/moved' && !isStaticAsset) {
+  // .well-known stays on both apexes: the app still claims grabit365.com, and neither the
+  // Android nor the Apple verifier follows a redirect (the AASA has no extension to exempt it).
+  const isWellKnown = pathname.startsWith('/.well-known/');
+  if (/^(www\.)?grabit365\.com$/i.test(host) && pathname !== '/moved' && !isStaticAsset && !isWellKnown) {
     return NextResponse.redirect(`https://letsgrabbit.com${pathname}${req.nextUrl.search}`, 301);
   }
 

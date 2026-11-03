@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.unifiednexgrade.grabbit",
+      "sha256_cert_fingerprints": [
+        "75:66:66:7B:DD:09:02:70:82:37:5C:C5:06:E2:08:5A:2A:0A:95:1B:E9:00:9B:7A:D0:35:DD:FB:31:7F:52:09",
+        "A3:A1:79:8B:63:9E:BF:75:90:7C:69:70:CB:01:3D:3C:BF:39:E1:03:45:F4:83:48:D7:09:E6:66:D4:5C:D0:DC"
+      ]
+    }
+  }
+]
