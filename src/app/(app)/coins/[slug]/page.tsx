@@ -5,7 +5,8 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { NavSpacer } from '@/components/gb/kit';
 import type { RealCafe } from '@/components/gb/cards';
-import type { LoyaltyHistory } from '@/lib/loyalty';
+import type { LoyaltyHistory, StampStatus } from '@/lib/loyalty';
+import { StampCard } from '@/components/gb/StampCard';
 import { MS } from '@/components/gb/kit';
 import { CafeMark, CoinsHeader, EmptyState, COINS_BG, expiryNotice, fmtCoins } from '../parts';
 
@@ -25,6 +26,7 @@ export default function CafeCoinsPage() {
   const [loading, setLoading] = useState(true);
   const [cafe, setCafe] = useState<RealCafe | null>(null);
   const [h, setH] = useState<LoyaltyHistory | null>(null);
+  const [stamp, setStamp] = useState<StampStatus | null>(null);
 
   useEffect(() => {
     fetch('/api/proxy/grabit/cafes')
@@ -35,6 +37,8 @@ export default function CafeCoinsPage() {
         setCafe(c);
         const r = await fetch(`/api/proxy/grabit/loyalty/history?cafeId=${c.id}`);
         if (r.ok) setH(await r.json());
+        const sr = await fetch(`/api/proxy/grabit/loyalty/stamps?cafeId=${c.id}`);
+        if (sr.ok) setStamp(await sr.json());
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -46,10 +50,12 @@ export default function CafeCoinsPage() {
 
       {loading ? (
         <div style={{ padding: '28px 0', textAlign: 'center', color: 'var(--gb-muted)', fontSize: 14, fontWeight: 600 }}>Loading…</div>
-      ) : !cafe || !h?.active ? (
+      ) : !cafe || (!h?.active && !stamp?.active) ? (
         <EmptyState title="No coins at this cafe" href="/coins" cta="All my coins" />
       ) : (
         <div style={{ padding: '16px 16px 0' }}>
+          {stamp?.active && <div style={{ marginBottom: 14 }}><StampCard stamp={stamp} cafeName={cafe.name} /></div>}
+          {h?.active && (<>
           <div style={{ background: '#fff', borderRadius: 20, padding: 18 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
               <CafeMark cafe={cafe} size={32} />
@@ -105,6 +111,7 @@ export default function CafeCoinsPage() {
               </div>
             );
           })}
+          </>)}
         </div>
       )}
       <NavSpacer />

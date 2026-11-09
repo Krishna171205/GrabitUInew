@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MS } from '@/components/gb/kit';
 import type { StreakView } from '@/types/grabbit';
+import type { StampStatus } from '@/lib/loyalty';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 /**
@@ -50,8 +51,9 @@ const RULES: Array<{ icon: string; title: string; body: string }> = [
   },
 ];
 
-export function StreakRulesSheet({ streak, onClose }: { streak: StreakView | null; onClose: () => void }) {
+export function StreakRulesSheet({ streak, stamp, onClose }: { streak: StreakView | null; stamp?: StampStatus | null; onClose: () => void }) {
   const weeks = streak?.weeks ?? 0;
+  const stampTiers = stamp?.active && stamp.tiers.length > 0 ? stamp : null;
   // Rendered into body: at z-index 60 the sheet still sat under the bottom bar, because
   // an ancestor of the card opens its own stacking context and traps it. A modal has to
   // escape the tree it was declared in, not out-number it.
@@ -119,8 +121,11 @@ export function StreakRulesSheet({ streak, onClose }: { streak: StreakView | nul
             What you earn
           </div>
           <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {MILESTONE_REWARDS.map((m) => {
-              const reached = weeks >= m.weeks;
+            {(stampTiers
+              ? stampTiers.tiers.map((t) => ({ weeks: t.stamps, reward: t.reward_label, unit: 'stamps', have: stampTiers.stamps }))
+              : MILESTONE_REWARDS.map((m) => ({ ...m, unit: 'weeks', have: weeks }))
+            ).map((m) => {
+              const reached = m.have >= m.weeks;
               return (
                 <div key={m.weeks} style={{
                   display: 'flex', alignItems: 'center', gap: 12, padding: '11px 13px', borderRadius: 13,
@@ -130,17 +135,17 @@ export function StreakRulesSheet({ streak, onClose }: { streak: StreakView | nul
                   <span className="mono" style={{
                     fontSize: 13, fontWeight: 800, color: reached ? 'var(--gb-ink)' : 'var(--gb-muted)',
                     minWidth: 58,
-                  }}>{m.weeks} weeks</span>
+                  }}>{m.weeks} {m.unit}</span>
                   <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: 'var(--gb-text)' }}>{m.reward}</span>
                   {reached
                     ? <MS name="check_circle" size={19} color="var(--gb-green)" />
-                    : <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--gb-muted-2)' }}>{m.weeks - weeks} to go</span>}
+                    : <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--gb-muted-2)' }}>{m.weeks - m.have} to go</span>}
                 </div>
               );
             })}
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--gb-muted-2)', marginTop: 10, lineHeight: 1.45 }}>
-            Rewards are claimed at the counter. Show this screen to the café.
+            {stampTiers ? 'Stamp rewards are added to your account automatically. Use them at your next checkout.' : 'Rewards are claimed at the counter. Show this screen to the café.'}
           </div>
         </div>
       </div>

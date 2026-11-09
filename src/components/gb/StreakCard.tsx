@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { MS } from '@/components/gb/kit';
 import { StreakRulesSheet, MILESTONE_REWARDS } from '@/components/gb/StreakRulesSheet';
 import type { StreakView, StreakWeekCell } from '@/types/grabbit';
+import { stampProgressLine, type StampStatus } from '@/lib/loyalty';
 
 /**
  * The weekly order streak, as a cafe stamp card.
@@ -72,7 +73,7 @@ function Stamp({ cell }: { cell: StreakWeekCell }) {
   }
 }
 
-export function StreakCard({ streak, slug }: { streak: StreakView | null; slug?: string }) {
+export function StreakCard({ streak, slug, stamp }: { streak: StreakView | null; slug?: string; stamp?: StampStatus | null }) {
   const [rulesOpen, setRulesOpen] = useState(false);
 
   if (!streak) {
@@ -81,7 +82,9 @@ export function StreakCard({ streak, slug }: { streak: StreakView | null; slug?:
 
   const s = streak;
   const orderHref = slug ? `/${slug}` : '/home';
-  const reward = MILESTONE_REWARDS.find((m) => m.weeks === s.next_milestone)?.reward;
+  // A cafe running its own stamp card owns the rewards: its tiers replace the fixed streak milestones.
+  const stampLine = stampProgressLine(stamp);
+  const reward = stampLine ? undefined : MILESTONE_REWARDS.find((m) => m.weeks === s.next_milestone)?.reward;
   const dormant = s.status === 'BROKEN' || s.status === 'NONE';
 
   const copy = (() => {
@@ -168,7 +171,10 @@ export function StreakCard({ streak, slug }: { streak: StreakView | null; slug?:
             <div style={{ fontSize: 13.5, fontWeight: 700, color: copy.tone, marginTop: 6, lineHeight: 1.35 }}>
               {copy.line}
             </div>
-            {s.next_milestone != null && !dormant && (
+            {stampLine && (
+              <div style={{ fontSize: 11.5, color: MUTED, marginTop: 5, fontWeight: 600 }}>{stampLine}</div>
+            )}
+            {!stampLine && s.next_milestone != null && !dormant && (
               <div style={{ fontSize: 11.5, color: MUTED, marginTop: 5, fontWeight: 600 }}>
                 {s.weeks_to_milestone === 0
                   ? reward ? `${s.next_milestone} weeks reached: ${reward.toLowerCase()}` : `${s.next_milestone}-week milestone reached`
@@ -241,7 +247,7 @@ export function StreakCard({ streak, slug }: { streak: StreakView | null; slug?:
           <MS name="chevron_right" size={18} color="#fff" />
         </Link>
       )}
-      {rulesOpen && <StreakRulesSheet streak={s} onClose={() => setRulesOpen(false)} />}
+      {rulesOpen && <StreakRulesSheet streak={s} stamp={stamp} onClose={() => setRulesOpen(false)} />}
     </section>
   );
 }

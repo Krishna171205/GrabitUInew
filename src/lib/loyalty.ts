@@ -24,3 +24,28 @@ export interface LoyaltyHistory {
   expiring_soon: { points: number; at: string } | null;
   transactions: { id: number; kind: 'earn' | 'redeem' | 'adjust' | 'expiry'; points: number; created_at: string; note: string | null }[];
 }
+
+export type StampRewardType = 'free_item' | 'flat_off' | 'coins';
+export interface StampTier { stamps: number; reward_label: string; reward_type: StampRewardType; value: number }
+
+/** Wire shape of GET /api/grabit/loyalty/stamps?cafeId=... : the cafe's stamp card and where this
+ *  customer is on it. `stamps` counts the current card (1..card_size), `lifetime_stamps` all of them. */
+export interface StampStatus {
+  active: boolean;
+  tiers: StampTier[];
+  card_size: number;
+  stamps: number;
+  lifetime_stamps: number;
+  stamped_today: boolean;
+  next: StampTier | null;
+}
+
+/** "3 more stamps → free cookie", or a reached line when the card is sitting on a tier. Null when there is nothing to say. */
+export function stampProgressLine(s: StampStatus | null | undefined): string | null {
+  if (!s?.active || !s.next) return null;
+  const left = s.next.stamps - s.stamps;
+  if (left === 0) return `${s.next.stamps} stamps reached: ${s.next.reward_label.toLowerCase()}`;
+  // next wraps to the first tier once the card is full, so a negative gap means a fresh card.
+  if (left < 0) return `${s.next.stamps} stamps → ${s.next.reward_label.toLowerCase()}`;
+  return `${left} more ${left === 1 ? 'stamp' : 'stamps'} → ${s.next.reward_label.toLowerCase()}`;
+}

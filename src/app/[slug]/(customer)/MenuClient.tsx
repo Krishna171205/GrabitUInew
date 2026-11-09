@@ -20,6 +20,8 @@ import { PairingSheet } from '@/components/gb/PairingSheet';
 import { pairingsFor } from '@/components/gb/pairings';
 import { itemMrp, priceByName } from '@/components/gb/combo-price';
 import { CustomizeSheet, type CustomizeSelection } from '@/components/gb/CustomizeSheet';
+import { StampStrip } from '@/components/gb/StampCard';
+import type { StampStatus } from '@/lib/loyalty';
 import { CafeReviewsSheet } from '@/components/gb/CafeReviewsSheet';
 import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
@@ -141,6 +143,17 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   // on create/update/delete too, so the same event refetches both off one connection.
   const [offers, setOffers] = useState<GrabbitOffer[]>(initialOffers);
   useEffect(() => setOffers(initialOffers), [initialOffers]);
+
+  // The cafe's stamp card + this customer's progress. Logged-in only (it is keyed by phone);
+  // fails quiet, since a missing card is just an absent strip.
+  const [stamp, setStamp] = useState<StampStatus | null>(null);
+  useEffect(() => {
+    if (!isLoggedIn || !cafe?.id) { setStamp(null); return; }
+    fetch(`/api/proxy/grabit/loyalty/stamps?cafeId=${cafe.id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v: StampStatus | null) => setStamp(v?.active ? v : null))
+      .catch(() => setStamp(null));
+  }, [isLoggedIn, cafe?.id]);
 
   useEffect(() => {
     const refetchMenu = () => {
@@ -821,6 +834,12 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             </div>
             <Link href={`/login?next=${encodeURIComponent(cafePath())}`} style={{ color: 'var(--gb-primary)', fontWeight: 700, fontSize: 13, whiteSpace: 'nowrap' }}>Log in →</Link>
           </div>
+        </div>
+      )}
+
+      {stamp && !q && (
+        <div style={{ padding: '16px 16px 0' }}>
+          <StampStrip stamp={stamp} href={`/coins/${slug}`} />
         </div>
       )}
 

@@ -10,6 +10,7 @@ import { isRealOrder } from '@/components/gb/orders';
 import { StreakCard } from '@/components/gb/StreakCard';
 import type { RealCafe } from '@/components/gb/cards';
 import type { StreakView } from '@/types/grabbit';
+import type { StampStatus } from '@/lib/loyalty';
 import { apiJsonOr } from '@/lib/api';
 import { useSkin } from '@/lib/skinContext';
 
@@ -71,6 +72,7 @@ export default function ProfilePage() {
       both. Empty until the reads land, and empty when nothing is owed anywhere. */
   const [credits, setCredits] = useState<{ owedPaise: number; limitPaise: number; cafeName: string; cafeSlug: string }[]>([]);
   const [streak, setStreak] = useState<StreakView | null>(null);
+  const [stamp, setStamp] = useState<StampStatus | null>(null);
   const [favouritesCount, setFavouritesCount] = useState<number | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState('');
@@ -164,6 +166,15 @@ export default function ProfilePage() {
       }
     });
   }, [skin]);
+
+  // The primary cafe's own stamp card, when it runs one, takes over the streak card's reward line.
+  useEffect(() => {
+    if (!primaryCafe) { setStamp(null); return; }
+    fetch(`/api/proxy/grabit/loyalty/stamps?cafeId=${primaryCafe.id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v: StampStatus | null) => setStamp(v))
+      .catch(() => setStamp(null));
+  }, [primaryCafe]);
 
   // One retry on a network-level failure (fetch throwing rather than a clean
   // HTTP error) — the direct-to-S3 PUT is a single flaky connection with no
@@ -334,7 +345,7 @@ export default function ProfilePage() {
       )}
 
       <div className="gb-streak-slot" style={{ margin: '-30px 0 0', position: 'relative', zIndex: 2 }}>
-        <StreakCard streak={streak} slug={primaryCafe?.slug} />
+        <StreakCard streak={streak} slug={primaryCafe?.slug} stamp={stamp} />
       </div>
       </div>
 
