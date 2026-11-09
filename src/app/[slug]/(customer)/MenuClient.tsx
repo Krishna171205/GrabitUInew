@@ -21,6 +21,7 @@ import { pairingsFor } from '@/components/gb/pairings';
 import { itemMrp, priceByName } from '@/components/gb/combo-price';
 import { CustomizeSheet, type CustomizeSelection } from '@/components/gb/CustomizeSheet';
 import { StampStrip } from '@/components/gb/StampCard';
+import { WalletButtons } from '@/components/gb/WalletButtons';
 import type { StampStatus } from '@/lib/loyalty';
 import { CafeReviewsSheet } from '@/components/gb/CafeReviewsSheet';
 import { useBackTo } from '@/lib/useBackTo';
@@ -840,6 +841,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       {stamp && !q && (
         <div style={{ padding: '16px 16px 0' }}>
           <StampStrip stamp={stamp} href={`/coins/${slug}`} />
+          <WalletButtons slug={slug} />
         </div>
       )}
 

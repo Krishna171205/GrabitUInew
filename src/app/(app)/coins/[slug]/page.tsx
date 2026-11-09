@@ -54,7 +54,7 @@ export default function CafeCoinsPage() {
         <EmptyState title="No coins at this cafe" href="/coins" cta="All my coins" />
       ) : (
         <div style={{ padding: '16px 16px 0' }}>
-          {stamp?.active && <div style={{ marginBottom: 14 }}><StampCard stamp={stamp} cafeName={cafe.name} /></div>}
+          {stamp?.active && <div style={{ marginBottom: 14 }}><StampCard stamp={stamp} cafeName={cafe.name} slug={cafe.slug} /></div>}
           {h?.active && (<>
           <div style={{ background: '#fff', borderRadius: 20, padding: 18 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>

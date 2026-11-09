@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { MS } from '@/components/gb/kit';
 import { stampProgressLine, type StampStatus } from '@/lib/loyalty';
+import { WalletButtons } from '@/components/gb/WalletButtons';
 
 /**
  * One cafe's stamp card: a grid with one cell per stamp, filled as the customer collects, a gift
  * on every cell that pays out. The reward lands in their account by itself (a personal offer or
  * coins), so the only copy needed here is how far away the next one is.
  */
-export function StampCard({ stamp, cafeName }: { stamp: StampStatus; cafeName?: string }) {
+export function StampCard({ stamp, cafeName, slug }: { stamp: StampStatus; cafeName?: string; slug?: string }) {
   const rewardAt = new Map(stamp.tiers.map((t) => [t.stamps, t]));
   const cells = Array.from({ length: stamp.card_size }, (_, i) => i + 1);
   const line = stampProgressLine(stamp);
@@ -46,6 +47,7 @@ export function StampCard({ stamp, cafeName }: { stamp: StampStatus; cafeName?: 
       <div style={{ fontSize: 12, color: 'var(--gb-muted)', marginTop: 6, lineHeight: 1.45 }}>
         {stamp.stamped_today ? 'Stamped today. ' : ''}One stamp per day on any paid order. Rewards show up on your next checkout.
       </div>
+      {slug && <WalletButtons slug={slug} />}
     </section>
   );
 }
