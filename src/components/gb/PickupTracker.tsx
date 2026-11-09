@@ -6,6 +6,7 @@ import type { GrabbitOrderWithItems } from '@gradient365/gradient-commons';
 import { MS } from '@/components/gb/kit';
 import { inr } from '@/components/gb/format';
 import { CafeLogo, InvoicePage, type InvoiceCafe } from '@/components/gb/InvoicePage';
+import TableGames from '@/components/games/TableGames';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 const INK = '#202020';
@@ -68,6 +69,7 @@ export function PickupTracker({ order, cafeName, cafeLogo, cafeSub, invoiceCafe,
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const [enlarged, setEnlarged] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(!!openReviewOnLoad);
   const stage = stageOf(order.status);
   const ready = stage === 2;
@@ -82,6 +84,12 @@ export function PickupTracker({ order, cafeName, cafeLogo, cafeSub, invoiceCafe,
     : ready ? isDineIn ? `${cafeName} is bringing it over` : 'Head to the counter and show this code'
     : stage === 1 ? `${cafeName} is preparing your order` : `Waiting for ${cafeName} to accept`;
 
+
+  // The games replace this screen but this component stays mounted, so the order page's own
+  // polling and live stream keep feeding `order` and the banner below follows it.
+  if (playing) {
+    return <TableGames onBack={() => setPlaying(false)} banner={ready ? (isDineIn ? 'Your order is on its way to your table' : 'Your order is ready, come collect') : collected ? 'Your order is done. Enjoy!' : null} />;
+  }
 
   return (
     <div style={{ minHeight: '100dvh', background: '#F1F0F5', color: INK, fontSize: 14 }}>
@@ -196,6 +204,15 @@ export function PickupTracker({ order, cafeName, cafeLogo, cafeSub, invoiceCafe,
             <span style={{ fontSize: 17, fontWeight: 700, color: INK, fontVariantNumeric: 'tabular-nums' }}>{inr(order.total_amount)}</span>
           </div>
         </div>
+
+        {!collected && (
+          <button
+            onClick={() => setPlaying(true)}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: 'calc(100% - 32px)', margin: '16px 16px 0', border: 'none', borderRadius: 50, background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', padding: 14 }}
+          >
+            <MS name="sports_esports" size={20} color="var(--gb-on-primary)" />Play while you wait
+          </button>
+        )}
 
         <button
           onClick={() => setReceiptOpen(true)}

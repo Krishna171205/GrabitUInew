@@ -55,6 +55,9 @@ export default function DineInLanding({ slug, cafeName, logoUrl, table, onStart 
         Start ordering
         <MS name="arrow_forward" size={22} color="#fff" />
       </button>
+      <Link href={cafePath(`/play`)} style={{ marginTop: 14, textAlign: 'center', fontSize: 14, fontWeight: 800, color: 'var(--gb-ink)' }}>
+        Just here to play? Games for your table
+      </Link>
       <Link href={cafePath(`/table`)} style={{ marginTop: 14, textAlign: 'center', fontSize: 13.5, fontWeight: 700, color: 'var(--gb-primary)' }}>
         Not Table {table}? Change table
       </Link>
