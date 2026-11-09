@@ -11,9 +11,13 @@ const STEPS = [
   { icon: 'room_service', title: 'We bring it over', body: 'Your order is served right at your table.' },
 ] as const;
 
-export default function DineInLanding({ slug, cafeName, logoUrl, table, onStart }: {
-  slug: string; cafeName: string; logoUrl?: string | null; table: string; onStart: () => void;
+const HEX = /^#[0-9a-f]{6}$/i;
+
+export default function DineInLanding({ slug, cafeName, logoUrl, bio, brandColor, table, onStart }: {
+  slug: string; cafeName: string; logoUrl?: string | null; bio?: string | null; brandColor?: string | null; table: string; onStart: () => void;
 }) {
+  // The cafe's own colour is only a ring around its logo: the Grabbit blue stays the action colour.
+  const ring = brandColor && HEX.test(brandColor) ? brandColor : null;
   const cafePath = useCafePath(slug);
   return (
     <div className="gb-shell" style={{ background: 'linear-gradient(180deg, #E6F0FF 0%, var(--gb-surface) 55%)', minHeight: '100dvh', display: 'flex', flexDirection: 'column', padding: 'calc(36px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))' }}>
@@ -22,7 +26,7 @@ export default function DineInLanding({ slug, cafeName, logoUrl, table, onStart 
           TABLE {table}
         </span>
         <div style={{ marginTop: 26, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 84, height: 84, borderRadius: 24, background: '#fff', display: 'grid', placeItems: 'center', overflow: 'hidden', boxShadow: '0 10px 26px -12px rgba(15,23,42,.35)', border: '1px solid var(--gb-line)' }}>
+          <div style={{ width: 84, height: 84, borderRadius: 24, background: '#fff', display: 'grid', placeItems: 'center', overflow: 'hidden', boxShadow: '0 10px 26px -12px rgba(15,23,42,.35)', border: ring ? `3px solid ${ring}` : '1px solid var(--gb-line)' }}>
             {logoUrl
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={logoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -30,6 +34,7 @@ export default function DineInLanding({ slug, cafeName, logoUrl, table, onStart 
           </div>
           <h1 className="gb-serif" style={{ fontSize: 30, fontWeight: 500, lineHeight: 1.1, margin: 0, color: 'var(--gb-text-strong)' }}>{cafeName}</h1>
           <div style={{ fontSize: 14, color: 'var(--gb-muted)', fontWeight: 600 }}>Order from your table</div>
+          {bio && <div style={{ fontSize: 13.5, color: 'var(--gb-muted)', fontWeight: 500, lineHeight: 1.4, maxWidth: 320, textAlign: 'center' }}>{bio}</div>}
         </div>
       </div>
 

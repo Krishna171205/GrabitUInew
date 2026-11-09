@@ -87,7 +87,7 @@ interface FavItem {
 type MenuItemWithRating = GrabbitMenuItem & { highly_reordered?: boolean };
 
 /** avg_rating/review_count aren't on the shared GrabbitCafe type yet - single consumer. */
-type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number; logo_url?: string | null; cooking_request_enabled?: boolean };
+type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number; logo_url?: string | null; bio?: string | null; brand_color?: string | null; cooking_request_enabled?: boolean };
 
 interface Props {
   slug: string;
@@ -710,6 +710,8 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
         slug={slug}
         cafeName={cafe.name}
         logoUrl={cafe.logo_url}
+        bio={cafe.bio}
+        brandColor={cafe.brand_color}
         table={table}
         onStart={() => { markDineInStarted(slug, table); setDineInReady(true); }}
       />
@@ -772,6 +774,9 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
               </>
             ) : 'Order ahead · Skip the queue'}
           </div>
+          {cafe.bio && (
+            <div style={{ fontSize: 13, fontWeight: 500, color: 'rgba(255,255,255,.9)', marginTop: 6, lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{cafe.bio}</div>
+          )}
           {outlets.sheet}
           {cafe.review_count != null && cafe.review_count > 0 && (
             <button
