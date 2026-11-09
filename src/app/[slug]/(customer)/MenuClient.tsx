@@ -28,6 +28,7 @@ import { menuImageSrc, hasRealPhoto } from '@/lib/menu-image';
 import { dineInStarted, markDineInStarted } from '@/lib/dinein';
 import { COVER_ART, FIND_US } from '@/lib/cafeSkin';
 import { splitNutrition } from '@/lib/nutrition';
+import { MENU_TAG_FILTERS, matchesTagFilters, dietaryBadges, containsLine, type MenuTagFilter } from '@/lib/menuTags';
 import { useSkin, useCafePath } from '@/lib/skinContext';
 import { CafeFindUs } from '@/components/gb/CafeFindUs';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
@@ -102,6 +103,20 @@ interface Props {
   initialQuery?: string | null;
   initialAcceptingOrders?: boolean;
   initialReopensAt?: string | null;
+}
+
+function TagBadges({ item }: { item: { allergens?: string[]; dietary?: string[] } }) {
+  const badges = dietaryBadges(item);
+  const contains = containsLine(item);
+  if (badges.length === 0 && !contains) return null;
+  return (
+    <div style={{ marginTop: 5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}>
+      {badges.map(b => (
+        <span key={b} style={{ fontSize: 10, fontWeight: 700, lineHeight: 1, padding: '3px 6px', borderRadius: 999, background: 'var(--gb-green-tint)', color: 'var(--gb-green)', whiteSpace: 'nowrap' }}>{b}</span>
+      ))}
+      {contains && <span style={{ fontSize: 10.5, fontWeight: 500, color: 'var(--gb-muted)', lineHeight: 1.3 }}>Contains: {contains}</span>}
+    </div>
+  );
 }
 
 export default function MenuClient({ slug, cafeList, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders, initialReopensAt = null }: Props) {
@@ -249,10 +264,13 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   const [showViewPicker, setShowViewPicker] = useState(false);
   const [sortMode, setSortMode] = useState<SortModeId>('recommended');
   const [showSortSheet, setShowSortSheet] = useState(false);
-  // Veg/Non-Veg: real filter, real field (item.is_veg) - it just happens every item on
-  // every cafe here is veg today (see the Veg-badge comment on the item card), same as
-  // the badge itself, so Non-Veg legitimately shows nothing until a cafe's menu needs it.
+  // Veg/Non-Veg: real filter on item.is_veg, which Omega pushes per item (a cafe with
+  // non-veg dishes shows them under Non-Veg).
   const [activeDiet, setActiveDiet] = useState<Set<'veg' | 'non_veg'>>(new Set());
+  // Allergen/dietary tags from the cafe's Omega menu (allergens + dietary on each item). Unlike
+  // Veg/Non-Veg these AND together; items a cafe has not tagged have empty lists.
+  const [activeTagFilters, setActiveTagFilters] = useState<Set<MenuTagFilter>>(new Set());
+  const toggleTagFilter = (id: MenuTagFilter) => setActiveTagFilters(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
   // In Stock is on by default (a customer opens the menu wanting to order, not to browse
   // what's sold out) and, unlike New/Rated 4+ below, is a real toggle: removing it reveals
   // unavailable items instead of doing nothing. "New" and "Rated 4+" aren't offered at
@@ -457,6 +475,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     // Selecting both (or neither) means no dietary opinion - show everything, same as
     // the reference sheet's two independent toggle pills.
     && (activeDiet.size === 0 || activeDiet.size === 2 || (activeDiet.has('veg') ? i.is_veg : !i.is_veg))
+    && matchesTagFilters(i, activeTagFilters)
     && (otherTags.length === 0 || otherTags.some(t =>
         t === 'bestseller' ? i.is_bestseller
         : t === 'highly_reordered' ? i.highly_reordered
@@ -496,7 +515,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   }, [showCategoriesSheet, allSubcats.length]);
   // In Stock being ON is the default, unchanged state - it shouldn't inflate the count or
   // show as a removable pill until someone actually turns it off.
-  const activeFilterCount = (sortMode !== 'recommended' ? 1 : 0) + activeDiet.size + otherTags.length + (activeTags.has('in_stock') ? 0 : 1);
+  const activeFilterCount = (sortMode !== 'recommended' ? 1 : 0) + activeDiet.size + activeTagFilters.size + otherTags.length + (activeTags.has('in_stock') ? 0 : 1);
   // Sections group by the cafe's own subcategory ("Chaap", "Starters", "Cold Coffee"),
   // which is the granularity a real menu is actually organized at - the 5-value category
   // enum is too coarse to make a useful collapsible section on its own (most cafes would
@@ -999,6 +1018,11 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             </span>
             Non-Veg
           </button>
+          {MENU_TAG_FILTERS.map(f => (
+            <button key={f.id} style={chip(activeTagFilters.has(f.id))} onClick={() => toggleTagFilter(f.id)} aria-pressed={activeTagFilters.has(f.id)}>
+              {f.label}
+            </button>
+          ))}
           {([['bestseller', 'local_fire_department', 'Bestseller'], ['highly_reordered', 'autorenew', 'Highly Ordered'], ['on_offer', 'local_offer', 'On Offer']] as const).map(([id, icon, label]) => (
             <button key={id} style={chip(activeTags.has(id))} onClick={() => setActiveTags(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; })}>
               <MS name={icon} size={14} color={activeTags.has(id) ? '#fff' : 'var(--gb-primary)'} />
@@ -1172,6 +1196,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                         )}
                       </div>
                       {item.description && (() => { const n = splitNutrition(item.description); return (<>{n.text && <div style={{ fontSize: 12, color: 'var(--gb-muted)', lineHeight: 1.35, marginTop: 3, fontWeight: 500 }}>{n.text}</div>}{n.nutrition && <div style={{ fontSize: 11.5, color: 'var(--gb-primary)', lineHeight: 1.35, marginTop: 3, fontWeight: 700 }}>{n.nutrition}</div>}</>); })()}
+                      <TagBadges item={item} />
                       <div onClick={e => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: viewMode === 'list' ? 'auto' : 10, paddingTop: 8 }}>
                         {mrpByItem.get(item.id) != null && mrpByItem.get(item.id)! > item.price ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -1258,6 +1283,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                         )}
                       </div>
                       {item.description && (() => { const n = splitNutrition(item.description); return (<>{n.text && <div className="gb-card-desc" style={{ fontSize: 12, color: 'var(--gb-muted)', lineHeight: 1.35, marginTop: 3, fontWeight: 500, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{n.text}</div>}{n.nutrition && <div style={{ fontSize: 11.5, color: 'var(--gb-primary)', lineHeight: 1.35, marginTop: 3, fontWeight: 700 }}>{n.nutrition}</div>}</>); })()}
+                      <TagBadges item={item} />
                       <div onClick={e => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 'auto', paddingTop: 8 }}>
                         {mrpByItem.get(item.id) != null && mrpByItem.get(item.id)! > item.price ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -1510,6 +1536,14 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
                     </span>
                     Non-Veg
                   </button>
+                  {MENU_TAG_FILTERS.map(f => (
+                    <button key={f.id} style={sheetChip(activeTagFilters.has(f.id))} onClick={() => toggleTagFilter(f.id)} aria-pressed={activeTagFilters.has(f.id)}>
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', lineHeight: 1.4, marginTop: 10 }}>
+                  Based on what each cafe has listed. For a severe allergy, check with the cafe before ordering.
                 </div>
               </div>
               <div style={{ background: '#fff', borderRadius: 14, padding: '14px 14px 16px' }}>
@@ -1528,7 +1562,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
               </div>
             </div>
             <div style={{ display: 'flex', gap: 12, padding: '12px 14px calc(12px + env(safe-area-inset-bottom))', background: '#fff', boxShadow: '0 -2px 10px rgba(0,0,0,.07)', flex: 'none' }}>
-              <button onClick={() => { setSortMode('recommended'); setActiveDiet(new Set()); setActiveTags(new Set(['in_stock'])); }} style={{ flex: 1, height: 50, borderRadius: 14, border: '1px solid var(--gb-line-3)', background: '#fff', fontWeight: 500, fontSize: 17, cursor: 'pointer', color: 'var(--gb-text)', fontFamily: SHEET_FONT }}>
+              <button onClick={() => { setSortMode('recommended'); setActiveDiet(new Set()); setActiveTagFilters(new Set()); setActiveTags(new Set(['in_stock'])); }} style={{ flex: 1, height: 50, borderRadius: 14, border: '1px solid var(--gb-line-3)', background: '#fff', fontWeight: 500, fontSize: 17, cursor: 'pointer', color: 'var(--gb-text)', fontFamily: SHEET_FONT }}>
                 Clear All
               </button>
               <button onClick={() => setShowSortSheet(false)} style={{ flex: 1, height: 50, borderRadius: 14, border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontWeight: 600, fontSize: 17, cursor: 'pointer', fontFamily: SHEET_FONT }}>

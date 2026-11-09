@@ -42,6 +42,8 @@ export interface GrabbitMenuItem {
   prep_time_minutes?: number;
   is_veg?: boolean | null; // null/undefined = unknown; render no veg mark
   is_bestseller?: boolean;
+  allergens?: string[]; // codes, see lib/menuTags; absent/empty = none declared
+  dietary?: string[]; // vegan | jain | gluten_free | contains_egg
 }
 
 export interface GrabbitMenuSubcategory {
