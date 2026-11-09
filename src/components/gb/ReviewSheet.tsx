@@ -48,6 +48,59 @@ function remember(key: string, orderId: number) {
 export const isReviewed = (orderId: number) => readSet(KEY_DONE).has(orderId);
 export const markReviewed = (orderId: number) => remember(KEY_DONE, orderId);
 
+/** What the backend says after a review: 4-5 stars may carry a Google link, 1-3 stay private. */
+export interface ReviewOutcome {
+  positive: boolean;
+  googleReviewUrl: string | null;
+  coinsAwarded: number;
+}
+
+/** A 409 (rated already) or an unreadable body is not an error for the customer: no link, no coins. */
+export async function readReviewOutcome(r: Response): Promise<ReviewOutcome> {
+  try {
+    const b = await r.json();
+    return {
+      positive: !!b.positive,
+      googleReviewUrl: typeof b.googleReviewUrl === 'string' ? b.googleReviewUrl : null,
+      coinsAwarded: Number(b.coinsAwarded) || 0,
+    };
+  } catch {
+    return { positive: false, googleReviewUrl: null, coinsAwarded: 0 };
+  }
+}
+
+/**
+ * The line shown after submitting. Good ratings are offered the Google review; anything
+ * lower is told the owner (and only the owner) will read it. The Google link only exists
+ * when the cafe has set a Place ID, so no ghost button for cafes without one.
+ */
+export function ReviewOutcomeNote({ outcome, accent, muted }: { outcome: ReviewOutcome; accent: string; muted: string }) {
+  const coins = Math.round(outcome.coinsAwarded * 100) / 100;
+  return (
+    <>
+      <p style={{ margin: '6px 0 0', color: muted, fontWeight: 600 }}>
+        {outcome.positive ? 'Glad you enjoyed it!' : 'Thanks, the owner will see this.'}
+      </p>
+      {coins > 0 && (
+        <p style={{ margin: '8px 0 0', color: accent, fontWeight: 700 }}>+{coins} coins added to your wallet</p>
+      )}
+      {outcome.googleReviewUrl && (
+        <a
+          href={outcome.googleReviewUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            display: 'block', boxSizing: 'border-box', width: '100%', marginTop: 18, padding: '13px 16px', borderRadius: 13,
+            background: accent, color: '#fff', fontSize: 15, fontWeight: 800, textDecoration: 'none', textAlign: 'center',
+          }}
+        >
+          Share it on Google?
+        </a>
+      )}
+    </>
+  );
+}
+
 /* ------------------------------ Star rating ------------------------------ */
 function Stars({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
@@ -101,6 +154,7 @@ export function ReviewSheet({ pending, cafeName, onClose, onReviewed }: {
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [outcome, setOutcome] = useState<ReviewOutcome | null>(null);
 
   // App feedback (small secondary section)
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -120,11 +174,12 @@ export function ReviewSheet({ pending, cafeName, onClose, onReviewed }: {
     if (!rating) return;
     setSubmitting(true);
     try {
-      await fetch(`/api/proxy/grabit/orders/${pending.orderId}/review`, {
+      const r = await fetch(`/api/proxy/grabit/orders/${pending.orderId}/review`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ rating, tags: [...tags], comment: comment.trim() || null }),
       });
+      setOutcome(await readReviewOutcome(r));
       remember(KEY_DONE, pending.orderId);
       setSubmitted(true);
       onReviewed(pending.orderId);
@@ -204,7 +259,7 @@ export function ReviewSheet({ pending, cafeName, onClose, onReviewed }: {
                 <MS name="check" size={34} fill color="var(--gb-green)" />
               </div>
               <div className="gb-serif" style={{ fontSize: 21, fontWeight: 500, marginTop: 16 }}>Thanks for the review</div>
-              <div style={{ fontSize: 13.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 6 }}>It helps the cafe and the Gravit team improve.</div>
+              {outcome && <ReviewOutcomeNote outcome={outcome} accent="var(--gb-primary)" muted="var(--gb-muted)" />}
             </div>
           ) : (
             <>
@@ -356,7 +411,7 @@ export function ReviewGate() {
           pending={pending}
           cafeName={cafeName}
           onClose={() => setPending(null)}
-          onReviewed={() => setPending(null)}
+          onReviewed={() => { /* the sheet stays up on its thank-you; the customer closes it */ }}
         />
       )}
     </AnimatePresence>

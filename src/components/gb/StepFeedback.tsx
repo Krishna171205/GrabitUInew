@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { MS } from '@/components/gb/kit';
-import { TAGS, markReviewed } from '@/components/gb/ReviewSheet';
+import { TAGS, markReviewed, readReviewOutcome, ReviewOutcomeNote, type ReviewOutcome } from '@/components/gb/ReviewSheet';
 import { CafeHeaderCard, type InvoiceCafe } from '@/components/gb/InvoicePage';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
@@ -36,6 +36,7 @@ export function FeedbackForm({ orderId, customerName, cafe, token, onClose, onRe
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [outcome, setOutcome] = useState<ReviewOutcome | null>(null);
   useBodyScrollLock();
 
   const firstName = customerName?.trim().split(/\s+/)[0];
@@ -52,6 +53,7 @@ export function FeedbackForm({ orderId, customerName, cafe, token, onClose, onRe
       });
       // 409: rated already, from the app or another tab. Same outcome for the customer.
       if (!r.ok && r.status !== 409) throw new Error(String(r.status));
+      setOutcome(await readReviewOutcome(r));
       markReviewed(orderId);
       onReviewed();
       setStep(STEPS);
@@ -194,7 +196,9 @@ export function FeedbackForm({ orderId, customerName, cafe, token, onClose, onRe
                 🙏
               </motion.div>
               <h3 style={{ margin: '8px 0 0', fontSize: 18, fontWeight: 600 }}>Thank you{firstName ? `, ${firstName}` : ''}!</h3>
-              <p style={{ margin: '6px 0 0', color: MUTED }}>{cafe.name} will see your feedback.</p>
+              {outcome
+                ? <ReviewOutcomeNote outcome={outcome} accent={BLUE} muted={MUTED} />
+                : <p style={{ margin: '6px 0 0', color: MUTED }}>{cafe.name} will see your feedback.</p>}
               <button
                 onClick={onClose}
                 style={{ width: '100%', marginTop: 24, padding: '6px 12px', minHeight: 38, borderRadius: 20, border: `1px solid ${BLUE}`, background: BLUE, color: '#fff', fontSize: 16, cursor: 'pointer', fontFamily: 'inherit' }}
