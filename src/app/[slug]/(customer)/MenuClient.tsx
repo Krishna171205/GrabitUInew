@@ -13,6 +13,7 @@ import { MS, Veg } from '@/components/gb/kit';
 import { VoiceSearch } from '@/components/gb/VoiceSearch';
 import { inr, fmtTime12, todayHours, type DayHours } from '@/components/gb/format';
 import { ph } from '@/components/gb/data';
+import { WifiCard } from '@/components/gb/WifiCard';
 import { OfferStrip } from '@/components/gb/OfferStrip';
 import type { GrabbitOffer } from '@/components/gb/offers';
 import { PairingSheet } from '@/components/gb/PairingSheet';
@@ -783,6 +784,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       </div>
       {/* offers, right under the info strip like the rest of the cafe's headline facts */}
       <OfferStrip offers={offers} />
+      {table && <WifiCard slug={slug} />}
 
       </div>
 

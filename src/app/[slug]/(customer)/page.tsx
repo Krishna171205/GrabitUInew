@@ -174,7 +174,8 @@ export default async function HomePage(
     <MenuClient
       slug={slug}
       cafeList={cafeList}
-      cafe={cafe}
+      // Wi-Fi password must not reach server HTML (indexed); WifiCard fetches it client-side.
+      cafe={{ ...cafe, wifi_ssid: undefined, wifi_password: undefined } as typeof cafe}
       items={items}
       addons={addons ?? []}
       variations={variations ?? []}

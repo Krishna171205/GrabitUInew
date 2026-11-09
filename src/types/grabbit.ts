@@ -22,6 +22,9 @@ export interface GrabbitCafe {
    * and went unnoticed because that payload was typed `any` on the way in.
    */
   cover_url?: string | null;
+  /** Table-QR visitors only; never render into server HTML (cafe pages are indexed). */
+  wifi_ssid?: string | null;
+  wifi_password?: string | null;
 }
 
 export interface GrabbitMenuItem {
