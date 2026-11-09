@@ -13,6 +13,14 @@ const BUILD_ID = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12)
   || process.env.VERCEL_DEPLOYMENT_ID
   || `local-${Date.now()}`;
 
+// Error reports go to the host in the DSN (self-hosted GlitchTip). Reading it from the DSN
+// keeps connect-src in step with wherever the DSN points; a hardcoded host silently blocked
+// every browser report when it was missing here.
+const SENTRY_ORIGIN = (() => {
+  try { return process.env.NEXT_PUBLIC_SENTRY_DSN ? new URL(process.env.NEXT_PUBLIC_SENTRY_DSN).origin : ''; }
+  catch { return ''; }
+})();
+
 const securityHeaders = [
   // XSS: only allow scripts from self + Cashfree SDK
   {
@@ -39,7 +47,7 @@ const securityHeaders = [
       // clarity.ms + *.clarity.ms: Clarity posts collected session data to a
       // rotating subdomain, not just www - Microsoft's own CSP docs call for
       // the wildcard, a single host isn't enough.
-      `connect-src 'self' blob: https://api.cashfree.com https://sandbox.cashfree.com https://api.razorpay.com https://lumberjack.razorpay.com https://nominatim.openstreetmap.org https://api.grabit365.com https://gradient-cafe-assets-676591241313.s3.ap-south-1.amazonaws.com https://www.googletagmanager.com https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://stats.g.doubleclick.net https://www.clarity.ms https://*.clarity.ms${isDev ? ` ${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8083'}` : ''}`,
+      `connect-src 'self' blob: https://api.cashfree.com https://sandbox.cashfree.com https://api.razorpay.com https://lumberjack.razorpay.com https://nominatim.openstreetmap.org https://api.grabit365.com https://gradient-cafe-assets-676591241313.s3.ap-south-1.amazonaws.com https://www.googletagmanager.com https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://stats.g.doubleclick.net https://www.clarity.ms https://*.clarity.ms${SENTRY_ORIGIN ? ` ${SENTRY_ORIGIN}` : ''}${isDev ? ` ${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8083'}` : ''}`,
       // sdk.cashfree.com only hosts the loader/ping atoms. The v3 Drop-in renders the actual
       // checkout by POSTing a form into a modal iframe at api.cashfree.com/pg/view/sessions/checkout
       // (sandbox.cashfree.com in sandbox), so both frame-src AND form-action must allow it -
