@@ -774,13 +774,16 @@ export default function CartPage() {
 
   const delivering = mode === 'delivery' && !dineInTable && deliveryEnabled;
   // Cash on delivery means nothing at a table; pay-at-counter means nothing anywhere else.
+  // And with the cafe's cash switch off, neither is on offer at all.
   useEffect(() => {
     if (dineInTable && paymentMethod === 'cash_on_delivery') setPaymentMethod(null);
     if (!dineInTable && paymentMethod === 'counter') setPaymentMethod(null);
-  }, [dineInTable, paymentMethod]);
-  // Only pickup/delivery ever show the picker (see codEnabled block below) - dine-in
-  // and a cafe with COD off need no choice, so nothing blocks proceeding for them.
-  const paymentChosen = (!dineInTable && !codEnabled) || paymentMethod !== null;
+    if (!codEnabled && paymentMethod !== null && paymentMethod !== 'online') setPaymentMethod(null);
+  }, [dineInTable, paymentMethod, codEnabled]);
+  // The picker only shows when the cafe takes payment later (COD on): pay at the
+  // counter at a table, cash on pickup/delivery. With it off, online is the only way
+  // to pay, so there is no choice to make and nothing blocks proceeding.
+  const paymentChosen = !codEnabled || paymentMethod !== null;
   // A slot/address earns the customer's attention before payment does - they picked
   // what and when first, so the flow asks in that order too.
   const slotOk = dineInTable
@@ -1985,7 +1988,7 @@ export default function CartPage() {
           a row of chips - a payment choice earns the weight of a proper card, and
           each option carries its own one-line consequence instead of a footnote
           underneath that changes meaning depending which one is picked. */}
-      {(dineInTable || codEnabled) && (
+      {codEnabled && (
         <div
           ref={paymentRef}
           className={shakePayment ? 'gb-shake' : undefined}
@@ -2095,7 +2098,7 @@ export default function CartPage() {
               PAY USING
               {!dineInTable && codEnabled && <MS name="expand_more" size={13} />}
             </span>
-            <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--gb-text)' }}>{paymentMethod === 'cash_on_delivery' ? 'Cash' : paymentMethod === 'counter' ? 'Counter' : paymentMethod === 'online' ? 'UPI' : codEnabled || dineInTable ? 'Select' : 'UPI'}</span>
+            <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--gb-text)' }}>{paymentMethod === 'cash_on_delivery' ? 'Cash' : paymentMethod === 'counter' ? 'Counter' : paymentMethod === 'online' ? 'UPI' : codEnabled ? 'Select' : 'UPI'}</span>
           </div>
           <button
             disabled={placing || checkingAuth}
