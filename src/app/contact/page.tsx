@@ -46,6 +46,29 @@ export default function ContactPage() {
         </li>
       </ul>
 
+      <h2>Grievance Officer</h2>
+      <p>
+        As required by the Consumer Protection (E-Commerce) Rules, 2020, complaints about an order,
+        payment, refund or cafe on Grabbit can be raised with our Grievance Officer:
+      </p>
+      <ul>
+        <li>
+          <strong>Name:</strong> Mr. Sahil Kumar
+        </li>
+        <li>
+          <strong>Designation:</strong> Director, Unified Nexgrade Private Limited
+        </li>
+        <li>
+          <strong>Email:</strong> <a href={`mailto:${EMAIL}?subject=Grievance`}>{EMAIL}</a>
+        </li>
+        <li>
+          <strong>Phone:</strong> <a href="tel:+917496064936">+91 74960 64936</a>
+        </li>
+      </ul>
+      <p>
+        We acknowledge every complaint within 48 hours and resolve it within one month of receipt.
+      </p>
+
       <h2>Registered office</h2>
       <p>
         Unified Nexgrade Private Limited
