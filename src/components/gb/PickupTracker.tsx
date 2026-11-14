@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import type { GrabbitOrderWithItems } from '@gradient365/gradient-commons';
 import { MS } from '@/components/gb/kit';
 import { inr } from '@/components/gb/format';
 import { CafeLogo, InvoicePage, type InvoiceCafe } from '@/components/gb/InvoicePage';
 import TableGames from '@/components/games/TableGames';
+import { TableHelp } from '@/components/gb/TableHelp';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 const INK = '#202020';
@@ -70,6 +71,9 @@ export function PickupTracker({ order, cafeName, cafeLogo, cafeSub, invoiceCafe,
   const reduceMotion = useReducedMotion();
   const [enlarged, setEnlarged] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const { slug } = useParams<{ slug: string }>();
+  const pathname = usePathname();
+  const payAtTable = isDineIn && order.payment_method === 'counter' && order.payment_status !== 'paid' && !!token;
   const [receiptOpen, setReceiptOpen] = useState(!!openReviewOnLoad);
   const stage = stageOf(order.status);
   const ready = stage === 2;
@@ -158,6 +162,9 @@ export function PickupTracker({ order, cafeName, cafeLogo, cafeSub, invoiceCafe,
           </div>
         </button>
 
+        {/* still seated: the guest can ask for the waiter, water or the bill */}
+        {isDineIn && table != null && !collected && slug && <TableHelp slug={slug} table={table} />}
+
         {/* the cafe */}
         <div style={{ margin: '12px 16px 0', background: '#fff', borderRadius: 18, padding: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ borderRadius: 12, overflow: 'hidden', flex: 'none' }}>
@@ -204,6 +211,15 @@ export function PickupTracker({ order, cafeName, cafeLogo, cafeSub, invoiceCafe,
             <span style={{ fontSize: 17, fontWeight: 700, color: INK, fontVariantNumeric: 'tabular-nums' }}>{inr(order.total_amount)}</span>
           </div>
         </div>
+
+        {payAtTable && (
+          <button
+            onClick={() => router.push(`${pathname}/bill?t=${encodeURIComponent(token!)}&o=${order.id}`)}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: 'calc(100% - 32px)', margin: '16px 16px 0', border: 'none', borderRadius: 50, background: BLUE, color: '#fff', fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', padding: 14 }}
+          >
+            <MS name="credit_card" size={20} color="#fff" />Pay bill, split or tip
+          </button>
+        )}
 
         {!collected && (
           <button

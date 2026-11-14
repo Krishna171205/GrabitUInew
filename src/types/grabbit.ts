@@ -25,6 +25,8 @@ export interface GrabbitCafe {
   /** Table-QR visitors only; never render into server HTML (cafe pages are indexed). */
   wifi_ssid?: string | null;
   wifi_password?: string | null;
+  /** The cafe seats guests (Omega outlet dine-in switch). QSR / takeaway-only cafes are false. */
+  dine_in_enabled?: boolean;
 }
 
 export interface GrabbitMenuItem {
