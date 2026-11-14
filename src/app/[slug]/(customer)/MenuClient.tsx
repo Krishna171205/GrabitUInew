@@ -15,6 +15,7 @@ import { inr, fmtTime12, todayHours, type DayHours } from '@/components/gb/forma
 import { ph } from '@/components/gb/data';
 import { WifiCard } from '@/components/gb/WifiCard';
 import { TableHelp } from '@/components/gb/TableHelp';
+import { BookingButtons } from '@/components/gb/BookingSheet';
 import { OfferStrip } from '@/components/gb/OfferStrip';
 import type { GrabbitOffer } from '@/components/gb/offers';
 import { PairingSheet } from '@/components/gb/PairingSheet';
@@ -823,6 +824,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       </div>
       {/* offers, right under the info strip like the rest of the cafe's headline facts */}
       <OfferStrip offers={offers} />
+      <BookingButtons slug={slug} />
       {table && <WifiCard slug={slug} />}
       {table && cafe.dine_in_enabled && <TableHelp slug={slug} table={table} />}
 

@@ -73,13 +73,13 @@ export const BRAND_LOGIN: Record<string, { name: string; logo: string; tagline: 
 const BRAND_SHARED_PATHS = [
   '/login', '/complete-profile', '/terms', '/privacy', '/refunds',
   // The customer's account pages (not the cafe's): served as they are, in the cafe's skin.
-  '/profile', '/orders', '/favourites', '/addresses', '/offers', '/support', '/notifications', '/settings', '/coins',
+  '/profile', '/orders', '/favourites', '/addresses', '/offers', '/support', '/notifications', '/settings', '/coins', '/bookings',
 ];
 
 // The customer pages under /<slug>/. On a cafe's own address they are reached without the cafe
 // name (/cart, not /the-naked-bowl/cart): the address already says whose it is. Staff pages
 // (manage) and the retired wallet stay on the main site, where their own checks apply.
-const BRAND_CAFE_ROUTES = ['cart', 'order', 'table', 'dues'];
+const BRAND_CAFE_ROUTES = ['cart', 'order', 'table', 'dues', 'booking'];
 
 export type BrandRoute =
   | { action: 'pass' }
