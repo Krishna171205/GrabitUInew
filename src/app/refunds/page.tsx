@@ -27,7 +27,7 @@ const EMAIL = 'support@letsgrabbit.com';
 
 export default function RefundsPage() {
   return (
-    <LegalLayout title="Refunds & Cancellations" updated="2 August 2026">
+    <LegalLayout title="Refunds & Cancellations" updated="14 November 2026">
       <p>
         This policy explains when you can cancel a Grabbit order and how refunds are processed. Grabbit
         is operated by <strong>Unified Nexgrade Private Limited</strong>. All amounts are in Indian
@@ -70,7 +70,7 @@ export default function RefundsPage() {
       <h2>Non-refundable cases</h2>
       <ul>
         <li>Change of mind after payment.</li>
-        <li>Failure to pick up a prepared order within the cafe&apos;s stated holding time.</li>
+        <li>Failure to collect a prepared order within 30 minutes after the end of the pickup slot.</li>
         <li>Ordering the wrong item or the wrong pickup slot.</li>
       </ul>
 
