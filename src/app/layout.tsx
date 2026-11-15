@@ -4,6 +4,7 @@ import localFont from 'next/font/local';
 import './globals.css';
 import { SeoScripts } from '@/components/SEOScripts';
 import { Analytics } from '@/components/Analytics';
+import { CookieBanner } from '@/components/consent/CookieBanner';
 import { RegisterServiceWorker } from '@/components/gb/RegisterServiceWorker';
 import { EnablePushPrompt } from '@/components/gb/EnablePushPrompt';
 import AnimatedFavicon from '@/components/cup3d/AnimatedFavicon';
@@ -192,6 +193,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <Analytics />
+        <CookieBanner />
         <RegisterServiceWorker />
         <EnablePushPrompt />
         <AnimatedFavicon />

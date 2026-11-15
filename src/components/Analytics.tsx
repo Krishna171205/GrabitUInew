@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { CONSENT_EVENT, readConsent } from '@/lib/consent';
 import Script from 'next/script';
 import { usePathname } from 'next/navigation';
 
@@ -48,6 +49,17 @@ function RouteChangeTracker() {
 }
 
 export function Analytics() {
+  // Analytics needs the visitor's consent (DPDP Act s.6): nothing loads until they accept
+  // in the cookie banner, and declining later reloads the page so the scripts stop.
+  const [allowed, setAllowed] = useState(false);
+  useEffect(() => {
+    setAllowed(readConsent() === 'all');
+    const onChange = () => setAllowed(readConsent() === 'all');
+    window.addEventListener(CONSENT_EVENT, onChange);
+    return () => window.removeEventListener(CONSENT_EVENT, onChange);
+  }, []);
+  if (!allowed) return null;
+
   return (
     <>
       {GTM_ID && (

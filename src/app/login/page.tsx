@@ -1,6 +1,7 @@
 'use client';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MS } from '@/components/gb/kit';
 import GrabbitCup3D from '@/components/cup3d/GrabbitCup3D';
@@ -32,6 +33,8 @@ function LoginForm() {
   // each tap bought another SMS.
   const [sends, setSends] = useState(0);
   const [showNoAccount, setShowNoAccount] = useState(false);
+  // Separate, optional consent for promotional messages (TRAI TCCCPR, DPDP s.6): unticked by default.
+  const [promoOptIn, setPromoOptIn] = useState(false);
   // Splash first, brand-only, then auto-advances into the form - no tap required.
   const [entered, setEntered] = useState(false);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
@@ -90,6 +93,13 @@ function LoginForm() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Invalid OTP');
       const hasProfile = !!data.customer?.name;
+      // Record the consent given by tapping Continue under the age/Terms/Privacy line, and the
+      // promotional opt-in only when ticked (an untouched box must not clear an earlier opt-in).
+      // Best effort: a failure here must not block login.
+      await fetch('/api/proxy/grabit/auth/profile', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(promoOptIn ? { policy_ack: true, marketing_opt_in: true } : { policy_ack: true }),
+      }).catch(() => {});
       router.replace(hasProfile ? next : `/complete-profile?next=${encodeURIComponent(next)}`);
       router.refresh();
     } catch (e) {
@@ -247,9 +257,19 @@ function LoginForm() {
               {!loading && <MS name="arrow_forward" size={20} />}
             </button>
 
-            <div style={{ textAlign: 'center', fontSize: 11.5, color: '#A0917E', fontWeight: 500, lineHeight: 1.5, marginTop: 24 }}>
-              By continuing you agree to Grabbit&apos;s<br />
-              <span style={{ color: '#7A6E60', fontWeight: 700 }}>Terms of Service</span> and <span style={{ color: '#7A6E60', fontWeight: 700 }}>Privacy Policy</span>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 20, fontSize: 12.5, color: '#7A6E60', fontWeight: 500, lineHeight: 1.45, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={promoOptIn}
+                onChange={(e) => setPromoOptIn(e.target.checked)}
+                style={{ width: 18, height: 18, marginTop: 1, flexShrink: 0, accentColor: 'var(--gb-primary)' }}
+              />
+              <span>Send me offers and updates on WhatsApp, SMS and email (optional)</span>
+            </label>
+
+            <div style={{ textAlign: 'center', fontSize: 11.5, color: '#A0917E', fontWeight: 500, lineHeight: 1.5, marginTop: 18 }}>
+              By continuing you confirm you are 18 or older and agree to Grabbit&apos;s<br />
+              <Link href="/terms" style={{ color: '#7A6E60', fontWeight: 700, textDecoration: 'underline' }}>Terms of Service</Link> and <Link href="/privacy" style={{ color: '#7A6E60', fontWeight: 700, textDecoration: 'underline' }}>Privacy Policy</Link>
             </div>
           </>
         ) : (

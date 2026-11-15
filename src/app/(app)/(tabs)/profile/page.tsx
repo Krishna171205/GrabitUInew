@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { openCookieSettings } from '@/lib/consent';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Sentry from '@sentry/nextjs';
@@ -14,7 +15,7 @@ import type { StampStatus } from '@/lib/loyalty';
 import { apiJsonOr } from '@/lib/api';
 import { useSkin } from '@/lib/skinContext';
 
-interface Me { customerId: number; name: string | null; email: string | null; phone: string; avatar_url: string | null; }
+interface Me { customerId: number; name: string | null; email: string | null; phone: string; avatar_url: string | null; marketing_opt_in?: boolean; }
 interface OrderView { status: string; payment_method: string; payment_status: string; total_amount: number; created_at: string; cafe_id?: number; }
 
 /**
@@ -252,6 +253,16 @@ export default function ProfilePage() {
     }
   }
 
+  // Withdrawing promotional consent must be as easy as giving it (DPDP s.6(4)).
+  async function setPromo(on: boolean) {
+    setMe((prev) => (prev ? { ...prev, marketing_opt_in: on } : prev));
+    const r = await fetch('/api/proxy/grabit/auth/profile', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ marketing_opt_in: on }),
+    }).catch(() => null);
+    if (!r?.ok) setMe((prev) => (prev ? { ...prev, marketing_opt_in: !on } : prev));
+  }
+
   const logout = async () => {
     try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
     router.push('/home');
@@ -448,7 +459,29 @@ export default function ProfilePage() {
         <MenuRow icon="favorite" label="Favourites" href="/favourites" />
         <MenuRow icon="location_on" label="Saved addresses" href="/addresses" />
         <MenuRow icon="local_offer" label="Offers" href="/offers" />
-        <MenuRow icon="help" label="Help & support" href="/support" last />
+        <MenuRow icon="help" label="Help & support" href="/support" />
+        {me && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '15px 16px', borderBottom: '1px solid #F5EFE6', cursor: 'pointer' }}>
+            <MS name="campaign" size={22} color="var(--gb-muted)" />
+            <span style={{ flex: 1, fontSize: 15, fontWeight: 700, color: 'var(--gb-text)' }}>Offers on WhatsApp, SMS and email</span>
+            <input
+              type="checkbox"
+              checked={!!me.marketing_opt_in}
+              onChange={(e) => setPromo(e.target.checked)}
+              aria-label="Receive offers on WhatsApp, SMS and email"
+              style={{ width: 20, height: 20, accentColor: 'var(--gb-primary)' }}
+            />
+          </label>
+        )}
+        <button
+          type="button"
+          onClick={openCookieSettings}
+          style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, padding: '15px 16px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}
+        >
+          <MS name="cookie" size={22} color="var(--gb-muted)" />
+          <span style={{ flex: 1, fontSize: 15, fontWeight: 700, color: 'var(--gb-text)' }}>Cookie settings</span>
+          <MS name="chevron_right" size={20} color="var(--gb-icon)" />
+        </button>
       </div>
 
       <button onClick={logout} style={{ width: 'calc(100% - 32px)', margin: '4px 16px 0', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, color: 'var(--gb-danger)', fontSize: 14, fontWeight: 800 }}>

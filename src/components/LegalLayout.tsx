@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CookieSettingsLink } from '@/components/consent/CookieBanner';
 import Image from 'next/image';
 
 // Shared shell for public policy pages (Contact, Terms, Refunds, Privacy).
@@ -73,6 +74,7 @@ export default function LegalLayout({
             <Link href="/terms" className="hover:text-on-surface transition-colors">Terms &amp; Conditions</Link>
             <Link href="/refunds" className="hover:text-on-surface transition-colors">Refunds &amp; Cancellations</Link>
             <Link href="/privacy" className="hover:text-on-surface transition-colors">Privacy</Link>
+            <CookieSettingsLink className="hover:text-on-surface transition-colors" />
           </div>
         </div>
       </footer>

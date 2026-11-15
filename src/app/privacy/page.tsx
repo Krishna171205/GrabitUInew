@@ -3,7 +3,7 @@ import LegalLayout from '@/components/LegalLayout';
 import { SITE_URL } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy · Grabbit | LetsGrabbit — Cafe Pre-order App',
+  title: 'Privacy Policy · Grabbit | LetsGrabbit: Cafe Pre-order App',
   description: 'How Grabbit (LetsGrabbit) collects, uses, and protects your personal information when you order coffee ahead.',
   keywords: ['grabbit privacy', 'lets grabbit privacy policy', 'grabbit data protection', 'cafe app privacy'],
   openGraph: {
@@ -27,206 +27,158 @@ const EMAIL = 'support@letsgrabbit.com';
 
 export default function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="14 November 2026">
+    <LegalLayout title="Privacy Policy" updated="15 November 2026">
       <p>
         This Privacy Policy explains how <strong>Unified Nexgrade Private Limited</strong>{' '}
-        (&quot;Grabbit&quot;, &quot;we&quot;, &quot;us&quot;), CIN U63112HR2026PTC144729, collects, uses,
-        shares and protects personal data when you use the Grabbit website at letsgrabbit.com and
-        grabit365.com and the Grabbit apps (the &quot;Platform&quot;). We are the data fiduciary for
-        this data under the Digital Personal Data Protection Act, 2023, and this policy is published
-        under the Information Technology Act, 2000 and the rules made under it.
+        (&quot;Grabbit&quot;, &quot;we&quot;, &quot;us&quot;, &quot;our&quot;), a company incorporated in
+        India with CIN U63112HR2026PTC144729, collects, uses, shares and protects personal data when
+        you use the Grabbit website, the Grabbit mobile application and related services (together,
+        the &quot;Platform&quot;). It is published under the Information Technology Act, 2000 and the
+        rules made under it, the Consumer Protection (E-Commerce) Rules, 2020, and the Digital
+        Personal Data Protection Act, 2023, to the extent applicable.
       </p>
 
-      <h2>1. Data we collect</h2>
-      <p><strong>From customers</strong></p>
+      <h2>1. Your consent</h2>
+      <p>
+        When you sign up or log in, you tap Continue below a statement that you are 18 or older and
+        that you agree to our <a href="/terms">Terms of Service</a> and this Privacy Policy. That is
+        your consent to the processing described here for providing our services. Some uses, such
+        as analytics cookies and promotional messages, need your separate consent, which you are
+        free to give or refuse.
+      </p>
+
+      <h2>2. Information we collect</h2>
+      <p>
+        <strong>Information you give us.</strong> Your mobile number and name; optional profile
+        details such as email address, date of birth and gender; your orders, pickup preferences and
+        notes to the cafe; and what you tell us when you contact support.
+      </p>
+      <p>
+        <strong>Payment information.</strong> Online payments are processed by our payment partners.
+        We receive the payment status, amount, method and transaction reference. We do not collect
+        or store your card number, CVV, UPI PIN or banking passwords.
+      </p>
+      <p>
+        <strong>Information collected automatically.</strong> Device and browser information, IP
+        address, how you use the Platform, and your approximate location if you allow it. In the
+        mobile app, the camera is used only to scan QR codes, such as a table QR code at a cafe, if
+        you allow it; we do not store photos.
+      </p>
+      <p>
+        <strong>Cafe partners.</strong> Business, tax, licence, bank and identity details needed to
+        list a cafe on the Platform and pay it. These are collected with the written consent of the
+        cafe partner under its agreement with us.
+      </p>
+
+      <h2>3. How we use your information</h2>
       <ul>
-        <li><strong>Login and contact:</strong> your mobile number, verified by OTP or WhatsApp, and your name.</li>
+        <li>To process your orders, payments and refunds, and send you order updates.</li>
+        <li>To create and manage your account and keep it secure.</li>
+        <li>To respond to your questions and resolve complaints.</li>
+        <li>To run loyalty programmes, offers and referrals you choose to take part in.</li>
+        <li>To send you promotional messages, only if you have agreed to receive them.</li>
+        <li>To understand how the Platform is used and improve it, with your consent where required.</li>
+        <li>To detect and prevent fraud and misuse.</li>
         <li>
-          <strong>Optional profile details:</strong> email address, date of birth and gender, only if
-          you choose to add them. They are used for receipts, birthday offers and cafe loyalty
-          programmes, and you can leave them blank.
-        </li>
-        <li>
-          <strong>Orders:</strong> the cafe, items, customisations, notes to the cafe, pickup slot or
-          table, amounts paid, discounts, loyalty coins, wallet and referral activity, and refunds.
-        </li>
-        <li>
-          <strong>Payments:</strong> payments are processed by Cashfree Payments or Razorpay. We
-          receive the payment status, amount, method type and reference numbers. We never see or
-          store your full card number, CVV, UPI PIN or net banking password.
-        </li>
-        <li>
-          <strong>Location:</strong> if you allow it, your device location is used to show cafes
-          near you. It is kept in your browser, not on our servers, and is sent to OpenStreetMap
-          (Nominatim) only to turn it into an area name. You can type an area instead or refuse
-          location access.
-        </li>
-        <li>
-          <strong>Notifications:</strong> if you turn on push notifications, we store a notification
-          token for your browser or device to send order updates.
-        </li>
-        <li>
-          <strong>Support:</strong> what you tell us when you email or message us, including
-          complaints and refund requests.
-        </li>
-        <li>
-          <strong>Device and usage data:</strong> IP address, browser and device type, pages
-          visited, clicks and scrolls, and error reports. See section 5.
+          To comply with the law, including tax, accounting, food safety and consumer protection
+          requirements, and lawful requests from authorities.
         </li>
       </ul>
-      <p><strong>From cafe partners</strong></p>
+      <p>We do not sell your personal data.</p>
+
+      <h2>4. Who we share it with</h2>
       <ul>
         <li>
-          Business and owner details needed to list a cafe and pay it: legal name, PAN, GSTIN, FSSAI
-          licence or registration, address, bank account, contact details and KYC documents.
+          <strong>The cafe you order from</strong>, only the details needed to prepare and hand over
+          your order and to contact you about it. Cafes are bound by contract to use this
+          information only for your order.
         </li>
+        <li>
+          <strong>Service providers</strong> who help us run the Platform, such as payment,
+          messaging, hosting, analytics and mapping providers. They may use the information only to
+          provide their services to us.
+        </li>
+        <li><strong>Government authorities, regulators and courts</strong>, where the law requires it.</li>
+        <li><strong>A successor business</strong>, if Grabbit is merged or sold, which will be bound by this policy.</li>
       </ul>
 
-      <h2>2. Why we use it</h2>
+      <h2>5. Where your data is stored</h2>
+      <p>
+        Your data is stored on servers located in India. Some service providers may process limited
+        data outside India, only as permitted under Indian law.
+      </p>
+
+      <h2>6. Cookies</h2>
+      <p>
+        We use essential cookies and browser storage to keep you logged in and remember your area
+        and cart. Analytics cookies are used only if you accept them. You can change your choice at
+        any time through Cookie settings on the Platform, or block cookies in your browser settings,
+        although some features may then not work.
+      </p>
+
+      <h2>7. How long we keep it</h2>
+      <p>
+        We keep personal data for as long as your account is active and as needed for the purposes
+        in this policy. After that, we keep it only for as long as the law requires, including
+        registration details for 180 days after an account is closed, and order, payment and tax
+        records for the period required under tax and company law. We then delete or anonymise it.
+        See our <a href="/data-deletion">Data Deletion</a> page.
+      </p>
+
+      <h2>8. How we protect it</h2>
+      <p>
+        We follow reasonable security practices and procedures, including encryption of data in
+        transit and at rest, and restricted access to personal data. Payment details are handled by
+        payment partners certified under industry security standards. If a personal data breach
+        affects you, we will inform you and the authorities as required by law.
+      </p>
+
+      <h2>9. Your rights</h2>
+      <p>You may ask us to:</p>
       <ul>
-        <li><strong>To run your order:</strong> place it with the cafe, take payment, send order updates and handle cancellations and refunds.</li>
-        <li><strong>To keep you logged in</strong> and secure your account.</li>
-        <li><strong>To give support</strong> and resolve complaints.</li>
-        <li><strong>To run offers you take part in:</strong> loyalty coins, wallet, referrals and birthday offers.</li>
-        <li>
-          <strong>To meet legal duties:</strong> tax invoices and GST returns, tax deducted at
-          source, accounting records, food safety and consumer protection rules, and requests from
-          authorities.
-        </li>
-        <li><strong>To prevent fraud</strong> and misuse of the Platform.</li>
-        <li><strong>To improve the Platform:</strong> understand how it is used and fix errors.</li>
+        <li>give you a summary of your personal data and who we have shared it with;</li>
+        <li>correct or update inaccurate data;</li>
+        <li>delete your data;</li>
+        <li>withdraw any consent you have given, as easily as you gave it;</li>
+        <li>stop promotional messages (you can also turn them off in your profile, reply STOP or use the unsubscribe link);</li>
+        <li>record a nominee to exercise your rights in case of your death or incapacity.</li>
       </ul>
       <p>
-        We process data because you have consented by using the Platform and placing orders, or for
-        the legitimate uses the law allows, such as meeting legal obligations. We do not sell your
-        personal data and do not use it for advertising by third parties.
+        To make a request, write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a> from your registered
+        email address or with your registered mobile number. We verify requests before acting on
+        them and respond within 30 days. Withdrawing consent does not affect orders already placed,
+        but we may not be able to provide some services afterwards.
       </p>
+      <p>If you are not satisfied with our response, you may complain to the Data Protection Board of India.</p>
 
-      <h2>3. Who we share it with</h2>
-      <ul>
-        <li>
-          <strong>The cafe you order from:</strong> your name, mobile number, order and pickup
-          details, so it can prepare and hand over your order and contact you about it.
-        </li>
-        <li><strong>Payment processors:</strong> Cashfree Payments and Razorpay, to take payments and issue refunds.</li>
-        <li><strong>Messaging providers:</strong> WhatsApp and SMS service providers, to send OTPs and order updates.</li>
-        <li><strong>Cloud hosting:</strong> Amazon Web Services, which hosts our servers and database in Mumbai, India.</li>
-        <li><strong>Analytics:</strong> Google (Google Analytics, through Google Tag Manager) and Microsoft (Clarity). See section 5.</li>
-        <li><strong>Maps:</strong> OpenStreetMap, only for the location lookup described in section 1.</li>
-        <li>
-          <strong>Authorities:</strong> tax, law enforcement, courts or regulators, when the law
-          requires it.
-        </li>
-        <li>
-          <strong>A buyer or successor</strong> of our business, if it is merged or sold, under the
-          same protections as this policy.
-        </li>
-      </ul>
-      <p>Everyone we share data with may use it only for the purpose we share it for.</p>
-
-      <h2>4. Where data is stored</h2>
+      <h2>10. Children</h2>
       <p>
-        Our servers and database are in India (Mumbai). Analytics providers may process usage data
-        on their servers outside India. Any transfer outside India is made only as permitted by
-        Indian law.
+        The Platform is meant for people aged 18 or above. We do not knowingly collect personal data
+        of anyone under 18. If you believe a person under 18 has shared personal data with us,
+        please contact us and we will delete it.
       </p>
 
-      <h2>5. Analytics, cookies and browser storage</h2>
-      <ul>
-        <li>
-          <strong>Google Analytics</strong> (through Google Tag Manager) counts visits and pages
-          viewed.
-        </li>
-        <li>
-          <strong>Microsoft Clarity</strong> records how pages are used, such as clicks, scrolls and
-          mouse movement, to find confusing or broken screens. It hides sensitive fields such as phone numbers and email addresses in its recordings.
-        </li>
-        <li>
-          <strong>Error reports</strong> go to our own error-tracking server so we can fix crashes.
-        </li>
-        <li>
-          <strong>Browser storage:</strong> we store your login session, chosen area and cart in
-          your browser so the site works. These are needed for the service.
-        </li>
-      </ul>
-      <p>
-        You can block or clear cookies and site data in your browser settings. The site will still
-        work, but you may need to log in again and re-select your area.
-      </p>
-
-      <h2>6. How long we keep it</h2>
-      <ul>
-        <li><strong>Account and profile data:</strong> while your account is active, and deleted when you ask us to delete it.</li>
-        <li>
-          <strong>Order, payment, invoice and tax records:</strong> for at least 8 years, as required
-          by tax and company law. After you delete your account they are no longer linked to your
-          name or contact details beyond what the law requires.
-        </li>
-        <li><strong>Support messages and complaints:</strong> for up to 3 years after they are resolved.</li>
-        <li><strong>Usage and error data:</strong> for up to 14 months.</li>
-      </ul>
-
-      <h2>7. How we protect it</h2>
-      <p>
-        Data is encrypted in transit (HTTPS) and stored on access-controlled servers. Only staff who
-        need it for their work can access personal data. Payment credentials are handled only by
-        our payment processors, which are certified to the PCI DSS standard. If a personal data
-        breach affects you, we will inform you and the Data Protection Board of India as the law
-        requires.
-      </p>
-
-      <h2>8. Your rights</h2>
-      <ul>
-        <li><strong>Access:</strong> ask for a summary of the personal data we hold about you and who we have shared it with.</li>
-        <li><strong>Correction:</strong> ask us to correct or complete inaccurate data. You can edit your name and profile details yourself.</li>
-        <li><strong>Deletion:</strong> ask us to delete your data. See our <a href="/data-deletion">Data Deletion</a> page.</li>
-        <li>
-          <strong>Withdraw consent:</strong> you can withdraw consent at any time, as easily as you
-          gave it. This does not affect orders already placed, and we may then be unable to take
-          new orders from you.
-        </li>
-        <li>
-          <strong>Nominate:</strong> name someone to exercise these rights for you in case of death
-          or incapacity.
-        </li>
-        <li><strong>Complain:</strong> to our Grievance Officer (section 10), and then to the Data Protection Board of India.</li>
-      </ul>
-      <p>
-        To use any of these rights, email <a href={`mailto:${EMAIL}`}>{EMAIL}</a> from the email
-        linked to your account or with the mobile number you log in with. We reply within 30 days.
-      </p>
-
-      <h2>9. Children</h2>
-      <p>
-        The Platform is meant for people aged 18 or over. We do not knowingly collect personal data
-        of children. If you believe a child has given us personal data, contact us and we will
-        delete it.
-      </p>
-
-      <h2>10. Grievance Officer</h2>
+      <h2>11. Grievance Officer</h2>
       <ul>
         <li><strong>Name:</strong> Mr. Sahil Kumar</li>
         <li><strong>Designation:</strong> Director, Unified Nexgrade Private Limited</li>
         <li><strong>Email:</strong> <a href={`mailto:${EMAIL}?subject=Privacy%20grievance`}>{EMAIL}</a></li>
         <li><strong>Phone:</strong> <a href="tel:+917496064936">+91 74960 64936</a></li>
-        <li>
-          <strong>Address:</strong> Unified Nexgrade Private Limited, New Employees Colony, 1123 B/23,
-          Gali no. 9, Jind, Haryana 126102, India
-        </li>
+        <li><strong>Address:</strong> #1123 B/23, Gali No. 09, Employees Colony, Jind, Haryana 126102, India</li>
       </ul>
-      <p>We acknowledge complaints within 48 hours and resolve them within one month.</p>
+      <p>We acknowledge complaints within 24 hours and resolve them within 15 days.</p>
 
-      <h2>11. Changes to this policy</h2>
+      <h2>12. Changes to this policy</h2>
       <p>
-        We may update this policy. The date at the top shows the latest version. If a change
-        materially affects how we use your data, we will tell you on the Platform before it takes
-        effect.
+        We may update this policy from time to time. The date at the top shows the latest version.
+        We will tell you on the Platform before any material change takes effect, and we remind
+        users of this policy at least once a year.
       </p>
 
-      <h2>12. Contact</h2>
+      <h2>13. Contact us</h2>
       <p>
-        For any privacy question, email <a href={`mailto:${EMAIL}`}>{EMAIL}</a> or see our{' '}
-        <a href="/contact">Contact Us</a> page.
+        For any question about this policy, write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a> or
+        visit our <a href="/contact">Contact Us</a> page.
       </p>
     </LegalLayout>
   );

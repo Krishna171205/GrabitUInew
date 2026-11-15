@@ -27,7 +27,7 @@ const EMAIL = 'support@letsgrabbit.com';
 
 export default function RefundsPage() {
   return (
-    <LegalLayout title="Refunds & Cancellations" updated="14 November 2026">
+    <LegalLayout title="Refunds & Cancellations" updated="15 November 2026">
       <p>
         This policy explains when you can cancel a Grabbit order and how refunds work. Grabbit is
         operated by <strong>Unified Nexgrade Private Limited</strong>. It applies to orders for
@@ -96,8 +96,8 @@ export default function RefundsPage() {
         <a href={`mailto:${EMAIL}`}>{EMAIL}</a> with your order ID. Please contact us before raising
         a dispute with your bank; we can usually sort it out faster. If you are still not satisfied,
         you can contact our Grievance Officer, whose details are on our{' '}
-        <a href="/contact">Contact Us</a> page. We acknowledge complaints within 48 hours and resolve
-        them within one month.
+        <a href="/contact">Contact Us</a> page. We acknowledge complaints within 24 hours and resolve
+        them within 15 days.
       </p>
     </LegalLayout>
   );

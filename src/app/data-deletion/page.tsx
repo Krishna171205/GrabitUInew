@@ -21,7 +21,7 @@ const EMAIL = 'support@letsgrabbit.com';
 
 export default function DataDeletionPage() {
   return (
-    <LegalLayout title="Data Deletion" updated="21 October 2026">
+    <LegalLayout title="Data Deletion" updated="15 November 2026">
       <p>
         You can ask <strong>Unified Nexgrade Private Limited</strong> (&quot;Grabbit&quot;, &quot;we&quot;) to
         delete the personal data we hold about you at any time. This page explains how, and what
@@ -44,19 +44,26 @@ export default function DataDeletionPage() {
       </ol>
 
       <h2>What we delete</h2>
+      <p>Within 30 days of confirming your request, we delete from your Grabbit account:</p>
       <ul>
-        <li>Your name and mobile number, and your login to Grabbit.</li>
-        <li>Saved addresses and preferences.</li>
-        <li>Any WhatsApp or SMS contact details we hold for order updates.</li>
+        <li>Your name, mobile number, email, date of birth, gender and profile photo, and your login to Grabbit.</li>
+        <li>Saved addresses, favourites, preferences and notification tokens.</li>
+        <li>Any WhatsApp or SMS contact details we hold for order updates, and your consent to promotional messages.</li>
       </ul>
 
-      <h2>What we may keep</h2>
-      <p>
-        Records of orders and payments (order items, amounts, payment and refund references) may be
-        kept where the law requires it, for example tax, accounting and fraud-prevention
-        obligations. Where we keep them, they are no longer linked to your name or contact details
-        beyond what the law requires.
-      </p>
+      <h2>What we keep, and for how long</h2>
+      <ul>
+        <li>
+          <strong>Registration details</strong> (the name, mobile number and email you signed up
+          with, and your sign-up date) are kept separately for 180 days after deletion, as the IT
+          (Intermediary Guidelines) Rules, 2021 require, and then deleted automatically.
+        </li>
+        <li>
+          <strong>Order, payment and tax records</strong> (order items, amounts, payment and refund
+          references, invoices) are kept for the period required under tax and company law. They
+          are no longer linked to your name or contact details beyond what the law requires.
+        </li>
+      </ul>
 
       <h2>For cafes that connected WhatsApp</h2>
       <p>

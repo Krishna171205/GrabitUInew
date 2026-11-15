@@ -9,6 +9,7 @@ import { SkinScope } from '@/lib/skinContext';
 import { ReviewGate } from '@/components/gb/ReviewSheet';
 import { LocationGate } from '@/components/gb/LocationGate';
 import { DesktopTopNav } from '@/components/gb/kit';
+import { PolicyReminder } from '@/components/consent/PolicyReminder';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const signedIn = !!(await cookies()).get('grabbit_customer_token')?.value;
@@ -26,6 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {!brand && <DesktopTopNav signedIn={signedIn} />}
         {children}
         <ReviewGate />
+        {signedIn && <PolicyReminder />}
         {/* Swiggy/Zomato-style: a location must be chosen before browsing the app. */}
         {!brand && <LocationGate />}
       </div>

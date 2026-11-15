@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { CookieSettingsLink } from '@/components/consent/CookieBanner';
 import Image from 'next/image';
 import { MS } from '@/components/gb/kit';
 import GrabbitCup3D from '@/components/cup3d/GrabbitCup3D';
@@ -54,6 +55,7 @@ export default function LandingFooter() {
                 {label}
               </Link>
             ))}
+            <CookieSettingsLink className="text-[13px] text-gray-500 hover:text-[#1A1311] transition-colors font-medium w-fit" />
           </div>
 
           {/* Column 3: We are GRABBIT */}

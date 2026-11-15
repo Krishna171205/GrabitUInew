@@ -3,7 +3,7 @@ import LegalLayout from '@/components/LegalLayout';
 import { SITE_URL } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: 'Terms & Conditions · Grabbit | LetsGrabbit — Cafe Pre-order Platform',
+  title: 'Terms & Conditions · Grabbit | LetsGrabbit: Cafe Pre-order Platform',
   description: 'The terms governing your use of the Grabbit (LetsGrabbit) cafe pre-ordering platform in Delhi.',
   keywords: ['grabbit terms', 'lets grabbit terms', 'cafe app terms delhi', 'grabbit conditions'],
   openGraph: {
@@ -27,12 +27,12 @@ const EMAIL = 'support@letsgrabbit.com';
 
 export default function TermsPage() {
   return (
-    <LegalLayout title="Terms & Conditions" updated="14 November 2026">
+    <LegalLayout title="Terms & Conditions" updated="15 November 2026">
       <p>
         These Terms &amp; Conditions (&quot;Terms&quot;) govern your use of Grabbit, the website at
         letsgrabbit.com and grabit365.com and the Grabbit apps (the &quot;Platform&quot;), operated
         by <strong>Unified Nexgrade Private Limited</strong> (CIN U63112HR2026PTC144729), registered
-        office New Employees Colony, 1123 B/23, Gali no. 9, Jind, Haryana 126102 (&quot;Grabbit&quot;,
+        office #1123 B/23, Gali No. 09, Employees Colony, Jind, Haryana 126102 (&quot;Grabbit&quot;,
         &quot;we&quot;, &quot;us&quot;). By creating an account or placing an order you agree to these
         Terms, our <a href="/privacy">Privacy Policy</a> and our{' '}
         <a href="/refunds">Refunds &amp; Cancellations</a> policy, which form part of these Terms.
@@ -128,7 +128,7 @@ export default function TermsPage() {
         For any problem with an order, payment or refund, email{' '}
         <a href={`mailto:${EMAIL}`}>{EMAIL}</a> with your order ID. If you are not satisfied, contact
         our Grievance Officer, whose details are on our <a href="/contact">Contact Us</a> page. We
-        acknowledge complaints within 48 hours and resolve them within one month.
+        acknowledge complaints within 24 hours and resolve them within 15 days.
       </p>
 
       <h2>11. Changes to these Terms</h2>

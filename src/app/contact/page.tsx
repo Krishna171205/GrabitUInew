@@ -3,7 +3,7 @@ import LegalLayout from '@/components/LegalLayout';
 import { SITE_URL } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: 'Contact Us · Grabbit | LetsGrabbit — Cafe Pre-order Support',
+  title: 'Contact Us · Grabbit | LetsGrabbit: Cafe Pre-order Support',
   description: 'Get in touch with the Grabbit (LetsGrabbit) team. Support for orders, payments, refunds, or partnering your cafe in Delhi.',
   keywords: ['grabbit contact', 'lets grabbit contact', 'cafe support delhi', 'grabbit help'],
   openGraph: {
@@ -66,16 +66,16 @@ export default function ContactPage() {
         </li>
       </ul>
       <p>
-        We acknowledge every complaint within 48 hours and resolve it within one month of receipt.
+        We acknowledge every complaint within 24 hours and resolve it within 15 days of receipt.
       </p>
 
       <h2>Registered office</h2>
       <p>
         Unified Nexgrade Private Limited
         <br />
-        New Employees Colony, 1123 B/23, Gali no. 9
+        #1123 B/23, Gali No. 09, Employees Colony
         <br />
-        Jind, District Jind, Haryana 126102
+        Jind, Haryana 126102
         <br />
         India
         <br />

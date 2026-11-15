@@ -36,6 +36,7 @@ import { splitNutrition } from '@/lib/nutrition';
 import { MENU_TAG_FILTERS, matchesTagFilters, dietaryBadges, containsLine, type MenuTagFilter } from '@/lib/menuTags';
 import { useSkin, useCafePath } from '@/lib/skinContext';
 import { CafeFindUs } from '@/components/gb/CafeFindUs';
+import { CafeSoldBy } from '@/components/gb/CafeSoldBy';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import type { RealCafe } from '@/components/gb/cards';
 import DineInLanding from '@/components/dinein/DineInLanding';
@@ -89,7 +90,7 @@ interface FavItem {
 type MenuItemWithRating = GrabbitMenuItem & { highly_reordered?: boolean };
 
 /** avg_rating/review_count aren't on the shared GrabbitCafe type yet - single consumer. */
-type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number; logo_url?: string | null; bio?: string | null; brand_color?: string | null; cooking_request_enabled?: boolean };
+type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number; logo_url?: string | null; bio?: string | null; brand_color?: string | null; cooking_request_enabled?: boolean; legal_name?: string | null; address?: string | null; fssai_number?: string | null };
 
 interface Props {
   slug: string;
@@ -1436,6 +1437,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
 
 
       </div>
+      <CafeSoldBy tradingName={cafe.name} legalName={cafe.legal_name} address={cafe.address} fssai={cafe.fssai_number} />
       {skin && FIND_US[skin] && (
         <div ref={findUsRef}>
         <CafeFindUs
