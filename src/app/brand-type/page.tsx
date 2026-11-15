@@ -1,13 +1,10 @@
 import type { Metadata } from 'next';
-import { Baloo_2, Poppins, Mukta } from 'next/font/google';
 import localFont from 'next/font/local';
+import { baloo2Stack, poppinsStack, muktaStack } from '@/fonts/google';
 
 export const metadata: Metadata = { title: 'Grabbit — Type Specimen' };
 
-/* ── Google (self-hosted at build) ── */
-const baloo = Baloo_2({ subsets: ['latin', 'devanagari'], weight: ['500', '700', '800'], variable: '--f-baloo', display: 'swap' });
-const poppins = Poppins({ subsets: ['latin', 'devanagari'], weight: ['400', '500', '600', '700'], variable: '--f-poppins', display: 'swap' });
-const mukta = Mukta({ subsets: ['latin', 'devanagari'], weight: ['400', '500', '700'], variable: '--f-mukta', display: 'swap' });
+/* ── Google families: self-hosted in src/fonts/google.ts ── */
 
 /* ── Fontshare (self-hosted local woff2) ── */
 const satoshi = localFont({
@@ -98,8 +95,8 @@ function Specimen({ s }: { s: Sys }) {
 
 export default function TypeSpecimen() {
   return (
-    <div className={`${baloo.variable} ${poppins.variable} ${mukta.variable} ${satoshi.variable} ${clash.variable} ${general.variable}`}
-      style={{ background: '#FFF3DC', minHeight: '100vh' }}>
+    <div className={`${satoshi.variable} ${clash.variable} ${general.variable}`}
+      style={{ '--f-baloo': baloo2Stack, '--f-poppins': poppinsStack, '--f-mukta': muktaStack, background: '#FFF3DC', minHeight: '100vh' } as React.CSSProperties}>
       <div style={{ maxWidth: 1080, margin: '0 auto', padding: '48px 24px 80px' }}>
         <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11, letterSpacing: '.2em', textTransform: 'uppercase', color: '#8A7A6B' }}>Grabbit · Marigold · Type comparison</div>
         <h1 style={{ fontFamily: 'var(--f-baloo)', fontWeight: 800, fontSize: 40, color: '#241612', letterSpacing: '-.03em', margin: '10px 0 6px' }}>Three type systems, same brand</h1>
