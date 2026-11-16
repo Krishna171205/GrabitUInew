@@ -263,6 +263,23 @@ export default function ProfilePage() {
     if (!r?.ok) setMe((prev) => (prev ? { ...prev, marketing_opt_in: !on } : prev));
   }
 
+  // Right to access and erasure. The OTP login already verified who is asking.
+  async function downloadMyData() {
+    const r = await fetch('/api/proxy/grabit/auth/my-data').catch(() => null);
+    if (!r?.ok) { alert('Could not download your data. Please try again.'); return; }
+    const url = URL.createObjectURL(await r.blob());
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'grabbit-my-data.json' });
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function deleteAccount() {
+    if (!window.confirm('Delete your Grabbit account? Your profile, saved addresses and favourites are removed and you are logged out on every device. This cannot be undone.')) return;
+    const r = await fetch('/api/proxy/grabit/auth/account', { method: 'DELETE' }).catch(() => null);
+    if (!r?.ok) { alert('Could not delete your account. Please try again or email support@letsgrabbit.com.'); return; }
+    await logout();
+  }
+
   const logout = async () => {
     try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
     router.push('/home');
@@ -482,6 +499,28 @@ export default function ProfilePage() {
           <span style={{ flex: 1, fontSize: 15, fontWeight: 700, color: 'var(--gb-text)' }}>Cookie settings</span>
           <MS name="chevron_right" size={20} color="var(--gb-icon)" />
         </button>
+        {me && (
+          <button
+            type="button"
+            onClick={downloadMyData}
+            style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, padding: '15px 16px', background: 'none', border: 'none', borderTop: '1px solid #F5EFE6', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}
+          >
+            <MS name="download" size={22} color="var(--gb-muted)" />
+            <span style={{ flex: 1, fontSize: 15, fontWeight: 700, color: 'var(--gb-text)' }}>Download my data</span>
+            <MS name="chevron_right" size={20} color="var(--gb-icon)" />
+          </button>
+        )}
+        {me && (
+          <button
+            type="button"
+            onClick={deleteAccount}
+            style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, padding: '15px 16px', background: 'none', border: 'none', borderTop: '1px solid #F5EFE6', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}
+          >
+            <MS name="delete" size={22} color="var(--gb-danger)" />
+            <span style={{ flex: 1, fontSize: 15, fontWeight: 700, color: 'var(--gb-danger)' }}>Delete account</span>
+            <MS name="chevron_right" size={20} color="var(--gb-icon)" />
+          </button>
+        )}
       </div>
 
       <button onClick={logout} style={{ width: 'calc(100% - 32px)', margin: '4px 16px 0', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, color: 'var(--gb-danger)', fontSize: 14, fontWeight: 800 }}>

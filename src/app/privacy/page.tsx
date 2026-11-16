@@ -19,7 +19,10 @@ export const metadata: Metadata = {
     title: 'Privacy Policy · Grabbit | LetsGrabbit',
     description: 'How Grabbit collects, uses, and protects your personal information.',
   },
-  alternates: { canonical: `${SITE_URL}/privacy` },
+  alternates: {
+    canonical: `${SITE_URL}/privacy`,
+    languages: { 'en-IN': `${SITE_URL}/privacy`, 'hi-IN': `${SITE_URL}/privacy/hi` },
+  },
   robots: { index: true, follow: true },
 };
 
@@ -27,7 +30,10 @@ const EMAIL = 'support@letsgrabbit.com';
 
 export default function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="15 November 2026">
+    <LegalLayout title="Privacy Policy" updated="16 November 2026">
+      <p>
+        <a href="/privacy/hi" lang="hi">यह नीति हिंदी में पढ़ें</a>
+      </p>
       <p>
         This Privacy Policy explains how <strong>Unified Nexgrade Private Limited</strong>{' '}
         (&quot;Grabbit&quot;, &quot;we&quot;, &quot;us&quot;, &quot;our&quot;), a company incorporated in
@@ -144,9 +150,12 @@ export default function PrivacyPage() {
         <li>record a nominee to exercise your rights in case of your death or incapacity.</li>
       </ul>
       <p>
-        To make a request, write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a> from your registered
-        email address or with your registered mobile number. We verify requests before acting on
-        them and respond within 30 days. Withdrawing consent does not affect orders already placed,
+        You can do most of this yourself: log in with the one-time password (OTP) sent to your
+        mobile number, then open Profile to download a copy of your data, edit your details, turn
+        off promotional messages or delete your account. You can also write to{' '}
+        <a href={`mailto:${EMAIL}`}>{EMAIL}</a> from your registered email address or with your
+        registered mobile number. We verify every request, by OTP login or by confirming with you
+        on your registered contact details, before acting on it, and respond within 30 days. Withdrawing consent does not affect orders already placed,
         but we may not be able to provide some services afterwards.
       </p>
       <p>If you are not satisfied with our response, you may complain to the Data Protection Board of India.</p>
