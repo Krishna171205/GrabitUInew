@@ -54,6 +54,7 @@ export const INDEXED_ROUTES = [
   '/partner',
   '/contact',
   '/privacy',
+  '/privacy/hi',
   '/terms',
   '/refunds',
 ] as const;

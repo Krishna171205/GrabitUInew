@@ -19,7 +19,10 @@ export const metadata: Metadata = {
     title: 'Privacy Policy · Grabbit | LetsGrabbit',
     description: 'How Grabbit collects, uses, and protects your personal information.',
   },
-  alternates: { canonical: `${SITE_URL}/privacy` },
+  alternates: {
+    canonical: `${SITE_URL}/privacy`,
+    languages: { 'en-IN': `${SITE_URL}/privacy`, 'hi-IN': `${SITE_URL}/privacy/hi` },
+  },
   robots: { index: true, follow: true },
 };
 
@@ -27,7 +30,10 @@ const EMAIL = 'support@letsgrabbit.com';
 
 export default function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="15 November 2026">
+    <LegalLayout title="Privacy Policy" updated="16 November 2026">
+      <p>
+        <a href="/privacy/hi" lang="hi">यह नीति हिंदी में पढ़ें</a>
+      </p>
       <p>
         This Privacy Policy explains how <strong>Unified Nexgrade Private Limited</strong>{' '}
         (&quot;Grabbit&quot;, &quot;we&quot;, &quot;us&quot;, &quot;our&quot;), a company incorporated in
