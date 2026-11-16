@@ -144,9 +144,12 @@ export default function PrivacyPage() {
         <li>record a nominee to exercise your rights in case of your death or incapacity.</li>
       </ul>
       <p>
-        To make a request, write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a> from your registered
-        email address or with your registered mobile number. We verify requests before acting on
-        them and respond within 30 days. Withdrawing consent does not affect orders already placed,
+        You can do most of this yourself: log in with the one-time password (OTP) sent to your
+        mobile number, then open Profile to download a copy of your data, edit your details, turn
+        off promotional messages or delete your account. You can also write to{' '}
+        <a href={`mailto:${EMAIL}`}>{EMAIL}</a> from your registered email address or with your
+        registered mobile number. We verify every request, by OTP login or by confirming with you
+        on your registered contact details, before acting on it, and respond within 30 days. Withdrawing consent does not affect orders already placed,
         but we may not be able to provide some services afterwards.
       </p>
       <p>If you are not satisfied with our response, you may complain to the Data Protection Board of India.</p>

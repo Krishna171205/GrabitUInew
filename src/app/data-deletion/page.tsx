@@ -29,6 +29,13 @@ export default function DataDeletionPage() {
       </p>
 
       <h2>How to request deletion</h2>
+      <p>
+        <strong>Yourself, in a minute:</strong> log in with the one-time password (OTP) sent to
+        your mobile number, open <a href="/profile">Profile</a> and tap <strong>Delete
+        account</strong>. The OTP confirms it is you, and the deletion happens straight away. You
+        can tap <strong>Download my data</strong> first to keep a copy.
+      </p>
+      <p><strong>Or by email:</strong></p>
       <ol>
         <li>
           Email <a href={`mailto:${EMAIL}?subject=Data%20deletion%20request`}>{EMAIL}</a> with the
@@ -44,7 +51,7 @@ export default function DataDeletionPage() {
       </ol>
 
       <h2>What we delete</h2>
-      <p>Within 30 days of confirming your request, we delete from your Grabbit account:</p>
+      <p>When you delete your account in Profile, or within 30 days of confirming an emailed request, we delete from your Grabbit account:</p>
       <ul>
         <li>Your name, mobile number, email, date of birth, gender and profile photo, and your login to Grabbit.</li>
         <li>Saved addresses, favourites, preferences and notification tokens.</li>
