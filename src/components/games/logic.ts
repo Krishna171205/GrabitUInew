@@ -146,3 +146,55 @@ export function clashes(grid: number[], i: number): boolean {
 export function sudokuSolved(grid: number[]): boolean {
   return grid.every((v, i) => v && !clashes(grid, i));
 }
+
+// ---- ludo (seats 0-3 clockwise, 4 tokens each) ----------------------------------
+
+/** Token progress: -1 in base, 0..50 on the shared track (0 = own start), 51..55 home
+ *  column, LUDO_HOME finished. */
+export const LUDO_HOME = 56;
+/** Track squares where nobody can be captured: the four starts and the four stars. */
+export const LUDO_SAFE = [0, 8, 13, 21, 26, 34, 39, 47];
+
+/** Shared track square (0..51) under a token, or -1 when it is off the shared track. */
+export function ludoSquare(seat: number, p: number): number {
+  return p >= 0 && p <= 50 ? (seat * 13 + p) % 52 : -1;
+}
+
+/** Tokens of `seat` that can move by `roll`: out of base on a 6, else with an exact finish. */
+export function ludoMoves(tokens: number[][], seat: number, roll: number): number[] {
+  return tokens[seat].flatMap((p, i) => ((p < 0 ? roll === 6 : p + roll <= LUDO_HOME) ? [i] : []));
+}
+
+/** Moves token `i`, sending rivals on an unsafe landing square back to base. `again` is the
+ *  extra roll earned by a 6, a capture or bringing a token home.
+ *  ponytail: no blockades and no three-sixes forfeit, add if players ask. */
+export function ludoApply(tokens: number[][], seat: number, i: number, roll: number): { tokens: number[][]; again: boolean; captured: boolean } {
+  const next = tokens.map((t) => [...t]);
+  const p = next[seat][i] < 0 ? 0 : next[seat][i] + roll;
+  next[seat][i] = p;
+  const sq = ludoSquare(seat, p);
+  let captured = false;
+  if (sq >= 0 && !LUDO_SAFE.includes(sq)) {
+    next.forEach((t, s) => {
+      if (s === seat) return;
+      t.forEach((q, j) => { if (ludoSquare(s, q) === sq) { t[j] = -1; captured = true; } });
+    });
+  }
+  return { tokens: next, again: roll === 6 || captured || p === LUDO_HOME, captured };
+}
+
+export const ludoWon = (seatTokens: number[]) => seatTokens.every((p) => p === LUDO_HOME);
+
+/** The cafe's pick: capture, else bring one home, else leave base, else reach safety, else
+ *  push the token furthest along. -1 when nothing can move. */
+export function ludoAiPick(tokens: number[][], seat: number, roll: number): number {
+  let best = -1, bestScore = -Infinity;
+  for (const i of ludoMoves(tokens, seat, roll)) {
+    const r = ludoApply(tokens, seat, i, roll);
+    const p = r.tokens[seat][i];
+    const score = (r.captured ? 1000 : 0) + (p === LUDO_HOME ? 500 : 0) + (tokens[seat][i] < 0 ? 300 : 0)
+      + (LUDO_SAFE.includes(ludoSquare(seat, p)) || p > 50 ? 100 : 0) + p;
+    if (score > bestScore) { best = i; bestScore = score; }
+  }
+  return best;
+}
