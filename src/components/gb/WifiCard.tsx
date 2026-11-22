@@ -8,10 +8,8 @@ import type { GrabbitCafe } from '@/types/grabbit';
  * Free Wi-Fi for dine-in guests. Fetched client-side only (and only rendered when the
  * visitor has a table) so the password never lands in the indexed server HTML.
  */
-export function WifiCard({ slug }: { slug: string }) {
+export function useCafeWifi(slug: string) {
   const [wifi, setWifi] = useState<{ ssid: string; password: string | null } | null>(null);
-  const [copied, setCopied] = useState(false);
-
   useEffect(() => {
     let live = true;
     fetch(`/api/proxy/grabit/menu/${slug}`)
@@ -20,9 +18,15 @@ export function WifiCard({ slug }: { slug: string }) {
         const ssid = d?.cafe?.wifi_ssid?.trim();
         if (live && ssid) setWifi({ ssid, password: d?.cafe?.wifi_password?.trim() || null });
       })
-      .catch(() => { /* no card */ });
+      .catch(() => { /* no Wi-Fi */ });
     return () => { live = false; };
   }, [slug]);
+  return wifi;
+}
+
+export function WifiCard({ slug }: { slug: string }) {
+  const wifi = useCafeWifi(slug);
+  const [copied, setCopied] = useState(false);
 
   if (!wifi) return null;
 

@@ -90,7 +90,7 @@ interface FavItem {
 type MenuItemWithRating = GrabbitMenuItem & { highly_reordered?: boolean };
 
 /** avg_rating/review_count aren't on the shared GrabbitCafe type yet - single consumer. */
-type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number; logo_url?: string | null; bio?: string | null; brand_color?: string | null; cooking_request_enabled?: boolean; legal_name?: string | null; address?: string | null; fssai_number?: string | null };
+type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number; logo_url?: string | null; bio?: string | null; brand_color?: string | null; instagram_handle?: string | null; cooking_request_enabled?: boolean; legal_name?: string | null; address?: string | null; fssai_number?: string | null };
 
 interface Props {
   slug: string;
@@ -707,14 +707,17 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   };
 
   if (table && dineInReady !== true) {
-    if (dineInReady === null) return <div style={{ minHeight: '100dvh', background: 'var(--gb-surface)' }} />;
+    // While the session check runs (and in the server HTML) the landing shows its loading screen.
     return (
       <DineInLanding
         slug={slug}
         cafeName={cafe.name}
         logoUrl={cafe.logo_url}
+        coverUrl={cafe.cover_url}
         bio={cafe.bio}
         brandColor={cafe.brand_color}
+        instagramHandle={cafe.instagram_handle}
+        stamp={stamp}
         table={table}
         onStart={() => { markDineInStarted(slug, table); setDineInReady(true); }}
       />
