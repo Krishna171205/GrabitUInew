@@ -83,19 +83,28 @@ async function getCustomerProfile(token: string) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   // Same fetch options as the page body, so this is deduped rather than doubled.
-  const { cafe } = await getCafeMenu(slug);
+  const { cafe, items } = await getCafeMenu(slug);
   if (!cafe) return { title: 'Cafe not found', robots: { index: false, follow: true } };
 
-  const where = [cafe.address?.trim(), cafe.city].filter(Boolean).join(', ');
   // Same fetch the page body makes, so Next dedupes it. Adds the neighbourhood to the title
   // ("The Raydee Cafe at DTU") unless the name already says it ("CookiePookie - Ashok Vihar").
   const list = await apiJsonOr<RealCafe[]>('/api/grabit/cafes', [], { next: { revalidate: 300 } });
   const area = list.find((c) => c.slug === slug)?.outlet_area?.trim();
   const named = area && cafe.name.toLowerCase().includes(area.toLowerCase());
-  const title = `${cafe.name}${area && !named ? ` at ${area}` : ''}: Order Ahead & Menu`;
+  const label = `${cafe.name}${area && !named ? `, ${area}` : ''}`;
+  // People land here by searching "<cafe> menu" or "<cafe> <area>". Search Console showed
+  // those results on page one with no clicks while the snippet opened on a full street
+  // address, so the title leads with the menu and the description answers it: how many
+  // items, from what price, and which ones the cafe itself marks as bestsellers.
+  const title = `${label}: Menu with Prices & Order Ahead`;
+  const live = items.filter((i) => i.is_available);
+  const prices = live.map((i) => Number(i.price)).filter((p) => p > 0);
+  const picks = [...live].sort((a, b) => Number(!!b.is_bestseller) - Number(!!a.is_bestseller)).slice(0, 3).map((i) => i.name);
+  const city = cafe.city?.trim();
   const description =
-    `Order ahead from ${cafe.name}${where ? ` in ${where}` : ''} on ${SITE_NAME}. ` +
-    'See the live menu, pay online with UPI or card, and pick your order up at the counter without queueing.';
+    `${label}${city ? `, ${city}` : ''} menu with prices` +
+    (live.length ? `: ${live.length} items${prices.length ? ` from ₹${Math.min(...prices)}` : ''}, including ${picks.join(', ')}. ` : '. ') +
+    `Order ahead on ${SITE_NAME}, pay with UPI or card, and pick up without queueing.`;
 
   return {
     title,

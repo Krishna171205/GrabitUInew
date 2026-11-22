@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { MS, NavSpacer } from '@/components/gb/kit';
 import { ItemCard, CategoryCircle, type RealCafe } from '@/components/gb/cards';
@@ -8,6 +9,11 @@ import HomeHero from '@/components/home/HomeHero';
 
 // ponytail: feature flag, re-enable when ready
 const POPULAR_NEAR_YOU_ENABLED = false;
+
+// The in-app home duplicates the landing page for search: Google indexed it anyway (it
+// ignored the inherited canonical to /) and showed it for brand searches at 1% click-through,
+// splitting the brand's ranking with /. Keep it out of the index; links on it still count.
+export const metadata: Metadata = { robots: { index: false, follow: true } };
 
 interface Me { name: string | null; phone: string | null; avatar_url: string | null; }
 
