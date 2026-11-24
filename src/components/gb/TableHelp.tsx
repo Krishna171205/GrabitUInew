@@ -16,7 +16,7 @@ const ASKS: { kind: Kind; label: string; icon: string; done: string }[] = [
  * on the cafe's floor plan; staff clear it there. Only rendered for a table visitor at a cafe
  * that seats guests (the server refuses the rest anyway).
  */
-export function TableHelp({ slug, table }: { slug: string; table: string | number }) {
+export function TableHelp({ slug, table, tableCode }: { slug: string; table: string | number; tableCode: string }) {
   const [sent, setSent] = useState<Partial<Record<Kind, true>>>({});
   const [busy, setBusy] = useState<Kind | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -29,7 +29,7 @@ export function TableHelp({ slug, table }: { slug: string; table: string | numbe
       const r = await fetch(`/api/proxy/grabit/cafes/${encodeURIComponent(slug)}/table-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ table_number: Number(table), kind }),
+        body: JSON.stringify({ table_code: tableCode, kind }),
       });
       if (r.ok) {
         setSent(s => ({ ...s, [kind]: true }));

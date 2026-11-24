@@ -28,7 +28,7 @@ import { getPickedAddress, listAddresses, quoteDelivery, saveAddress, setPickedA
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import GrabbitCup3D from '@/components/cup3d/GrabbitCup3D';
 import type { LoyaltyBalance } from '@/lib/loyalty';
-import { rememberDineInTable } from '@/lib/dinein';
+import { rememberDineInTable, dineInTableCode, setDineInTable as storeDineInTable } from '@/lib/dinein';
 import { launchPayment, resumePayment, PENDING_ORDER_KEY, type PaymentSessions } from '@/lib/cashfree';
 
 interface SlotsData { slots: GrabbitAvailableSlot[]; label: string | null; }
@@ -689,7 +689,8 @@ export default function CartPage() {
   const [categoryByItem, setCategoryByItem] = useState<Map<number, string>>(new Map());
   const [recCat, setRecCat] = useState<GrabbitMenuCategory | 'all'>('all');
   useEffect(() => {
-    setDineInTable(sessionStorage.getItem('grabbit_table'));
+    // A table counts only with the code from its tag; the server refuses a bare number.
+    setDineInTable(dineInTableCode() ? sessionStorage.getItem('grabbit_table') : null);
     // The address the customer last chose survives a reload, because checkout is
     // open to guests and there is no account to read it back from yet.
     setAddress(getPickedAddress());
@@ -1265,7 +1266,7 @@ export default function CartPage() {
           customer_phone: phone,
           cafe_id: cafeId,
           ...(dineInTable
-            ? { order_type: 'dine_in', table_number: Number(dineInTable) }
+            ? { order_type: 'dine_in', table_code: dineInTableCode() }
             : delivering && address
               ? {
                   order_type: 'delivery',
@@ -1357,7 +1358,7 @@ export default function CartPage() {
       // database with their name on it.
       setStrandedOrderUrl(orderUrl);
       // The order view does not carry the table, so keep it for the "served at Table N" screen.
-      if (dineInTable) rememberDineInTable(data.public_code ?? data.order_id, dineInTable);
+      if (dineInTable) rememberDineInTable(data.public_code ?? data.order_id, dineInTable, dineInTableCode());
 
       // Cash on delivery: the order is already confirmed server-side (like a counter
       // order) - there is no payment step to launch, just go straight to it.
@@ -1627,12 +1628,12 @@ export default function CartPage() {
                 key={m}
                 onClick={() => {
                   if (m === 'dine_in') {
-                    // A table is the destination, so ask for it straight away, then land back here.
-                    if (!dineInTable) router.push(cafePath(`/table?next=cart`));
+                    // The table comes from the tag on it, not a number the guest picks: send them to scan.
+                    if (!dineInTable) router.push(cafePath(`/table`));
                     return;
                   }
                   if (dineInTable) {
-                    sessionStorage.removeItem('grabbit_table');
+                    storeDineInTable(null, null);
                     setDineInTable(null);
                   }
                   setMode(m);
@@ -1666,7 +1667,7 @@ export default function CartPage() {
               href={cafePath(`/table`)}
               style={{ flex: 'none', border: '1.5px solid #EEE4D6', background: '#fff', color: '#5A4E42', fontSize: 11.5, fontWeight: 700, padding: '6px 11px', borderRadius: 10 }}
             >
-              Change table
+              Wrong table?
             </a>
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 3, marginLeft: 25 }}>We&apos;ll bring your order to the table.</div>

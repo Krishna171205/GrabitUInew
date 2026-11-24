@@ -1,5 +1,5 @@
 'use client';
-/** What a guest sees after tapping the NFC tag or scanning the QR on a table (/{slug}?table=N),
+/** What a guest sees after tapping the NFC tag or scanning the QR on a table (/{slug}?t=<code>),
  *  before the menu: a short branded loading screen, then the cafe's own page with its stamp
  *  card and one row per thing to do at the table. Rows whose data the cafe has not set are hidden. */
 import { useEffect, useState, type ReactNode } from 'react';
@@ -139,7 +139,7 @@ function WifiSheet({ cafeName, wifi, onClose }: { cafeName: string; wifi: { ssid
   );
 }
 
-function FeedbackSheet({ slug, cafeName, logoUrl, ring, table, onClose }: { slug: string; cafeName: string; logoUrl?: string | null; ring?: string | null; table: string; onClose: () => void }) {
+function FeedbackSheet({ slug, cafeName, logoUrl, ring, tableCode, onClose }: { slug: string; cafeName: string; logoUrl?: string | null; ring?: string | null; tableCode: string | null; onClose: () => void }) {
   const [rating, setRating] = useState(0);
   const [text, setText] = useState('');
   const [state, setState] = useState<'edit' | 'sending' | 'error'>('edit');
@@ -151,7 +151,7 @@ function FeedbackSheet({ slug, cafeName, logoUrl, ring, table, onClose }: { slug
       const r = await fetch(`/api/proxy/grabit/cafes/${encodeURIComponent(slug)}/table-feedback`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rating, comment: text.trim() || null, table_number: Number(table) || null }),
+        body: JSON.stringify({ rating, comment: text.trim() || null, table_code: tableCode }),
       });
       if (!r.ok) throw new Error(String(r.status));
       setSent(true);
@@ -229,9 +229,9 @@ function StampBlock({ stamp, slug }: { stamp: StampStatus; slug: string }) {
   );
 }
 
-export default function DineInLanding({ slug, cafeName, logoUrl, coverUrl, bio, brandColor, instagramHandle, table, stamp, onStart }: {
+export default function DineInLanding({ slug, cafeName, logoUrl, coverUrl, bio, brandColor, instagramHandle, table, tableCode, stamp, onStart }: {
   slug: string; cafeName: string; logoUrl?: string | null; coverUrl?: string | null; bio?: string | null; brandColor?: string | null;
-  instagramHandle?: string | null; table: string; stamp?: StampStatus | null; onStart: () => void;
+  instagramHandle?: string | null; table: string; tableCode: string | null; stamp?: StampStatus | null; onStart: () => void;
 }) {
   // The cafe's own colour is only a ring around its logo: the Grabbit blue stays the action colour.
   const ring = brandColor && HEX.test(brandColor) ? brandColor : null;
@@ -316,13 +316,13 @@ export default function DineInLanding({ slug, cafeName, logoUrl, coverUrl, bio, 
           </a>
         )}
         <Link href={cafePath('/table')} style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--gb-primary)', minHeight: 32 }}>
-          Not Table {table}? Change table
+          Not Table {table}? Scan the tag on your table
         </Link>
         <small style={{ fontSize: 12, color: 'var(--gb-muted)', fontWeight: 600 }}>Powered by <b style={{ color: 'var(--gb-primary)' }}>Grabbit</b></small>
       </div>
 
       {sheet === 'wifi' && wifi && <WifiSheet cafeName={cafeName} wifi={wifi} onClose={() => setSheet(null)} />}
-      {sheet === 'feedback' && <FeedbackSheet slug={slug} cafeName={cafeName} logoUrl={logoUrl} ring={ring} table={table} onClose={() => setSheet(null)} />}
+      {sheet === 'feedback' && <FeedbackSheet slug={slug} cafeName={cafeName} logoUrl={logoUrl} ring={ring} tableCode={tableCode} onClose={() => setSheet(null)} />}
 
       <style>{`
         @keyframes gb-tt-fade { from { opacity: 0 } to { opacity: 1 } }

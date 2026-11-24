@@ -8,6 +8,7 @@ import { inr } from '@/components/gb/format';
 import { CafeLogo, InvoicePage, type InvoiceCafe } from '@/components/gb/InvoicePage';
 import TableGames from '@/components/games/TableGames';
 import { TableHelp } from '@/components/gb/TableHelp';
+import { tableCodeForOrder } from '@/lib/dinein';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 const INK = '#202020';
@@ -73,6 +74,8 @@ export function PickupTracker({ order, cafeName, cafeLogo, cafeSub, invoiceCafe,
   const [playing, setPlaying] = useState(false);
   const { slug } = useParams<{ slug: string }>();
   const pathname = usePathname();
+  // Same render-time localStorage read as the page's tableForOrder: this screen renders after the order loads.
+  const tableCode = isDineIn ? tableCodeForOrder(order.public_code ?? order.id) : null;
   const payAtTable = isDineIn && order.payment_method === 'counter' && order.payment_status !== 'paid' && !!token;
   const [receiptOpen, setReceiptOpen] = useState(!!openReviewOnLoad);
   const stage = stageOf(order.status);
@@ -163,7 +166,7 @@ export function PickupTracker({ order, cafeName, cafeLogo, cafeSub, invoiceCafe,
         </button>
 
         {/* still seated: the guest can ask for the waiter, water or the bill */}
-        {isDineIn && table != null && !collected && slug && <TableHelp slug={slug} table={table} />}
+        {isDineIn && table != null && tableCode && !collected && slug && <TableHelp slug={slug} table={table} tableCode={tableCode} />}
 
         {/* the cafe */}
         <div style={{ margin: '12px 16px 0', background: '#fff', borderRadius: 18, padding: 14, display: 'flex', alignItems: 'center', gap: 12 }}>

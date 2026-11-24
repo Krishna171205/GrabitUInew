@@ -30,7 +30,7 @@ import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { useSavedCoords } from '@/components/gb/location';
 import { menuImageSrc, hasRealPhoto } from '@/lib/menu-image';
-import { dineInStarted, markDineInStarted } from '@/lib/dinein';
+import { dineInStarted, markDineInStarted, setDineInTable } from '@/lib/dinein';
 import { COVER_ART, FIND_US } from '@/lib/cafeSkin';
 import { splitNutrition } from '@/lib/nutrition';
 import { MENU_TAG_FILTERS, matchesTagFilters, dietaryBadges, containsLine, type MenuTagFilter } from '@/lib/menuTags';
@@ -106,6 +106,10 @@ interface Props {
   offers?: GrabbitOffer[];
   isLoggedIn?: boolean;
   table?: string | null;
+  /** The ?t= code that table came from; sent with the order and staff calls, never the number. */
+  tableCode?: string | null;
+  /** The link carried a table code that did not verify: ask the guest to scan again. */
+  tableLinkInvalid?: boolean;
   initialQuery?: string | null;
   initialAcceptingOrders?: boolean;
   initialReopensAt?: string | null;
@@ -125,7 +129,7 @@ function TagBadges({ item }: { item: { allergens?: string[]; dietary?: string[] 
   );
 }
 
-export default function MenuClient({ slug, cafeList, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, initialQuery = null, initialAcceptingOrders, initialReopensAt = null }: Props) {
+export default function MenuClient({ slug, cafeList, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, tableCode = null, tableLinkInvalid = false, initialQuery = null, initialAcceptingOrders, initialReopensAt = null }: Props) {
   const skin = useSkin();
   const cafePath = useCafePath(slug);
   // On the cafe's own address there is no Grabbit home to go back to (/home redirects to the cafe
@@ -241,12 +245,11 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   const router = useRouter();
   useBackTo('/home'); // browser back matches the hero back arrow
 
-  // Dine-in QR entry (/{slug}?table=N): remember the table for this session so cart/checkout become
-  // dine-in (no pickup slot); a plain visit (no ?table) clears it back to pickup.
+  // Dine-in tag entry (/{slug}?t=<code>): remember the table for this session so cart/checkout become
+  // dine-in (no pickup slot); a plain visit (no ?t) clears it back to pickup.
   useEffect(() => {
-    if (table) sessionStorage.setItem('grabbit_table', table);
-    else sessionStorage.removeItem('grabbit_table');
-  }, [table]);
+    setDineInTable(table, tableCode);
+  }, [table, tableCode]);
   // A table QR opens a landing screen first, once per scan. null = still checking this session.
   const [dineInReady, setDineInReady] = useState<boolean | null>(table ? null : true);
   useEffect(() => {
@@ -719,6 +722,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
         instagramHandle={cafe.instagram_handle}
         stamp={stamp}
         table={table}
+        tableCode={tableCode}
         onStart={() => { markDineInStarted(slug, table); setDineInReady(true); }}
       />
     );
@@ -776,9 +780,11 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             {table ? (
               <>
                 <span style={{ background: 'rgba(255,255,255,.2)', border: '1px solid rgba(255,255,255,.4)', borderRadius: 999, padding: '3px 10px', fontWeight: 800, color: '#fff' }}>Dine in · Table {table}</span>
-                <a href={cafePath(`/table`)} style={{ color: '#fff', textDecoration: 'underline', fontWeight: 700 }}>Change</a>
+                <a href={cafePath(`/table`)} style={{ color: '#fff', textDecoration: 'underline', fontWeight: 700 }}>Wrong table?</a>
               </>
-            ) : 'Order ahead · Skip the queue'}
+            ) : tableLinkInvalid
+              ? 'This table link did not work. Scan the tag on your table again.'
+              : 'Order ahead · Skip the queue'}
           </div>
           {cafe.bio && (
             <div style={{ fontSize: 13, fontWeight: 500, color: 'rgba(255,255,255,.9)', marginTop: 6, lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{cafe.bio}</div>
@@ -830,7 +836,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       <OfferStrip offers={offers} />
       <BookingButtons slug={slug} />
       {table && <WifiCard slug={slug} />}
-      {table && cafe.dine_in_enabled && <TableHelp slug={slug} table={table} />}
+      {table && tableCode && cafe.dine_in_enabled && <TableHelp slug={slug} table={table} tableCode={tableCode} />}
 
       </div>
 

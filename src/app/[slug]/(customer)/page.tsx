@@ -126,10 +126,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function HomePage(
-  { params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ table?: string; craving?: string }> },
+  { params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ t?: string; craving?: string }> },
 ) {
   const { slug } = await params;
-  const { table, craving } = await searchParams;
+  const { t, craving } = await searchParams;
   const cookieStore = await cookies();
   const token = cookieStore.get('grabbit_customer_token')?.value ?? null;
 
@@ -157,6 +157,15 @@ export default async function HomePage(
       </div>
     );
   }
+
+  // A table tag opens /{slug}?t=<code>. The server turns the code into the table number, so a
+  // guest cannot reach another table by editing the link.
+  const tableCode = t ?? null;
+  const tableNumber = tableCode
+    ? await apiJsonOr<{ table_number: number } | null>(
+        `/api/grabit/cafes/${encodeURIComponent(slug)}/tables/${encodeURIComponent(tableCode)}`, null, { cache: 'no-store' },
+      ).then((r) => (r ? String(r.table_number) : null))
+    : null;
 
   const [[profile, topItems, favorites, status], offers, cafeList] = await Promise.all([
     token
@@ -196,7 +205,9 @@ export default async function HomePage(
       favorites={favorites}
       offers={offers}
       isLoggedIn={!!token}
-      table={table ?? null}
+      table={tableNumber}
+      tableCode={tableNumber ? tableCode : null}
+      tableLinkInvalid={!!tableCode && !tableNumber}
       initialQuery={craving ?? null}
       initialAcceptingOrders={status?.acceptingOrders}
       initialReopensAt={status?.reopensAt ?? null}

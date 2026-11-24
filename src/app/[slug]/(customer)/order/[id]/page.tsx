@@ -193,6 +193,7 @@ export default function OrderPage() {
     sessionStorage.removeItem(PENDING_ORDER_KEY);
     sessionStorage.removeItem('grabbit_slot');
     sessionStorage.removeItem('grabbit_table');
+    sessionStorage.removeItem('grabbit_table_code');
     sessionStorage.removeItem('grabbit_notes');
 
     if (purchaseFiredRef.current !== order.id) {
