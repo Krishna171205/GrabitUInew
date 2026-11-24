@@ -95,15 +95,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // People land here by searching "<cafe> menu" or "<cafe> <area>". Search Console showed
   // those results on page one with no clicks while the snippet opened on a full street
   // address, so the title leads with the menu and the description answers it: how many
-  // items, from what price, and which ones the cafe itself marks as bestsellers.
+  // items, from what price, and its flagged bestsellers (or just a few items if none are).
   const title = `${label}: Menu with Prices & Order Ahead`;
-  const live = items.filter((i) => i.is_available);
+  // Add-ons are not what someone means by the menu: a water bottle made it "from ₹10".
+  const live = items.filter((i) => i.is_available && i.category !== 'addons');
   const prices = live.map((i) => Number(i.price)).filter((p) => p > 0);
-  const picks = [...live].sort((a, b) => Number(!!b.is_bestseller) - Number(!!a.is_bestseller)).slice(0, 3).map((i) => i.name);
+  const best = live.filter((i) => i.is_bestseller);
+  const picks = (best.length ? best : live).slice(0, 3).map((i) => i.name);
   const city = cafe.city?.trim();
   const description =
     `${label}${city ? `, ${city}` : ''} menu with prices` +
-    (live.length ? `: ${live.length} items${prices.length ? ` from ₹${Math.min(...prices)}` : ''}, including ${picks.join(', ')}. ` : '. ') +
+    (live.length ? `: ${live.length} items${prices.length ? ` from ₹${Math.min(...prices)}` : ''}, ${best.length ? 'bestsellers' : 'including'} ${picks.join(', ')}. ` : '. ') +
     `Order ahead on ${SITE_NAME}, pay with UPI or card, and pick up without queueing.`;
 
   return {
