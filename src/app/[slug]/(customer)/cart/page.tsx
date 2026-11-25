@@ -28,7 +28,7 @@ import { getPickedAddress, listAddresses, quoteDelivery, saveAddress, setPickedA
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import GrabbitCup3D from '@/components/cup3d/GrabbitCup3D';
 import type { LoyaltyBalance } from '@/lib/loyalty';
-import { rememberDineInTable, dineInTableCode, setDineInTable as storeDineInTable } from '@/lib/dinein';
+import { rememberDineInTable, dineInTableCode, setDineInTable as storeDineInTable, setTableVisit } from '@/lib/dinein';
 import { launchPayment, resumePayment, PENDING_ORDER_KEY, type PaymentSessions } from '@/lib/cashfree';
 
 interface SlotsData { slots: GrabbitAvailableSlot[]; label: string | null; }
@@ -1634,6 +1634,7 @@ export default function CartPage() {
                   }
                   if (dineInTable) {
                     storeDineInTable(null, null);
+                    setTableVisit(null); // chose pickup: no longer a table visit
                     setDineInTable(null);
                   }
                   setMode(m);

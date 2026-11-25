@@ -8,7 +8,7 @@ import { inr } from '@/components/gb/format';
 import { CafeLogo, InvoicePage, type InvoiceCafe } from '@/components/gb/InvoicePage';
 import TableGames from '@/components/games/TableGames';
 import { TableHelp } from '@/components/gb/TableHelp';
-import { tableCodeForOrder } from '@/lib/dinein';
+import { tableCodeForOrder, useTableHome } from '@/lib/dinein';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 const INK = '#202020';
@@ -74,6 +74,7 @@ export function PickupTracker({ order, cafeName, cafeLogo, cafeSub, invoiceCafe,
   const [playing, setPlaying] = useState(false);
   const { slug } = useParams<{ slug: string }>();
   const pathname = usePathname();
+  const tableHome = useTableHome(slug);
   // Same render-time localStorage read as the page's tableForOrder: this screen renders after the order loads.
   const tableCode = isDineIn ? tableCodeForOrder(order.public_code ?? order.id) : null;
   const payAtTable = isDineIn && order.payment_method === 'counter' && order.payment_status !== 'paid' && !!token;
@@ -105,8 +106,8 @@ export function PickupTracker({ order, cafeName, cafeLogo, cafeSub, invoiceCafe,
         <div style={{ background: BLUE, borderRadius: '0 0 28px 28px', paddingBottom: 20 }}>
         <section style={{ padding: 'calc(10px + env(safe-area-inset-top)) 20px 24px', color: '#fff' }}>
           <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22 }}>
-            <IconButton label="Back to your orders" icon="arrow_back" onClick={() => router.push('/orders')} />
-            <IconButton label="Home" icon="home" onClick={() => router.replace('/home')} />
+            <IconButton label={tableHome.active ? 'Back to your table' : 'Back to your orders'} icon="arrow_back" onClick={() => (tableHome.active ? tableHome.go() : router.push('/orders'))} />
+            <IconButton label={tableHome.active ? 'Your table' : 'Home'} icon={tableHome.active ? 'table_restaurant' : 'home'} onClick={() => (tableHome.active ? tableHome.go() : router.replace('/home'))} />
           </nav>
 
           <AnimatePresence mode="wait" initial={false}>

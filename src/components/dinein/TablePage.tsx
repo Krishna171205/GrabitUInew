@@ -1,0 +1,610 @@
+'use client';
+/** The table guest's page (/{slug}?t=<code>): offers, quick bites, the menu as category rows,
+ *  and a floating order pill that opens the assistance sheet. Cart and item-options flows
+ *  belong to MenuClient and come in through onAdd / onOpen. */
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { GrabbitMenuCategory, GrabbitMenuItem } from '@gradient365/gradient-commons';
+import { MS } from '@/components/gb/kit';
+import { inr } from '@/components/gb/format';
+import { offerHeadline, offerTerms, type GrabbitOffer } from '@/components/gb/offers';
+import { useCafeWifi } from '@/components/gb/WifiCard';
+import { useTableRequests, type Kind } from '@/components/gb/TableHelp';
+import { CafeSoldBy } from '@/components/gb/CafeSoldBy';
+import { menuImageSrc, hasRealPhoto } from '@/lib/menu-image';
+import { splitNutrition } from '@/lib/nutrition';
+import { useSkin, useCafePath } from '@/lib/skinContext';
+import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
+import type { StampStatus } from '@/lib/loyalty';
+import { FeedbackSheet, GoogleG, InstagramIcon, SHEET_CSS, StampBlock, WifiSheet, useGoogleReviewUrl } from './DineInParts';
+
+const CATEGORY_LABELS: Record<GrabbitMenuCategory, string> = {
+  drinks: 'Drinks', food: 'Food', specials: 'Specials', desserts: 'Desserts', addons: 'Add-ons',
+};
+const CHIP = { background: '#F1F1F2', border: '1px solid #1E1E20', color: '#131316' } as const;
+const SERIF = 'var(--gb-serif)';
+const HAND = 'var(--font-caveat), var(--gb-serif)';
+
+export type TableCafe = {
+  name: string; logo_url?: string | null; brand_color?: string | null; instagram_handle?: string | null;
+  address?: string | null; legal_name?: string | null; fssai_number?: string | null;
+  table_service_enabled?: boolean | null; table_call_waiter?: boolean | null; table_call_water?: boolean | null;
+  table_call_cutlery?: boolean | null; table_call_bill?: boolean | null; quick_bite_ids?: number[] | null;
+};
+
+type Item = GrabbitMenuItem;
+
+const icon = (d: string, size = 20, sw = 1.7) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
+const ICONS = {
+  back: 'M19 12H5M11 6l-6 6 6 6',
+  bell: 'M4 18h16M6 18a6 6 0 0 1 12 0M12 8V6M10 6h4',
+  bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  wifi: 'M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19h.01',
+  waiter: 'M3 15h18M5 15a7 7 0 0 1 14 0M12 8V6M10 6h4M4 19c3 1 6 1 8 0l5-2',
+  water: 'M6 4h12l-1.5 16h-9zM7 9h10',
+  cutlery: 'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-2.5 5 0 8v10',
+  feedback: 'M4 5h16v11H9l-5 4z',
+  games: 'M5.5 4h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 4 9.5v-4A1.5 1.5 0 0 1 5.5 4zM14.5 4h4A1.5 1.5 0 0 1 20 5.5v4a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 13 9.5v-4A1.5 1.5 0 0 1 14.5 4zM5.5 13h4a1.5 1.5 0 0 1 1.5 1.5v4A1.5 1.5 0 0 1 9.5 20h-4A1.5 1.5 0 0 1 4 18.5v-4A1.5 1.5 0 0 1 5.5 13zM14.5 13h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-4a1.5 1.5 0 0 1-1.5-1.5v-4a1.5 1.5 0 0 1 1.5-1.5z',
+  up: 'M6 15l6-6 6 6',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+};
+
+const hasEgg = (i: Item) => (i.dietary ?? []).includes('contains_egg') || (i.allergens ?? []).includes('eggs');
+type MarkKind = 'veg' | 'non' | 'egg' | null;
+const kindOf = (i: Item): MarkKind => (hasEgg(i) ? 'egg' : i.is_veg === true ? 'veg' : i.is_veg === false ? 'non' : null);
+const MARK_LABEL = { veg: 'Vegetarian', non: 'Non-vegetarian', egg: 'Contains egg' } as const;
+/** Veg: green dot in a green square. Non-veg: red triangle in a red square. Egg: yellow dot in a yellow square. */
+function Mark({ kind }: { kind: MarkKind }) {
+  if (!kind) return null;
+  const c = kind === 'veg' ? '#3E8E4E' : kind === 'non' ? '#C0392B' : '#E0A100';
+  return (
+    <span role="img" aria-label={MARK_LABEL[kind]} style={{ width: 14, height: 14, flex: 'none', border: `1.5px solid ${c}`, borderRadius: 3, background: '#fff', display: 'inline-grid', placeItems: 'center' }}>
+      {kind === 'non'
+        ? <svg width="7" height="7" viewBox="0 0 8 8" aria-hidden="true"><path d="M4 .5 7.6 7.2H.4z" fill={c} /></svg>
+        : <span style={{ width: 6, height: 6, borderRadius: '50%', background: c }} />}
+    </span>
+  );
+}
+
+const keyOf = (i: Item) => i.subcategory_name || CATEGORY_LABELS[i.category];
+
+function Photo({ item, skin, size, sizes }: { item: Item; skin: string | undefined; size?: number; sizes: string }) {
+  if (hasRealPhoto(item.image_url, skin)) {
+    return <Image src={menuImageSrc(item.image_url, skin)} alt="" fill sizes={sizes} style={{ objectFit: 'cover' }} />;
+  }
+  return (
+    <span aria-hidden style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg,#EEF2F9,#E2E8F2)', color: 'var(--gb-primary)', fontFamily: SERIF, fontSize: size ? size * 0.4 : 48 }}>
+      {item.name.trim().charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+function QuickBites({ items, skin, onAdd }: { items: Item[]; skin: string | undefined; onAdd: (i: Item) => void }) {
+  const rail = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = rail.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const c = el.scrollLeft + el.clientWidth / 2;
+      for (const s of Array.from(el.children) as HTMLElement[]) {
+        const d = Math.min(1, Math.abs(s.offsetLeft + s.offsetWidth / 2 - c) / (s.offsetWidth + 60));
+        s.style.transform = `scale(${1 - 0.14 * d}) translateZ(${-140 * d}px)`;
+        const wash = s.querySelector<HTMLElement>('[data-wash]');
+        const meta = s.querySelector<HTMLElement>('[data-meta]');
+        if (wash) wash.style.opacity = String(0.6 * d);
+        if (meta) meta.style.opacity = String(Math.max(0, 1 - d * 1.6));
+      }
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    el.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => { el.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, [items.length]);
+
+  // Turns to the next dish every few seconds, wrapping round. Stands down for 7s after the guest
+  // touches or scrolls it, while the tab is hidden or the carousel is off screen, and for guests
+  // who ask for reduced motion.
+  useEffect(() => {
+    const el = rail.current;
+    if (!el || items.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let pausedUntil = 0;
+    const pause = () => { pausedUntil = Date.now() + 7000; };
+    const events = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
+    events.forEach((e) => el.addEventListener(e, pause, { passive: true }));
+    const timer = setInterval(() => {
+      const r = el.getBoundingClientRect();
+      if (document.hidden || Date.now() < pausedUntil || r.bottom < 0 || r.top > window.innerHeight) return;
+      const kids = Array.from(el.children) as HTMLElement[];
+      const c = el.scrollLeft + el.clientWidth / 2;
+      const now = kids.reduce((best, k, i) => (Math.abs(k.offsetLeft + k.offsetWidth / 2 - c) < Math.abs(kids[best].offsetLeft + kids[best].offsetWidth / 2 - c) ? i : best), 0);
+      const next = kids[(now + 1) % kids.length];
+      el.scrollTo({ left: next.offsetLeft + next.offsetWidth / 2 - el.clientWidth / 2, behavior: 'smooth' });
+    }, 3500);
+    return () => { clearInterval(timer); events.forEach((e) => el.removeEventListener(e, pause)); };
+  }, [items.length]);
+
+  return (
+    <div ref={rail} className="tp-rail" style={{ position: 'relative', display: 'flex', gap: 60, overflowX: 'auto', scrollSnapType: 'x mandatory', padding: '8px calc(50% - min(35vw, 170px)) 16px', perspective: 900, scrollbarWidth: 'none' }}>
+      {items.map((i) => (
+        <div key={i.id} style={{ position: 'relative', flex: 'none', width: 'min(70vw, 340px)', aspectRatio: '33 / 40', scrollSnapAlign: 'center', borderRadius: 24, overflow: 'hidden', border: '1px solid rgba(0,0,0,.08)', boxShadow: '0 2px 18px #00000026', background: '#EEE', willChange: 'transform' }}>
+          <Photo item={i} skin={skin} sizes="340px" size={340} />
+          <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,transparent 45%,rgba(0,0,0,.78) 100%)' }} />
+          <div data-meta style={{ position: 'absolute', left: 16, right: 16, bottom: 16, color: '#fff' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 16, fontWeight: 700, lineHeight: '20px' }}>
+              <span style={{ background: '#fff', borderRadius: 3, display: 'inline-flex' }}><Mark kind={kindOf(i)} /></span>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.name}</span>
+            </div>
+            {i.description && <p style={{ margin: '4px 0 0', fontSize: 12, lineHeight: '16px', opacity: 0.85, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{splitNutrition(i.description).text}</p>}
+            <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <b style={{ fontSize: 14 }}>{inr(i.price)}</b>
+              <button type="button" onClick={() => onAdd(i)} aria-label={`Add ${i.name} to cart`} style={{ ...CHIP, borderRadius: 8, padding: '6px 14px', minHeight: 32, font: '600 12px/18px inherit', fontFamily: 'inherit', cursor: 'pointer' }}>Add to cart</button>
+            </div>
+          </div>
+          <div data-wash aria-hidden style={{ position: 'absolute', inset: 0, background: '#fff', opacity: 0.6, pointerEvents: 'none' }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Label({ children }: { children: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '30px 16px 14px' }}>
+      <i style={{ flex: 1, height: 1, background: 'linear-gradient(90deg,transparent,var(--gb-line))' }} />
+      <span style={{ fontFamily: HAND, fontSize: 22, lineHeight: '24px' }}>{children}</span>
+      <i style={{ flex: 1, height: 1, background: 'linear-gradient(270deg,transparent,var(--gb-line))' }} />
+    </div>
+  );
+}
+
+function Book({ label, tilt, onClick }: { label: string; tilt: 'a' | 'b'; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={`Open ${label} menu`} className="tp-book"
+      style={{ width: 146, height: 189, flex: 'none', border: 0, borderRadius: '6px 10px 10px 6px', cursor: 'pointer', display: 'flex', alignItems: 'flex-end', textAlign: 'left', padding: '0 12px 16px 20px', color: '#fff', fontFamily: SERIF, fontSize: 19, lineHeight: 1.15,
+        background: 'linear-gradient(90deg,color-mix(in srgb,var(--gb-primary) 72%,#000) 0 7%,color-mix(in srgb,var(--gb-primary) 86%,#000) 7% 10%,var(--gb-primary) 10%)',
+        boxShadow: '0 14px 20px -10px rgba(0,40,120,.55),inset -2px 0 0 rgba(255,255,255,.08)',
+        transform: tilt === 'a' ? 'rotate(-2deg) translateX(8px)' : 'rotate(2deg) translateX(-8px) translateY(-2px)' }}>
+      {label}
+    </button>
+  );
+}
+
+function Card({ item, skin, qty, onAdd, onOpen }: { item: Item; skin: string | undefined; qty: number; onAdd: () => void; onOpen: () => void }) {
+  return (
+    <div style={{ flex: 'none', width: 142, scrollSnapAlign: 'start' }}>
+      <div style={{ position: 'relative', width: 142, height: 142, borderRadius: 24, overflow: 'hidden', background: '#EEE' }}>
+        <button type="button" onClick={onOpen} aria-label={`${item.name}, details`} style={{ position: 'absolute', inset: 0, border: 0, padding: 0, background: 'none', cursor: 'pointer' }}>
+          <Photo item={item} skin={skin} size={142} sizes="142px" />
+        </button>
+        {/* 32px visible, 44px hit area */}
+        <button type="button" onClick={onAdd} aria-label={`Add ${item.name}`} style={{ position: 'absolute', right: 0, top: 0, width: 48, height: 48, border: 0, background: 'none', padding: 0, display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
+          <span style={{ ...CHIP, width: 32, height: 32, borderRadius: 8, display: 'grid', placeItems: 'center', fontSize: qty ? 13 : 22, fontWeight: 700, lineHeight: 1 }}>{qty ? qty : '+'}</span>
+        </button>
+        <span style={{ position: 'absolute', left: 8, bottom: 8, background: '#fff', borderRadius: 3, display: 'inline-flex' }}><Mark kind={kindOf(item)} /></span>
+      </div>
+      <div style={{ fontSize: 14, fontWeight: 600, lineHeight: '18px', marginTop: 10, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.name}</div>
+      <div style={{ fontSize: 14, fontWeight: 500, marginTop: 6 }}>{inr(item.price)}</div>
+    </div>
+  );
+}
+
+function Backdrop({ onClose, children, label }: { onClose: () => void; children: ReactNode; label: string }) {
+  useBodyScrollLock();
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  return (
+    <>
+      <div className="tp-scrim" onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(10,12,20,.45)' }} />
+      <div role="dialog" aria-modal="true" aria-label={label} className="tp-sheet" style={{ position: 'fixed', left: 8, right: 8, bottom: 8, margin: '0 auto', maxWidth: 464, zIndex: 61, background: '#fff', borderRadius: 32, padding: '24px 16px calc(16px + env(safe-area-inset-bottom))', border: '1px solid var(--gb-line)', maxHeight: '88dvh', overflowY: 'auto' }}>
+        {children}
+        <button type="button" onClick={onClose} aria-label="Close" style={{ display: 'grid', placeItems: 'center', width: 44, height: 44, borderRadius: '50%', background: '#F1F1F2', border: 0, margin: '0 auto', cursor: 'pointer' }}>
+          <MS name="close" size={20} color="var(--gb-text)" />
+        </button>
+      </div>
+    </>
+  );
+}
+
+type Opt = { key: string; label: string; icon: ReactNode; on?: () => void; href?: string; external?: boolean; sent?: boolean };
+
+function Group({ title, opts }: { title: string; opts: Opt[] }) {
+  if (opts.length === 0) return null;
+  return (
+    <div style={{ marginBottom: 32 }}>
+      <h5 style={{ fontSize: 13, fontWeight: 500, letterSpacing: '.12em', color: '#545459', margin: '0 0 16px 2px', textTransform: 'uppercase' }}>{title}</h5>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        {opts.map((o, n) => {
+          const st = { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '16px 8px', minHeight: 54, borderRadius: 999, background: o.sent ? 'var(--gb-primary-soft)' : '#EBEBEB', border: `1px solid ${o.sent ? 'var(--gb-primary)' : 'var(--gb-line)'}`, color: o.sent ? 'var(--gb-primary)' : '#131316', font: '500 14px/20px inherit', fontFamily: 'inherit', textDecoration: 'none', cursor: 'pointer', gridColumn: n === opts.length - 1 && opts.length % 2 ? '1 / -1' : undefined } as const;
+          const inner = <>{o.sent ? icon(ICONS.check) : o.icon}{o.label}</>;
+          return o.href
+            ? (o.external
+              ? <a key={o.key} href={o.href} target="_blank" rel="noopener noreferrer" style={st}>{inner}</a>
+              : <Link key={o.key} href={o.href} style={st}>{inner}</Link>)
+            : <button key={o.key} type="button" onClick={o.on} aria-pressed={o.sent} style={st}>{inner}</button>;
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Full-screen menu for one top-level category: subcategory tabs, search, veg / non-veg / egg filters, list rows. */
+function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onOpen, onBack, skin }: {
+  cafeName: string; avail: Item[]; categories: GrabbitMenuCategory[]; cat: GrabbitMenuCategory;
+  setCat: (c: GrabbitMenuCategory) => void; qtyOf: (id: number) => number; onAdd: (i: Item) => void; onOpen: (i: Item) => void; onBack: () => void; skin: string | undefined;
+}) {
+  useBodyScrollLock();
+  const [q, setQ] = useState('');
+  const [drop, setDrop] = useState(false);
+  const [f, setF] = useState<Set<'veg' | 'non' | 'egg'>>(new Set());
+  const [active, setActive] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const flip = (k: 'veg' | 'non' | 'egg') => setF((p) => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const needle = q.trim().toLowerCase();
+  const rows = avail.filter((i) => i.category === cat
+    && (!needle || i.name.toLowerCase().includes(needle))
+    && (f.size === 0 || (f.has('veg') && i.is_veg === true) || (f.has('non') && i.is_veg === false) || (f.has('egg') && hasEgg(i))));
+  const subs: { key: string; items: Item[]; hero?: number }[] = [];
+  for (const i of rows) {
+    const k = i.subcategory_name || CATEGORY_LABELS[i.category];
+    let s = subs.find((x) => x.key === k);
+    if (!s) { s = { key: k, items: [] }; subs.push(s); }
+    s.items.push(i);
+  }
+  // One wide photo per subcategory: its first bestseller with a photo, else its first item with a photo.
+  for (const s of subs) {
+    const withPhoto = s.items.filter((i) => hasRealPhoto(i.image_url, skin));
+    s.hero = (withPhoto.find((i) => i.is_bestseller) ?? withPhoto[0])?.id;
+  }
+  const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const subKeys = subs.map((x) => x.key).join('|');
+  useEffect(() => { setActive(0); root.current?.scrollTo({ top: 0 }); }, [cat]);
+
+  // Scroll-spy: the active tab is the last heading that has reached the bottom of the sticky block.
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const spy = () => {
+      const line = el.getBoundingClientRect().top + (top.current?.offsetHeight ?? 0) + 12;
+      let idx = 0;
+      el.querySelectorAll<HTMLElement>('[data-sub]').forEach((h, n) => { if (h.getBoundingClientRect().top <= line) idx = n; });
+      setActive(idx);
+    };
+    spy();
+    el.addEventListener('scroll', spy, { passive: true });
+    return () => el.removeEventListener('scroll', spy);
+  }, [subKeys]);
+
+  // Keep the active tab in view inside the bar (horizontal only).
+  useEffect(() => {
+    const b = bar.current;
+    const t = b?.children[active] as HTMLElement | undefined;
+    if (b && t) b.scrollTo({ left: t.offsetLeft - (b.clientWidth - t.offsetWidth) / 2, behavior: reduce() ? 'auto' : 'smooth' });
+  }, [active]);
+
+  const goSub = (n: number) => {
+    const el = root.current;
+    const h = el?.querySelectorAll<HTMLElement>('[data-sub]')[n];
+    if (!el || !h) return;
+    const delta = h.getBoundingClientRect().top - el.getBoundingClientRect().top - (top.current?.offsetHeight ?? 0) - 4;
+    el.scrollTo({ top: el.scrollTop + delta, behavior: reduce() ? 'auto' : 'smooth' });
+  };
+
+  const chip = (k: 'veg' | 'non' | 'egg', label: string) => (
+    <button key={k} type="button" aria-pressed={f.has(k)} onClick={() => flip(k)} style={{ height: 32, minWidth: 44, padding: '0 12px', borderRadius: 8, border: `1px solid ${f.has(k) ? '#1E1E20' : 'var(--gb-line)'}`, background: f.has(k) ? '#F1F1F2' : '#fff', font: '600 12px inherit', fontFamily: 'inherit', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, color: '#131316' }}>
+      <Mark kind={k} />{label}
+    </button>
+  );
+  const pill = { height: 40, borderRadius: 999, padding: '0 14px', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(0,0,0,.07)', border: 0, font: '600 14px inherit', fontFamily: 'inherit', color: '#131316' } as const;
+  return (
+    <div ref={root} className="tp-menu" role="dialog" aria-label={`${CATEGORY_LABELS[cat]} menu`} style={{ position: 'fixed', inset: 0, zIndex: 25, background: '#fff', overflowY: 'auto' }}>
+      <div style={{ maxWidth: 480, margin: '0 auto' }}>
+        <div ref={top} style={{ position: 'sticky', top: 0, zIndex: 2 }}>
+          <div style={{ background: '#DCE8FB', borderRadius: '0 0 24px 24px', boxShadow: '0 10px 20px -16px rgba(0,0,0,.4)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: 'calc(10px + env(safe-area-inset-top)) 8px 6px' }}>
+              <button type="button" onClick={onBack} aria-label="Back" style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', border: 0, background: 'none', cursor: 'pointer', color: '#131316' }}>{icon(ICONS.back, 22, 2.2)}</button>
+              <b style={{ fontFamily: SERIF, fontWeight: 400, fontSize: 20, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cafeName}</b>
+            </div>
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px 8px', borderTop: '1px solid rgba(0,0,0,.06)' }}>
+              <button type="button" onClick={() => setDrop((d) => !d)} aria-haspopup="listbox" aria-expanded={drop} style={{ ...pill, cursor: 'pointer' }}>
+                {CATEGORY_LABELS[cat]}{icon('M6 9l6 6 6-6', 14, 2.4)}
+              </button>
+              {drop && (
+                <ul role="listbox" aria-label="Category" style={{ position: 'absolute', left: 16, top: 58, margin: 0, padding: 6, listStyle: 'none', minWidth: 160, background: '#fff', borderRadius: 16, boxShadow: '0 12px 28px -8px rgba(0,0,0,.35)', zIndex: 3 }}>
+                  {categories.map((c) => (
+                    <li key={c} role="option" aria-selected={c === cat}>
+                      <button type="button" onClick={() => { setCat(c); setDrop(false); }} style={{ width: '100%', minHeight: 44, padding: '0 14px', border: 0, borderRadius: 10, background: c === cat ? '#F1F1F2' : 'none', textAlign: 'left', font: '600 14px inherit', fontFamily: 'inherit', cursor: 'pointer', color: '#131316' }}>{CATEGORY_LABELS[c]}</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <label style={{ ...pill, marginLeft: 'auto', minWidth: 120, flex: '0 1 170px' }}>
+                {icon('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', 16, 2.2)}
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search dishes" style={{ border: 0, background: 'none', font: '600 14px inherit', fontFamily: 'inherit', width: '100%', minWidth: 0, outline: 'none', color: '#131316' }} />
+              </label>
+            </div>
+            {subs.length > 0 && (
+              <div ref={bar} role="tablist" aria-label="Sections" className="tp-tabs" style={{ display: 'flex', gap: 24, overflowX: 'auto', scrollSnapType: 'x proximity', padding: '0 16px', scrollbarWidth: 'none' }}>
+                {subs.map((s, n) => (
+                  <button key={s.key} type="button" role="tab" aria-selected={n === active} onClick={() => goSub(n)} style={{ flex: 'none', scrollSnapAlign: 'center', minHeight: 44, padding: '0 0 2px', border: 0, borderBottom: `2px solid ${n === active ? '#131316' : 'transparent'}`, background: 'none', font: '500 16px inherit', fontFamily: 'inherit', color: n === active ? '#131316' : '#545459', whiteSpace: 'nowrap', cursor: 'pointer' }}>{s.key}</button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', background: '#fff', borderRadius: '0 0 24px 24px', marginTop: -1, boxShadow: '0 10px 20px -18px rgba(0,0,0,.4)' }}>
+            <small style={{ fontSize: 12, color: 'var(--gb-muted)', paddingRight: 8, borderRight: '1px solid var(--gb-line)' }}>Filters</small>
+            {chip('veg', 'Veg')}{chip('non', 'Non-veg')}{chip('egg', 'Egg')}
+          </div>
+        </div>
+        <div style={{ padding: '20px 16px 140px' }}>
+          <h2 style={{ fontFamily: SERIF, fontWeight: 400, fontSize: 28, textAlign: 'center', margin: 0 }}>{CATEGORY_LABELS[cat]}</h2>
+          {subs.length === 0 && <p style={{ textAlign: 'center', color: 'var(--gb-muted)', fontSize: 14, margin: '24px 0' }}>Nothing matches. Try clearing the filters.</p>}
+          {subs.map((s) => (
+            <section key={s.key} aria-label={s.key}>
+              <h3 data-sub style={{ fontFamily: HAND, fontWeight: 400, fontSize: 24, textAlign: 'center', margin: '10px 0 14px' }}>{s.key}</h3>
+              {s.items.map((i) => {
+                const qty = qtyOf(i.id);
+                const desc = i.description ? splitNutrition(i.description).text : '';
+                return (
+                  <div key={i.id} style={{ padding: '16px 0', borderBottom: '1px solid var(--gb-line)' }}>
+                    <button type="button" onClick={() => onOpen(i)} style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'none', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
+                      {s.hero === i.id && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={menuImageSrc(i.image_url, skin)} alt={i.name} loading="lazy" style={{ display: 'block', width: '100%', height: 180, borderRadius: 20, objectFit: 'cover', background: '#EEE', marginBottom: 12 }} />
+                      )}
+                      <span style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 16, fontWeight: 700, letterSpacing: '-.01em' }}><Mark kind={kindOf(i)} />{i.name}</span>
+                      {desc && <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', fontSize: 13, color: 'var(--gb-muted)', margin: '6px 0 0', lineHeight: 1.35 }}>{desc}</span>}
+                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+                      <span style={{ fontSize: 14, fontWeight: 600 }}>{inr(i.price)}</span>
+                      <button type="button" onClick={() => onAdd(i)} aria-label={`Add ${i.name}`} style={{ ...CHIP, padding: '8px 24px', minHeight: 44, borderRadius: 10, font: '600 14px inherit', fontFamily: 'inherit', cursor: 'pointer' }}>{qty ? `Add (${qty})` : 'Add'}</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp, table, tableCode, cartCount, qtyOf, onAdd, onOpen }: {
+  slug: string; cafe: TableCafe; items: Item[]; offers: GrabbitOffer[]; isLoggedIn: boolean; stamp: StampStatus | null;
+  table: string; tableCode: string | null; cartCount: number; qtyOf: (id: number) => number; onAdd: (i: Item) => void; onOpen: (i: Item) => void;
+}) {
+  const skin = useSkin();
+  const router = useRouter();
+  const cafePath = useCafePath(slug);
+  const wifi = useCafeWifi(slug);
+  const googleUrl = useGoogleReviewUrl(slug);
+  const { sent, busy, note, ask } = useTableRequests(slug, tableCode ?? '');
+  const hero = useRef<HTMLElement>(null);
+  const [slim, setSlim] = useState(false);
+  const [sheet, setSheet] = useState<'help' | 'offers' | 'wifi' | 'feedback' | null>(null);
+  const close = () => setSheet(null);
+  // The category menu page is a layer over this page with its own history entry, so back closes it.
+  const [menuCat, setMenuCat] = useState<GrabbitMenuCategory | null>(null);
+  const openMenu = (c: GrabbitMenuCategory) => { window.history.pushState({ tpMenu: 1 }, ''); setMenuCat(c); };
+  useEffect(() => {
+    if (!menuCat) return;
+    const onPop = () => setMenuCat(null);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [menuCat]);
+
+  useEffect(() => {
+    const on = () => setSlim(window.scrollY > (hero.current?.offsetHeight ?? 120) - 40);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+
+  // Add-on rows are extras picked inside an item's options, not dishes to browse.
+  const avail = items.filter((i) => i.is_available && i.category !== 'addons');
+  const byId = new Map(avail.map((i) => [i.id, i]));
+  const picked = (cafe.quick_bite_ids ?? []).map((id) => byId.get(id)).filter((i): i is Item => !!i);
+  const quick = picked.length ? picked : avail.filter((i) => i.is_bestseller && hasRealPhoto(i.image_url, skin)).slice(0, 7);
+
+  const sections: { key: string; category: GrabbitMenuCategory; items: Item[] }[] = [];
+  for (const i of avail) {
+    const k = keyOf(i);
+    let s = sections.find((x) => x.key === k);
+    if (!s) { s = { key: k, category: i.category, items: [] }; sections.push(s); }
+    s.items.push(i);
+  }
+  const categories = Array.from(new Set(sections.map((s) => s.category)));
+  const back = () => window.history.back();
+  const login = () => router.push(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  const insta = cafe.instagram_handle?.trim().replace(/^@/, '');
+  const serviceOn = cafe.table_service_enabled !== false && !!tableCode;
+  const callOpts: Opt[] = serviceOn ? ([
+    ['waiter', 'Call waiter', cafe.table_call_waiter, ICONS.waiter],
+    ['water', 'Ask for water', cafe.table_call_water, ICONS.water],
+    ['cutlery', 'Ask for cutlery', cafe.table_call_cutlery, ICONS.cutlery],
+    ['bill', 'Ask for the bill', cafe.table_call_bill, ICONS.bill],
+  ] as [Kind, string, boolean | null | undefined, string][])
+    .filter(([, , on]) => on !== false)
+    .map(([k, label, , d]) => ({ key: k, label, icon: icon(d), on: () => ask(k), sent: !!sent[k] })) : [];
+  const assist: Opt[] = serviceOn ? [
+    ...(wifi ? [{ key: 'wifi', label: 'Connect to wifi', icon: icon(ICONS.wifi), on: () => setSheet('wifi') }] : []),
+    ...callOpts,
+  ] : [];
+  const cafeOpts: Opt[] = [
+    ...(googleUrl ? [{ key: 'google', label: 'Google review', icon: GoogleG, href: googleUrl, external: true }] : []),
+    { key: 'feedback', label: 'Honest feedback', icon: icon(ICONS.feedback), on: () => setSheet('feedback') },
+    { key: 'games', label: 'Play a game', icon: icon(ICONS.games), href: cafePath('/play') },
+    ...(insta ? [{ key: 'insta', label: `@${insta}`, icon: InstagramIcon, href: `https://instagram.com/${encodeURIComponent(insta)}`, external: true }] : []),
+  ];
+
+  // Over the menu page the collapsed pill offers quick staff calls instead of Your order.
+  const shortcuts = menuCat ? assist.filter((o) => o.key === 'wifi' || o.key === 'waiter' || o.key === 'water') : [];
+  const SHORT: Record<string, string> = { wifi: 'Wi-Fi', waiter: 'Waiter', water: 'Water' };
+  const [toast, setToast] = useState(false);
+  useEffect(() => {
+    if (!note) return;
+    setToast(true);
+    const t = setTimeout(() => setToast(false), 3500);
+    return () => clearTimeout(t);
+  }, [note]);
+  const first = offers[0];
+  // No back arrow on the table page itself: a guest who tapped a tag has nothing behind it inside the
+  // cafe, so 'back' would only eject them. The menu page keeps its own arrow (it closes back to here).
+
+  return (
+    <div className="gb-app" style={{ minHeight: '100dvh', background: 'var(--gb-surface)' }}>
+      <div style={{ position: 'fixed', top: 0, left: 0, right: 0, margin: '0 auto', maxWidth: 480, zIndex: 20, height: 56, display: 'flex', alignItems: 'center', gap: 4, padding: '0 8px', background: '#fff', boxShadow: '0 6px 18px -12px rgba(0,0,0,.35)', transform: slim ? 'none' : 'translateY(-110%)', transition: 'transform .28s cubic-bezier(.2,.8,.2,1)', visibility: slim ? 'visible' : 'hidden' }}>
+        <div style={{ minWidth: 0, paddingLeft: 8 }}>
+          <b style={{ display: 'block', fontFamily: SERIF, fontWeight: 400, fontSize: 17, lineHeight: 1.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cafe.name}</b>
+          <small style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted)' }}>Table {table}</small>
+        </div>
+      </div>
+
+      <div style={{ maxWidth: 480, margin: '0 auto', background: '#fff', minHeight: '100dvh', paddingBottom: 150, overflowX: 'clip' }}>
+        <header ref={hero} style={{ position: 'relative', textAlign: 'center', padding: 'calc(10px + env(safe-area-inset-top)) 16px 16px', background: 'radial-gradient(120% 90% at 50% -10%,#CFE0FF 0%,#EAF2FF 45%,#fff 100%)' }}>
+          <h1 style={{ fontFamily: SERIF, fontWeight: 400, fontSize: 30, lineHeight: 1.1, margin: '20px 0 0' }}>{cafe.name}</h1>
+          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted)', marginTop: 6 }}>Table {table}</div>
+        </header>
+
+        {first && (
+          <button type="button" onClick={() => setSheet('offers')} aria-label="View available offers" style={{ display: 'flex', alignItems: 'center', gap: 12, width: 'calc(100% - 32px)', margin: '14px 16px 0', minHeight: 56, padding: '0 14px', borderRadius: 20, border: '1px solid #DCE6FA', background: 'linear-gradient(100deg,#EAF2FF 0%,#F4EEFF 100%)', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
+            <span style={{ width: 28, height: 28, borderRadius: 9, background: '#fff', display: 'grid', placeItems: 'center', flex: 'none' }}><MS name="redeem" size={18} fill color="var(--gb-primary)" /></span>
+            <span style={{ minWidth: 0, flex: 1 }}>
+              <b style={{ display: 'block', fontSize: 14, fontWeight: 700, lineHeight: '18px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{offerHeadline(first)}</b>
+              <small style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--gb-muted)', lineHeight: '16px' }}>{offers.length > 1 ? `+${offers.length - 1} more offer${offers.length > 2 ? 's' : ''} for you` : (offerTerms(first)[0] ?? 'Applied at checkout')}</small>
+            </span>
+            <span style={{ flex: 'none', fontSize: 12, fontWeight: 700, textDecoration: isLoggedIn ? 'none' : 'underline dotted', textUnderlineOffset: 3 }}>{isLoggedIn ? 'Available' : 'Login to avail'}</span>
+          </button>
+        )}
+
+        {stamp && <div style={{ marginTop: 14 }}><StampBlock stamp={stamp} slug={slug} /></div>}
+
+        {quick.length > 0 && (<><Label>Quick Bites</Label><QuickBites items={quick} skin={skin} onAdd={onAdd} /></>)}
+
+        {sections.length > 0 && (
+          <>
+            <div style={{ textAlign: 'center', marginTop: 34 }}>
+              <small style={{ display: 'block', fontFamily: HAND, fontSize: 22 }}>What&apos;s on</small>
+              <h2 style={{ fontFamily: SERIF, fontWeight: 400, fontSize: 28, lineHeight: '42px', margin: 0 }}>The menu</h2>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', rowGap: 18, columnGap: 14, margin: '22px 0 8px' }}>
+              {categories.map((c, n) => <Book key={c} label={CATEGORY_LABELS[c]} tilt={n % 2 ? 'b' : 'a'} onClick={() => openMenu(c)} />)}
+            </div>
+          </>
+        )}
+
+        {sections.map((s, n) => (
+          <section key={s.key} id={`tp-sec-${n}`} aria-label={s.key} style={{ scrollMarginTop: 64 }}>
+            <Label>{s.key}</Label>
+            <div className="tp-row" style={{ display: 'flex', gap: 16, overflowX: 'auto', padding: '0 16px 4px', scrollSnapType: 'x proximity', scrollPaddingInline: 16, scrollbarWidth: 'none' }}>
+              {s.items.map((i) => <Card key={i.id} item={i} skin={skin} qty={qtyOf(i.id)} onAdd={() => onAdd(i)} onOpen={() => onOpen(i)} />)}
+            </div>
+          </section>
+        ))}
+
+        <CafeSoldBy tradingName={cafe.name} legalName={cafe.legal_name} address={cafe.address} fssai={cafe.fssai_number} />
+      </div>
+
+      {menuCat && (
+        <MenuPage cafeName={cafe.name} avail={avail} categories={categories} cat={menuCat} setCat={setMenuCat} qtyOf={qtyOf} onAdd={onAdd} onOpen={onOpen} onBack={back} skin={skin} />
+      )}
+
+      {sheet !== 'help' && sheet !== 'offers' && (
+        <div className="tp-pill" style={{ position: 'fixed', left: 0, right: 0, margin: '0 auto', width: 'fit-content', bottom: 'calc(18px + env(safe-area-inset-bottom))', zIndex: 30, display: 'flex', alignItems: 'center', height: 58, borderRadius: 999, background: 'rgba(241,241,242,.92)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', boxShadow: '0 10px 26px -10px rgba(0,0,0,.4),0 0 0 1px rgba(0,0,0,.05)' }}>
+          {shortcuts.length > 0 ? shortcuts.map((o, n) => (
+            <span key={o.key} style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
+              {n > 0 && <i style={{ width: 1, height: 26, background: 'rgba(0,0,0,.14)' }} />}
+              <button type="button" onClick={o.on} disabled={busy !== null} aria-label={o.key === 'wifi' ? 'Connect to wifi' : `Call ${SHORT[o.key].toLowerCase()}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 16px', height: '100%', minWidth: 44, border: 0, background: 'none', cursor: 'pointer', font: '500 11px/14px inherit', fontFamily: 'inherit', color: o.sent ? 'var(--gb-primary)' : '#131316' }}>
+                {o.sent ? icon(ICONS.check, 22, 2) : icon(o.key === 'wifi' ? ICONS.wifi : o.key === 'waiter' ? ICONS.waiter : ICONS.water, 22, 1.8)}
+                {SHORT[o.key]}
+              </button>
+            </span>
+          )) : (
+            <Link href={cafePath('/cart')} style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 20px', height: '100%', minWidth: 44, font: '500 11px/14px inherit', color: '#131316', textDecoration: 'none' }}>
+              <span style={{ position: 'relative', display: 'inline-flex' }}>
+                {icon(ICONS.bell, 22, 1.8)}
+                {cartCount > 0
+                  ? <b style={{ position: 'absolute', right: -9, top: -7, minWidth: 16, height: 16, borderRadius: 8, padding: '0 4px', background: 'var(--gb-primary)', color: '#fff', fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{cartCount}</b>
+                  : <i style={{ position: 'absolute', right: -3, top: -1, width: 7, height: 7, borderRadius: '50%', background: '#22C55E', border: '1.5px solid #F1F1F2' }} />}
+              </span>
+              Your order
+            </Link>
+          )}
+          <i style={{ width: 1, height: 26, background: 'rgba(0,0,0,.14)' }} />
+          <button type="button" onClick={() => setSheet('help')} aria-label="Table help and more" style={{ border: 0, background: 'none', padding: '0 16px', height: '100%', minWidth: 44, cursor: 'pointer', color: '#131316' }}>{icon(ICONS.up, 20, 2.2)}</button>
+        </div>
+      )}
+
+      {menuCat && toast && note && sheet === null && (
+        <div role="status" style={{ position: 'fixed', left: 0, right: 0, margin: '0 auto', width: 'fit-content', maxWidth: 'calc(100% - 32px)', bottom: 'calc(88px + env(safe-area-inset-bottom))', zIndex: 31, padding: '8px 14px', borderRadius: 999, background: '#131316', color: '#fff', fontSize: 12.5, fontWeight: 600 }}>{note}</div>
+      )}
+
+      {sheet === 'help' && (
+        <Backdrop onClose={close} label="Table help">
+          <div style={{ marginBottom: 32 }}>
+            <h5 style={{ fontSize: 13, fontWeight: 500, letterSpacing: '.12em', color: '#545459', margin: '0 0 16px 2px' }}>YOUR TABLE</h5>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12 }}>
+              <Link href={cafePath('/cart')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '16px 8px', minHeight: 54, borderRadius: 999, background: '#EBEBEB', border: '1px solid var(--gb-line)', color: '#131316', font: '500 14px/20px inherit', textDecoration: 'none' }}>
+                {icon(ICONS.bell)}Your order{cartCount > 0 ? ` (${cartCount})` : ''}
+              </Link>
+            </div>
+          </div>
+          <Group title="Assistance" opts={assist} />
+          <p aria-live="polite" style={{ margin: note ? '-18px 4px 24px' : 0, fontSize: 12, color: 'var(--gb-muted)', lineHeight: 1.4 }}>{busy ? 'Sending…' : note}</p>
+          <Group title={cafe.name} opts={cafeOpts} />
+        </Backdrop>
+      )}
+
+      {sheet === 'offers' && (
+        <Backdrop onClose={close} label="Available offers">
+          <h5 style={{ textAlign: 'center', fontFamily: HAND, fontSize: 24, fontWeight: 400, margin: '0 0 16px' }}>Available offers</h5>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
+            {offers.map((o) => (
+              <div key={o.id} style={{ display: 'flex', gap: 12, alignItems: 'center', background: '#F6F7FB', border: '1px solid var(--gb-line)', borderRadius: 16, padding: '12px 14px' }}>
+                <span style={{ width: 36, height: 36, borderRadius: 12, background: '#fff', display: 'grid', placeItems: 'center', flex: 'none' }}><MS name="local_offer" size={20} fill color="var(--gb-primary)" /></span>
+                <div style={{ minWidth: 0 }}>
+                  <b style={{ display: 'block', fontSize: 14, lineHeight: '18px' }}>{offerHeadline(o)}</b>
+                  <small style={{ display: 'block', fontSize: 12, color: 'var(--gb-muted)', lineHeight: '16px' }}>{o.description || offerTerms(o).join(' · ')}</small>
+                </div>
+              </div>
+            ))}
+          </div>
+          {!isLoggedIn && (
+            <>
+              <button type="button" onClick={login} style={{ width: '100%', height: 52, borderRadius: 999, border: 0, background: 'var(--gb-primary)', color: '#fff', font: '700 15px inherit', fontFamily: 'inherit', cursor: 'pointer', boxShadow: '0 12px 22px -12px rgba(0,85,212,.7)' }}>Login to Grabbit to avail</button>
+              <p style={{ textAlign: 'center', margin: '10px 0 14px', fontSize: 11.5, color: 'var(--gb-muted)', lineHeight: 1.4 }}>Quick login with your phone number. You come straight back to this table.</p>
+            </>
+          )}
+        </Backdrop>
+      )}
+
+      {sheet === 'wifi' && wifi && <WifiSheet cafeName={cafe.name} wifi={wifi} onClose={close} />}
+      {sheet === 'feedback' && <FeedbackSheet slug={slug} cafeName={cafe.name} logoUrl={cafe.logo_url} ring={cafe.brand_color && /^#[0-9a-f]{6}$/i.test(cafe.brand_color) ? cafe.brand_color : null} tableCode={tableCode} onClose={close} />}
+
+      <style>{`${SHEET_CSS}
+        .tp-rail::-webkit-scrollbar, .tp-row::-webkit-scrollbar { display: none }
+        .tp-book { transition: transform .35s cubic-bezier(.2,.8,.2,1) }
+        .tp-book:active { transform: scale(.97) !important }
+        @keyframes tp-up { from { transform: translateY(110%) } to { transform: none } }
+        @keyframes tp-in { from { opacity: 0 } to { opacity: 1 } }
+        .tp-tabs::-webkit-scrollbar { display: none }
+        .tp-menu { animation: tp-up .35s cubic-bezier(.2,.9,.2,1) both }
+        .tp-sheet { animation: tp-up .38s cubic-bezier(.2,.9,.2,1) both }
+        .tp-scrim { animation: tp-in .25s ease both }
+        @media (prefers-reduced-motion: reduce) { .tp-menu, .tp-sheet, .tp-scrim { animation: none } .tp-book { transition: none } }
+      `}</style>
+    </div>
+  );
+}

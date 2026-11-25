@@ -10,9 +10,10 @@ import { useRouter } from 'next/navigation';
  * ponytail: a sentinel history entry + popstate is the only web API for intercepting
  * back; it costs one extra history entry per visit to the screen.
  */
-export function useBackTo(path: string) {
+export function useBackTo(path: string | null) {
   const router = useRouter();
   useEffect(() => {
+    if (!path) return;
     window.history.pushState(null, '', window.location.href);
     const onPop = () => router.replace(path);
     window.addEventListener('popstate', onPop);

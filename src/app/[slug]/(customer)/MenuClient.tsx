@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -13,8 +13,6 @@ import { MS, Veg } from '@/components/gb/kit';
 import { VoiceSearch } from '@/components/gb/VoiceSearch';
 import { inr, fmtTime12, todayHours, type DayHours } from '@/components/gb/format';
 import { ph } from '@/components/gb/data';
-import { WifiCard } from '@/components/gb/WifiCard';
-import { TableHelp } from '@/components/gb/TableHelp';
 import { BookingButtons } from '@/components/gb/BookingSheet';
 import { OfferStrip } from '@/components/gb/OfferStrip';
 import type { GrabbitOffer } from '@/components/gb/offers';
@@ -30,7 +28,7 @@ import { useBackTo } from '@/lib/useBackTo';
 import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { useSavedCoords } from '@/components/gb/location';
 import { menuImageSrc, hasRealPhoto } from '@/lib/menu-image';
-import { dineInStarted, markDineInStarted, setDineInTable } from '@/lib/dinein';
+import { setDineInTable, setTableVisit, tableVisit } from '@/lib/dinein';
 import { COVER_ART, FIND_US } from '@/lib/cafeSkin';
 import { splitNutrition } from '@/lib/nutrition';
 import { MENU_TAG_FILTERS, matchesTagFilters, dietaryBadges, containsLine, type MenuTagFilter } from '@/lib/menuTags';
@@ -39,7 +37,7 @@ import { CafeFindUs } from '@/components/gb/CafeFindUs';
 import { CafeSoldBy } from '@/components/gb/CafeSoldBy';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import type { RealCafe } from '@/components/gb/cards';
-import DineInLanding from '@/components/dinein/DineInLanding';
+import TablePage from '@/components/dinein/TablePage';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 /** The shared mascot illustration is portrait - cropping it with object-fit: cover lops
@@ -90,7 +88,7 @@ interface FavItem {
 type MenuItemWithRating = GrabbitMenuItem & { highly_reordered?: boolean };
 
 /** avg_rating/review_count aren't on the shared GrabbitCafe type yet - single consumer. */
-type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number; logo_url?: string | null; bio?: string | null; brand_color?: string | null; instagram_handle?: string | null; cooking_request_enabled?: boolean; legal_name?: string | null; address?: string | null; fssai_number?: string | null };
+type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number; logo_url?: string | null; bio?: string | null; brand_color?: string | null; instagram_handle?: string | null; cooking_request_enabled?: boolean; legal_name?: string | null; address?: string | null; fssai_number?: string | null; table_call_waiter?: boolean | null; table_call_water?: boolean | null; table_call_bill?: boolean | null; table_call_cutlery?: boolean | null; table_service_enabled?: boolean | null; quick_bite_ids?: number[] | null };
 
 interface Props {
   slug: string;
@@ -243,18 +241,23 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     }
   }
   const router = useRouter();
-  useBackTo('/home'); // browser back matches the hero back arrow
+  // At a table the page has its own back handling (menu page layer, table home); never the Grabbit-wide home.
+  useBackTo(table ? null : '/home'); // browser back matches the hero back arrow
 
   // Dine-in tag entry (/{slug}?t=<code>): remember the table for this session so cart/checkout become
-  // dine-in (no pickup slot); a plain visit (no ?t) clears it back to pickup.
+  // dine-in (no pickup slot), and for the visit so every screen leads back here. A plain visit with no
+  // ?t is sent back to this tab's table; only with no table on record does it clear back to pickup.
   useEffect(() => {
-    setDineInTable(table, tableCode);
-  }, [table, tableCode]);
-  // A table QR opens a landing screen first, once per scan. null = still checking this session.
-  const [dineInReady, setDineInReady] = useState<boolean | null>(table ? null : true);
-  useEffect(() => {
-    setDineInReady(table ? dineInStarted(slug, table) : true);
-  }, [slug, table]);
+    if (table && tableCode) {
+      setDineInTable(table, tableCode);
+      setTableVisit({ slug, table, code: tableCode });
+      return;
+    }
+    const visit = tableLinkInvalid ? null : tableVisit(slug);
+    if (visit) { router.replace(cafePath(`?t=${encodeURIComponent(visit.code)}`)); return; }
+    setDineInTable(null, null);
+    setTableVisit(null);
+  }, [slug, table, tableCode, tableLinkInvalid, router, cafePath]);
   // Single-select, at subcategory granularity (Cold Coffee, Mojitos, Snacks, ...), not
   // the coarse 5-value category enum - a real cafe's menu is organized at the
   // subcategory level (Raydee's actual menu: 3 categories, 11 subcategories), and the
@@ -709,22 +712,47 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     );
   };
 
-  if (table && dineInReady !== true) {
-    // While the session check runs (and in the server HTML) the landing shows its loading screen.
+  if (table) {
     return (
-      <DineInLanding
-        slug={slug}
-        cafeName={cafe.name}
-        logoUrl={cafe.logo_url}
-        coverUrl={cafe.cover_url}
-        bio={cafe.bio}
-        brandColor={cafe.brand_color}
-        instagramHandle={cafe.instagram_handle}
-        stamp={stamp}
-        table={table}
-        tableCode={tableCode}
-        onStart={() => { markDineInStarted(slug, table); setDineInReady(true); }}
-      />
+      <>
+        {closedToast && (
+          <div className="gb-glass-ink" style={{ position: 'fixed', top: 'calc(16px + env(safe-area-inset-top))', left: 16, right: 16, maxWidth: 448, margin: '0 auto', zIndex: 70, borderRadius: 'var(--gb-r-sm)', padding: '13px 16px', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, boxShadow: 'var(--gb-shadow-bar)' }}>
+            <MS name="storefront" size={18} color="#fff" />
+            This cafe is closed now, please try again later
+          </div>
+        )}
+        <TablePage
+          slug={slug}
+          cafe={cafe}
+          items={items}
+          offers={offers}
+          isLoggedIn={isLoggedIn}
+          stamp={stamp}
+          table={table}
+          tableCode={tableCode}
+          cartCount={cartCount}
+          qtyOf={qtyOf}
+          onAdd={(item) => guardedAdd(item.id, () => handleAddClick(item))}
+          onOpen={(item) => setCustomizeItem(item)}
+        />
+        {customizeItem && (
+          <CustomizeSheet
+            key={customizeItem.id}
+            item={customizeItem}
+            variations={variationsFor(customizeItem)}
+            groups={groupsFor(customizeItem)}
+            addons={addonsFor(customizeItem)}
+            items={items}
+            cafeOpen={open}
+            cafeSlug={skin}
+            cookingRequest={cafe.cooking_request_enabled === true}
+            onClose={() => { setSheetSwapped(false); setCustomizeItem(null); }}
+            onAdd={selection => { setSheetSwapped(false); confirmCustomization(customizeItem, selection); }}
+            swapped={sheetSwapped}
+            onPick={it => { setSheetSwapped(true); setCustomizeItem(it); }}
+          />
+        )}
+      </>
     );
   }
 
@@ -755,12 +783,12 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             this one only covers the hero itself, since a fixed copy here used to float
             over whatever scrolled underneath it, at one point overlapping the filter
             row closely enough to read as one confused control. */}
-        {ownAddress ? (
+        {ownAddress && !table ? (
           <Link href={isLoggedIn ? cafePath('/profile') : `/login?next=${encodeURIComponent(cafePath('/profile'))}`} aria-label="My profile" className="gb-glass gb-press" style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', right: 18, width: 38, height: 38, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
             <MS name="person" size={22} color="var(--gb-ink)" />
           </Link>
         ) : (
-          <button onClick={() => router.push('/home')} aria-label="Back" className="gb-glass gb-press" style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', left: 18, width: 38, height: 38, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+          <button onClick={() => (table ? window.history.back() : router.push('/home'))} aria-label={table ? 'Table options' : 'Back'} className="gb-glass gb-press" style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', left: 18, width: 38, height: 38, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
             <MS name="arrow_back" size={22} color="var(--gb-ink)" />
           </button>
         )}
@@ -835,8 +863,6 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       {/* offers, right under the info strip like the rest of the cafe's headline facts */}
       <OfferStrip offers={offers} />
       <BookingButtons slug={slug} />
-      {table && <WifiCard slug={slug} />}
-      {table && tableCode && cafe.dine_in_enabled && <TableHelp slug={slug} table={table} tableCode={tableCode} />}
 
       </div>
 
@@ -883,8 +909,8 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
         ) : (
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-              {!ownAddress && (
-                <button onClick={() => router.push('/home')} aria-label="Back" style={{ flex: 'none', width: 38, height: 38, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+              {(!ownAddress || table) && (
+                <button onClick={() => (table ? window.history.back() : router.push('/home'))} aria-label={table ? 'Table options' : 'Back'} style={{ flex: 'none', width: 38, height: 38, borderRadius: '50%', border: '1px solid var(--gb-line-2)', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
                   <MS name="arrow_back" size={19} color="var(--gb-ink)" />
                 </button>
               )}

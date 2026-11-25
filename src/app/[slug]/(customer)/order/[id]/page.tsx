@@ -13,7 +13,7 @@ import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
 import { resumePayment, PENDING_ORDER_KEY } from '@/lib/cashfree';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
-import { tableForOrder } from '@/lib/dinein';
+import { tableForOrder, useTableHome } from '@/lib/dinein';
 import { useCafePath } from '@/lib/skinContext';
 
 function stepIndex(s: GrabbitOrderStatus): number {
@@ -94,10 +94,12 @@ function TimelineNode({ state, icon, title, sub, last }: { state: NodeState; ico
 // where they came from.
 function BackToOrdersButton() {
   const router = useRouter();
+  const { slug } = useParams<{ slug: string }>();
+  const tableHome = useTableHome(slug); // at a table, back leads to the table, not the orders tab
   return (
     <button
-      onClick={() => router.push('/orders')}
-      aria-label="Back to your orders"
+      onClick={() => (tableHome.active ? tableHome.go() : router.push('/orders'))}
+      aria-label={tableHome.active ? 'Back to your table' : 'Back to your orders'}
       style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top))', left: 8, width: 38, height: 38, border: 'none', background: 'rgba(255,255,255,.16)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
     >
       <MS name="arrow_back" size={20} color="#fff" />
@@ -112,7 +114,10 @@ export default function OrderPage() {
     ? (new URLSearchParams(window.location.search).get('t') ?? '')
     : '';
   const router = useRouter();
-  useBackTo('/home'); // browser back matches the "Back to home" button
+  // At a table, "home" is that table's page; everywhere else the Grabbit home.
+  const tableHome = useTableHome(slug);
+  const goHome = () => (tableHome.active ? tableHome.go() : router.replace('/home'));
+  useBackTo(tableHome.active ? null : '/home'); // browser back matches the "Back to home" button
   const { clearCart } = useCart();
   const [order, setOrder] = useState<GrabbitOrderWithItems | null>(null);
   const [loading, setLoading] = useState(true);
@@ -538,10 +543,10 @@ export default function OrderPage() {
           <MS name="mail" size={17} />Contact us
         </a>
         <button
-          onClick={() => router.replace('/home')}
+          onClick={goHome}
           style={{ width: 'calc(100% - 32px)', margin: '10px 16px 0', border: '1px solid #E7DCCC', background: '#fff', color: 'var(--gb-ink)', fontSize: 14, fontWeight: 700, padding: 12, borderRadius: 13, textAlign: 'center', cursor: 'pointer' }}
         >
-          Back to home
+          {tableHome.active ? 'Back to your table' : 'Back to home'}
         </button>
       </div>
     );
@@ -599,10 +604,10 @@ export default function OrderPage() {
           <MS name="mail" size={17} />Contact us
         </a>
         <button
-          onClick={() => router.replace('/home')}
+          onClick={goHome}
           style={{ width: 'calc(100% - 32px)', margin: '10px 16px 0', border: '1px solid #E7DCCC', background: '#fff', color: 'var(--gb-ink)', fontSize: 14, fontWeight: 700, padding: 12, borderRadius: 13, textAlign: 'center', cursor: 'pointer' }}
         >
-          Back to home
+          {tableHome.active ? 'Back to your table' : 'Back to home'}
         </button>
       </div>
     );
@@ -847,8 +852,8 @@ export default function OrderPage() {
       </button>
 
       {/* back to home */}
-      <button onClick={() => router.replace('/home')} style={{ width: 'calc(100% - 32px)', margin: '12px 16px 0', border: '1px solid #E7DCCC', background: '#fff', color: 'var(--gb-ink)', fontSize: 15, fontWeight: 700, padding: 15, borderRadius: 14, textAlign: 'center', cursor: 'pointer' }}>
-        Back to home
+      <button onClick={goHome} style={{ width: 'calc(100% - 32px)', margin: '12px 16px 0', border: '1px solid #E7DCCC', background: '#fff', color: 'var(--gb-ink)', fontSize: 15, fontWeight: 700, padding: 15, borderRadius: 14, textAlign: 'center', cursor: 'pointer' }}>
+        {tableHome.active ? 'Back to your table' : 'Back to home'}
       </button>
       </div>
       </div>

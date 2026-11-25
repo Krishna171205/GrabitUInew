@@ -5,6 +5,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import { MS } from '@/components/gb/kit';
 import { useCafePath } from '@/lib/skinContext';
+import { setTableVisit } from '@/lib/dinein';
 
 export default function ScanTablePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -35,7 +36,7 @@ export default function ScanTablePage() {
 
       <div style={{ position: 'sticky', bottom: 0, padding: '14px 16px calc(16px + env(safe-area-inset-bottom))' }}>
         <button
-          onClick={() => router.replace(cafePath(''))}
+          onClick={() => { setTableVisit(null); router.replace(cafePath('')); }}
           style={{ width: '100%', border: '1px solid var(--gb-line-3)', borderRadius: 18, padding: '16px 20px', fontSize: 16, fontWeight: 800, color: 'var(--gb-text)', background: '#fff', cursor: 'pointer' }}
         >
           Order for pickup instead
