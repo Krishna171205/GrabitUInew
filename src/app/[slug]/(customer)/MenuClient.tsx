@@ -746,6 +746,8 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
           cartCount={cartCount}
           qtyOf={qtyOf}
           onAdd={(item) => guardedAdd(item.id, () => handleAddClick(item))}
+          // Stepper taps: going up is gated like any add; going down (or removing) never is.
+          onQty={(id, q) => (q > qtyOf(id) ? guardedAdd(id, () => updateQty(plainLineKey(id), q)) : updateQty(plainLineKey(id), q))}
           onOpen={(item) => setCustomizeItem(item)}
         />
         {customizeItem && (

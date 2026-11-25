@@ -77,7 +77,19 @@ function Photo({ item, skin, sizes }: { item: Item; skin: string | undefined; si
   return <Image src={menuImageSrc(item.image_url, skin)} alt="" fill sizes={sizes} style={{ objectFit: 'cover' }} />;
 }
 
-function QuickBites({ items, skin, onAdd }: { items: Item[]; skin: string | undefined; onAdd: (i: Item) => void }) {
+/** Quantity stepper: the "Add" button turns into  -  n  +  once the dish is in the cart, like everywhere else on Grabbit. */
+function Stepper({ qty, name, onQty, h = 32 }: { qty: number; name: string; onQty: (q: number) => void; h?: number }) {
+  const b = { width: h + 4, height: h, border: 0, background: 'none', display: 'grid', placeItems: 'center', cursor: 'pointer', color: '#131316', fontSize: 20, fontWeight: 500, lineHeight: 1, padding: 0, fontFamily: 'inherit' } as const;
+  return (
+    <span role="group" aria-label={`${name} quantity`} style={{ ...CHIP, display: 'inline-flex', alignItems: 'center', height: h, borderRadius: h > 32 ? 10 : 8 }}>
+      <button type="button" aria-label={`Remove one ${name}`} onClick={() => onQty(qty - 1)} style={b}>{'\u2212'}</button>
+      <b aria-live="polite" style={{ minWidth: 22, textAlign: 'center', fontSize: 14, fontWeight: 700 }}>{qty}</b>
+      <button type="button" aria-label={`Add one ${name}`} onClick={() => onQty(qty + 1)} style={b}>+</button>
+    </span>
+  );
+}
+
+function QuickBites({ items, skin, onAdd, qtyOf, onQty }: { items: Item[]; skin: string | undefined; onAdd: (i: Item) => void; qtyOf: (id: number) => number; onQty: (id: number, q: number) => void }) {
   const rail = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = rail.current;
@@ -193,7 +205,9 @@ function QuickBites({ items, skin, onAdd }: { items: Item[]; skin: string | unde
             </div>
             {i.description && <p style={{ margin: '4px 0 0', fontSize: 12, lineHeight: '16px', color: 'var(--gb-muted)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{splitNutrition(i.description).text}</p>}
             <div style={{ marginTop: 6, fontSize: 14, fontWeight: 700 }}>{inr(i.price)}</div>
-            <button type="button" onClick={() => onAdd(i)} aria-label={`Add ${i.name} to cart`} style={{ ...CHIP, marginTop: 10, borderRadius: 8, padding: '6px 14px', minHeight: 32, fontWeight: 600, fontSize: 12, lineHeight: '18px', fontFamily: 'inherit', cursor: 'pointer' }}>Add to cart</button>
+            {qtyOf(i.id) > 0
+              ? <span style={{ display: 'inline-block', marginTop: 10 }}><Stepper qty={qtyOf(i.id)} name={i.name} onQty={(q) => onQty(i.id, q)} /></span>
+              : <button type="button" onClick={() => onAdd(i)} aria-label={`Add ${i.name} to cart`} style={{ ...CHIP, marginTop: 10, borderRadius: 8, padding: '6px 14px', minHeight: 32, fontWeight: 600, fontSize: 12, lineHeight: '18px', fontFamily: 'inherit', cursor: 'pointer' }}>Add to cart</button>}
           </div>
         </div>
       ))}
@@ -226,17 +240,21 @@ function Book({ label, tilt, onClick }: { label: string; tilt: 'a' | 'b'; onClic
   );
 }
 
-function Card({ item, skin, qty, onAdd, onOpen }: { item: Item; skin: string | undefined; qty: number; onAdd: () => void; onOpen: () => void }) {
+function Card({ item, skin, qty, onAdd, onQty, onOpen }: { item: Item; skin: string | undefined; qty: number; onAdd: () => void; onQty: (q: number) => void; onOpen: () => void }) {
   return (
     <div style={{ flex: 'none', width: 142, scrollSnapAlign: 'start' }}>
       <div style={{ position: 'relative', width: 142, height: 142, borderRadius: 24, overflow: 'hidden', background: '#EEE' }}>
         <button type="button" onClick={onOpen} aria-label={`${item.name}, details`} style={{ position: 'absolute', inset: 0, border: 0, padding: 0, background: 'none', cursor: 'pointer' }}>
           <Photo item={item} skin={skin} sizes="142px" />
         </button>
-        {/* 32px visible, 44px hit area */}
-        <button type="button" onClick={onAdd} aria-label={`Add ${item.name}`} style={{ position: 'absolute', right: 0, top: 0, width: 48, height: 48, border: 0, background: 'none', padding: 0, display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
-          <span style={{ ...CHIP, width: 32, height: 32, borderRadius: 8, display: 'grid', placeItems: 'center', fontSize: qty ? 13 : 22, fontWeight: 700, lineHeight: 1 }}>{qty ? qty : '+'}</span>
-        </button>
+        {qty > 0 ? (
+          <span style={{ position: 'absolute', right: 8, top: 8 }}><Stepper qty={qty} name={item.name} onQty={onQty} /></span>
+        ) : (
+          /* 32px visible, 44px hit area */
+          <button type="button" onClick={onAdd} aria-label={`Add ${item.name}`} style={{ position: 'absolute', right: 0, top: 0, width: 48, height: 48, border: 0, background: 'none', padding: 0, display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
+            <span style={{ ...CHIP, width: 32, height: 32, borderRadius: 8, display: 'grid', placeItems: 'center', fontSize: 22, fontWeight: 700, lineHeight: 1 }}>+</span>
+          </button>
+        )}
         <span style={{ position: 'absolute', left: 8, bottom: 8, background: '#fff', borderRadius: 3, display: 'inline-flex' }}><Mark kind={kindOf(item)} /></span>
       </div>
       <div style={{ fontSize: 14, fontWeight: 600, lineHeight: '18px', marginTop: 10, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.name}</div>
@@ -288,9 +306,9 @@ function Group({ title, opts }: { title: string; opts: Opt[] }) {
 }
 
 /** Full-screen menu for one top-level category: subcategory tabs, search, veg / non-veg / egg filters, list rows. */
-function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onOpen, onBack, skin }: {
+function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onQty, onOpen, onBack, skin }: {
   cafeName: string; avail: Item[]; categories: GrabbitMenuCategory[]; cat: GrabbitMenuCategory;
-  setCat: (c: GrabbitMenuCategory) => void; qtyOf: (id: number) => number; onAdd: (i: Item) => void; onOpen: (i: Item) => void; onBack: () => void; skin: string | undefined;
+  setCat: (c: GrabbitMenuCategory) => void; qtyOf: (id: number) => number; onAdd: (i: Item) => void; onQty: (id: number, q: number) => void; onOpen: (i: Item) => void; onBack: () => void; skin: string | undefined;
 }) {
   useBodyScrollLock();
   const [q, setQ] = useState('');
@@ -440,7 +458,9 @@ function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onOp
                     </button>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
                       <span style={{ fontSize: 14, fontWeight: 600 }}>{inr(i.price)}</span>
-                      <button type="button" onClick={() => onAdd(i)} aria-label={`Add ${i.name}`} style={{ ...CHIP, padding: '8px 24px', minHeight: 44, borderRadius: 10, fontWeight: 600, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer' }}>{qty ? `Add (${qty})` : 'Add'}</button>
+                      {qty > 0 ? <Stepper qty={qty} name={i.name} onQty={(q) => onQty(i.id, q)} h={44} /> : (
+                        <button type="button" onClick={() => onAdd(i)} aria-label={`Add ${i.name}`} style={{ ...CHIP, padding: '8px 24px', minHeight: 44, borderRadius: 10, fontWeight: 600, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer' }}>Add</button>
+                      )}
                     </div>
                   </div>
                 );
@@ -453,9 +473,9 @@ function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onOp
   );
 }
 
-export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp, table, tableCode, cartCount, qtyOf, onAdd, onOpen }: {
+export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp, table, tableCode, cartCount, qtyOf, onAdd, onQty, onOpen }: {
   slug: string; cafe: TableCafe; items: Item[]; offers: GrabbitOffer[]; isLoggedIn: boolean; stamp: StampStatus | null;
-  table: string; tableCode: string | null; cartCount: number; qtyOf: (id: number) => number; onAdd: (i: Item) => void; onOpen: (i: Item) => void;
+  table: string; tableCode: string | null; cartCount: number; qtyOf: (id: number) => number; onAdd: (i: Item) => void; onQty: (id: number, q: number) => void; onOpen: (i: Item) => void;
 }) {
   const skin = useSkin();
   const router = useRouter();
@@ -593,7 +613,7 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
 
         {stamp && <div style={{ marginTop: 14 }}><StampBlock stamp={stamp} slug={slug} /></div>}
 
-        {quick.length > 0 && (<><Label>Quick Bites</Label><QuickBites items={quick} skin={skin} onAdd={onAdd} /></>)}
+        {quick.length > 0 && (<><Label>Quick Bites</Label><QuickBites items={quick} skin={skin} onAdd={onAdd} qtyOf={qtyOf} onQty={onQty} /></>)}
 
         {sections.length > 0 && (
           <>
@@ -611,7 +631,7 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
           <section key={s.key} id={`tp-sec-${n}`} aria-label={s.key} style={{ scrollMarginTop: 64 }}>
             <Label>{s.key}</Label>
             <div className="tp-row" style={{ display: 'flex', gap: 16, overflowX: 'auto', padding: '0 16px 4px', scrollSnapType: 'x proximity', scrollPaddingInline: 16, scrollbarWidth: 'none' }}>
-              {s.items.map((i) => <Card key={i.id} item={i} skin={skin} qty={qtyOf(i.id)} onAdd={() => onAdd(i)} onOpen={() => onOpen(i)} />)}
+              {s.items.map((i) => <Card key={i.id} item={i} skin={skin} qty={qtyOf(i.id)} onAdd={() => onAdd(i)} onQty={(q) => onQty(i.id, q)} onOpen={() => onOpen(i)} />)}
             </div>
           </section>
         ))}
@@ -620,7 +640,7 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
       </div>
 
       {menuCat && (
-        <MenuPage cafeName={cafe.name} avail={avail} categories={categories} cat={menuCat} setCat={setMenuCat} qtyOf={qtyOf} onAdd={onAdd} onOpen={onOpen} onBack={back} skin={skin} />
+        <MenuPage cafeName={cafe.name} avail={avail} categories={categories} cat={menuCat} setCat={setMenuCat} qtyOf={qtyOf} onAdd={onAdd} onQty={onQty} onOpen={onOpen} onBack={back} skin={skin} />
       )}
 
       {sheet !== 'help' && sheet !== 'offers' && (
