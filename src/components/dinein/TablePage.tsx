@@ -87,12 +87,16 @@ function QuickBites({ items, skin, onAdd }: { items: Item[]; skin: string | unde
       raf = 0;
       const c = el.scrollLeft + el.clientWidth / 2;
       for (const s of Array.from(el.children) as HTMLElement[]) {
-        const d = Math.min(1, Math.abs(s.offsetLeft + s.offsetWidth / 2 - c) / (s.offsetWidth + 60));
-        s.style.transform = `scale(${1 - 0.14 * d}) translateZ(${-140 * d}px)`;
+        // District's coverflow, without 3D: side dishes sit back (smaller, washed out) and tuck in towards the
+        // middle one, so a slice of both neighbours shows on each side.
+        const step = s.offsetWidth + 60;
+        const dx = s.offsetLeft + s.offsetWidth / 2 - c;
+        const d = Math.min(1, Math.abs(dx) / step);
+        s.style.transform = `translateX(${(-Math.sign(dx) * Math.min(Math.abs(dx), step) * 0.27).toFixed(1)}px) scale(${1 - 0.25 * d})`;
         const wash = s.querySelector<HTMLElement>('[data-wash]');
         const meta = s.querySelector<HTMLElement>('[data-meta]');
         if (wash) wash.style.opacity = String(0.6 * d);
-        if (meta) { meta.style.opacity = String(Math.max(0, 1 - d * 1.6)); meta.style.pointerEvents = d > 0.5 ? 'none' : 'auto'; }
+        if (meta) { meta.style.opacity = String(1 - 0.7 * d); meta.style.pointerEvents = d > 0.5 ? 'none' : 'auto'; }
       }
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
@@ -102,34 +106,81 @@ function QuickBites({ items, skin, onAdd }: { items: Item[]; skin: string | unde
     return () => { el.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); if (raf) cancelAnimationFrame(raf); };
   }, [items.length]);
 
-  // Turns to the next dish every few seconds, wrapping round. Stands down for 7s after the guest
-  // touches or scrolls it, while the tab is hidden or the carousel is off screen, and for guests
-  // who ask for reduced motion.
+  // One controller for every way the rail moves, so they cannot fight each other:
+  //  - the guest swipes: the browser's own snap carries it, and 160ms after they let go a rail left between two
+  //    dishes settles on the nearest one;
+  //  - every 3.4s the rail turns to the next dish by itself (snap switched off for the glide so the browser's snap
+  //    cannot pull it back mid-way), pausing 7s after any touch, while the tab is hidden or the rail is off screen,
+  //    and not at all for guests who ask for reduced motion.
   useEffect(() => {
     const el = rail.current;
-    if (!el || items.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    let pausedUntil = 0;
-    const pause = () => { pausedUntil = Date.now() + 7000; };
-    const events = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
-    events.forEach((e) => el.addEventListener(e, pause, { passive: true }));
-    const timer = setInterval(() => {
-      const r = el.getBoundingClientRect();
-      if (document.hidden || Date.now() < pausedUntil || r.bottom < 0 || r.top > window.innerHeight) return;
-      const kids = Array.from(el.children) as HTMLElement[];
+    if (!el || items.length < 2) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const kids = () => Array.from(el.children) as HTMLElement[];
+    const centreOf = (k: HTMLElement) => k.offsetLeft + k.offsetWidth / 2 - el.clientWidth / 2;
+    const nearest = () => {
       const c = el.scrollLeft + el.clientWidth / 2;
-      const now = kids.reduce((best, k, i) => (Math.abs(k.offsetLeft + k.offsetWidth / 2 - c) < Math.abs(kids[best].offsetLeft + kids[best].offsetWidth / 2 - c) ? i : best), 0);
-      const wrap = now === kids.length - 1;
-      const next = kids[wrap ? 0 : now + 1];
+      return kids().reduce((b, k, i, all) => (Math.abs(k.offsetLeft + k.offsetWidth / 2 - c) < Math.abs(all[b].offsetLeft + all[b].offsetWidth / 2 - c) ? i : b), 0);
+    };
+    let user = false;      // a guest gesture is in play (or just ended): only then does a scroll mean "settle me"
+    let touching = false;
+    let pausedUntil = 0;
+    let gliding = 0;       // timestamp until which an automatic glide owns the scroll
+    let settleTimer = 0;
+    const settle = () => {
+      if (touching || Date.now() < gliding) return;
+      user = false;
+      const want = centreOf(kids()[nearest()]);
+      if (Math.abs(el.scrollLeft - want) > 2) el.scrollTo({ left: want, behavior: reduced ? 'auto' : 'smooth' });
+    };
+    const onScroll = () => { if (!user) return; window.clearTimeout(settleTimer); settleTimer = window.setTimeout(settle, 160); };
+    const grab = () => { user = true; touching = true; pausedUntil = Date.now() + 7000; };
+    const release = () => { touching = false; onScroll(); };
+    const wheel = () => { user = true; pausedUntil = Date.now() + 7000; onScroll(); };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    el.addEventListener('touchstart', grab, { passive: true });
+    el.addEventListener('pointerdown', grab, { passive: true });
+    el.addEventListener('wheel', wheel, { passive: true });
+    el.addEventListener('keydown', grab);
+    el.addEventListener('touchend', release, { passive: true });
+    el.addEventListener('touchcancel', release, { passive: true });
+    window.addEventListener('pointerup', release, { passive: true });
+
+    const auto = reduced ? 0 : window.setInterval(() => {
+      const r = el.getBoundingClientRect();
+      if (document.hidden || touching || Date.now() < pausedUntil || r.bottom < 0 || r.top > window.innerHeight) return;
+      const all = kids();
+      const now = nearest();
+      const wrap = now === all.length - 1;
+      const left = centreOf(all[wrap ? 0 : now + 1]);
+      gliding = Date.now() + 700;
+      el.style.scrollSnapType = 'none';
       // Past the last dish, jump back to the first instead of rewinding through all of them.
-      el.scrollTo({ left: next.offsetLeft + next.offsetWidth / 2 - el.clientWidth / 2, behavior: wrap ? 'auto' : 'smooth' });
-    }, 3500);
-    return () => { clearInterval(timer); events.forEach((e) => el.removeEventListener(e, pause)); };
+      el.scrollTo({ left, behavior: wrap ? 'auto' : 'smooth' });
+      window.setTimeout(() => { el.style.scrollSnapType = 'x mandatory'; }, 700);
+    }, 3400);
+
+    return () => {
+      window.clearTimeout(settleTimer);
+      if (auto) window.clearInterval(auto);
+      el.style.scrollSnapType = 'x mandatory';
+      el.removeEventListener('scroll', onScroll);
+      el.removeEventListener('touchstart', grab);
+      el.removeEventListener('pointerdown', grab);
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('keydown', grab);
+      el.removeEventListener('touchend', release);
+      el.removeEventListener('touchcancel', release);
+      window.removeEventListener('pointerup', release);
+    };
   }, [items.length]);
 
   return (
-    <div ref={rail} className="tp-rail" style={{ position: 'relative', display: 'flex', gap: 60, overflowX: 'auto', scrollSnapType: 'x mandatory', padding: '8px calc(50% - min(35vw, 170px)) 16px', perspective: 900, scrollbarWidth: 'none' }}>
-      {items.map((i) => (
-        <div key={i.id} style={{ flex: 'none', width: 'min(70vw, 340px)', scrollSnapAlign: 'center', willChange: 'transform' }}>
+    <div ref={rail} className="tp-rail" style={{ position: 'relative', display: 'flex', gap: 60, overflowX: 'auto', scrollSnapType: 'x mandatory', padding: '8px 0 16px', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}>
+      {items.map((i, n) => (
+        // Widths and the end margins are all percentages of the rail itself, so the first and last card centre
+        // exactly whatever the layout viewport is (iOS Safari's vw can differ from the rail's real width).
+        <div key={i.id} style={{ flex: 'none', width: 'min(70%, 340px)', scrollSnapAlign: 'center', marginLeft: n === 0 ? 'calc((100% - min(70%, 340px)) / 2)' : 0, marginRight: n === items.length - 1 ? 'calc((100% - min(70%, 340px)) / 2)' : 0, willChange: 'transform' }}>
           <div style={{ position: 'relative', aspectRatio: '33 / 40', borderRadius: 24, overflow: 'hidden', border: '1px solid rgba(0,0,0,.08)', boxShadow: '0 2px 18px #00000026', background: '#EEE' }}>
             <Photo item={i} skin={skin} sizes="340px" />
             <div data-wash aria-hidden style={{ position: 'absolute', inset: 0, background: '#fff', opacity: 0.6, pointerEvents: 'none' }} />
@@ -150,12 +201,15 @@ function QuickBites({ items, skin, onAdd }: { items: Item[]; skin: string | unde
   );
 }
 
+/** Section heading with a rule each side that fades out away from the label, as on District's pages
+ *  (1px, white at the outer edge to 24% black beside the text, 24px each side of the words). */
+const RULE = 'rgba(0,0,0,.24)'; // District's --color-border-intense (#0000003d)
 function Label({ children }: { children: ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '30px 16px 14px' }}>
-      <i style={{ flex: 1, height: 1, background: 'linear-gradient(90deg,transparent,var(--gb-line))' }} />
-      <span style={{ fontFamily: HAND, fontSize: 22, lineHeight: '24px' }}>{children}</span>
-      <i style={{ flex: 1, height: 1, background: 'linear-gradient(270deg,transparent,var(--gb-line))' }} />
+    <div style={{ display: 'flex', alignItems: 'center', margin: '30px 16px 14px' }}>
+      <i style={{ flex: 1, height: 0, borderTop: '1px solid', borderImage: `linear-gradient(90deg, #fff 0%, ${RULE} 100%) 1` }} />
+      <span style={{ flex: 'none', padding: '0 24px', fontFamily: HAND, fontSize: 22, lineHeight: '24px' }}>{children}</span>
+      <i style={{ flex: 1, height: 0, borderTop: '1px solid', borderImage: `linear-gradient(270deg, #fff 0%, ${RULE} 100%) 1` }} />
     </div>
   );
 }
@@ -243,6 +297,8 @@ function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onOp
   const [drop, setDrop] = useState(false);
   const [f, setF] = useState<Set<'veg' | 'non' | 'egg'>>(new Set());
   const [active, setActive] = useState(0);
+  // The blue top block slides away while the guest scrolls down and comes back on the first scroll up.
+  const [headerHidden, setHeaderHidden] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -268,6 +324,22 @@ function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onOp
   const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const subKeys = subs.map((x) => x.key).join('|');
   useEffect(() => { setActive(0); root.current?.scrollTo({ top: 0 }); }, [cat]);
+
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    let last = el.scrollTop;
+    const onScroll = () => {
+      const y = el.scrollTop;
+      const dy = y - last;
+      if (y < 60) setHeaderHidden(false);
+      else if (dy > 8) setHeaderHidden(true);
+      else if (dy < -8) setHeaderHidden(false);
+      if (Math.abs(dy) > 8 || y < 60) last = y;
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Scroll-spy: the active tab is the last heading that has reached the bottom of the sticky block.
   useEffect(() => {
@@ -308,7 +380,7 @@ function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onOp
   return (
     <div ref={root} className="tp-menu" role="dialog" aria-label={`${CATEGORY_LABELS[cat]} menu`} style={{ position: 'fixed', inset: 0, zIndex: 25, background: '#fff', overflowY: 'auto' }}>
       <div style={{ maxWidth: 480, margin: '0 auto' }}>
-        <div ref={top} style={{ position: 'sticky', top: 0, zIndex: 2 }}>
+        <div ref={top} style={{ position: 'sticky', top: 0, zIndex: 2, transform: headerHidden ? 'translateY(-110%)' : 'none', transition: reduce() ? 'none' : 'transform .28s cubic-bezier(.2,.8,.2,1)' }}>
           <div style={{ background: '#DCE8FB', borderRadius: '0 0 24px 24px', boxShadow: '0 10px 20px -16px rgba(0,0,0,.4)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: 'calc(10px + env(safe-area-inset-top)) 8px 6px' }}>
               <button type="button" onClick={onBack} aria-label="Back" style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', border: 0, background: 'none', cursor: 'pointer', color: '#131316' }}>{icon(ICONS.back, 22, 2.2)}</button>
@@ -459,7 +531,24 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
     const t = setTimeout(() => setToast(false), 3500);
     return () => clearTimeout(t);
   }, [note]);
-  const first = offers[0];
+  // More than one offer: the strip slides through them like District's (a 400ms ease slide to the left every
+  // 3.4s, 12px between slides, looping the same way on). A copy of the first offer sits after the last so the loop
+  // never runs backwards: when the slide lands on the copy it jumps, unanimated, to the real first one.
+  // Paused while the offers sheet is open or the tab is hidden; still for reduced motion.
+  const [pos, setPos] = useState(0);
+  const [jump, setJump] = useState(false);
+  useEffect(() => {
+    if (offers.length < 2 || sheet === 'offers' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setInterval(() => { if (!document.hidden) setPos((p) => (p >= offers.length ? p : p + 1)); }, 3400);
+    return () => clearInterval(t);
+  }, [offers.length, sheet]);
+  useEffect(() => {
+    if (offers.length < 2 || pos < offers.length) return;
+    const t = setTimeout(() => { setJump(true); setPos(0); requestAnimationFrame(() => requestAnimationFrame(() => setJump(false))); }, 420);
+    return () => clearTimeout(t);
+  }, [pos, offers.length]);
+  const offerIdx = offers.length ? pos % offers.length : 0;
+  const first = offers[offerIdx];
   // No back arrow on the table page itself: a guest who tapped a tag has nothing behind it inside the
   // cafe, so 'back' would only eject them. The menu page keeps its own arrow (it closes back to here).
 
@@ -481,11 +570,24 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
         {first && (
           <button type="button" onClick={() => setSheet('offers')} aria-label="View available offers" style={{ display: 'flex', alignItems: 'center', gap: 12, width: 'calc(100% - 32px)', margin: '14px 16px 0', minHeight: 56, padding: '0 14px', borderRadius: 20, border: '1px solid #DCE6FA', background: 'linear-gradient(100deg,#EAF2FF 0%,#F4EEFF 100%)', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
             <span style={{ width: 28, height: 28, borderRadius: 9, background: '#fff', display: 'grid', placeItems: 'center', flex: 'none' }}><MS name="redeem" size={18} fill color="var(--gb-primary)" /></span>
-            <span style={{ minWidth: 0, flex: 1 }}>
-              <b style={{ display: 'block', fontSize: 14, fontWeight: 700, lineHeight: '18px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{offerHeadline(first)}</b>
-              <small style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--gb-muted)', lineHeight: '16px' }}>{offers.length > 1 ? `+${offers.length - 1} more offer${offers.length > 2 ? 's' : ''} for you` : (offerTerms(first)[0] ?? 'Applied at checkout')}</small>
+            <span style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
+              <span style={{ display: 'flex', gap: 12, width: '100%', transform: `translateX(calc(${-pos} * (100% + 12px)))`, transition: jump ? 'none' : 'transform .4s ease' }}>
+                {(offers.length > 1 ? [...offers, offers[0]] : offers).map((o, n) => (
+                  <span key={n} aria-hidden={n !== pos} style={{ flex: '0 0 100%', minWidth: 0 }}>
+                    <b style={{ display: 'block', fontSize: 14, fontWeight: 700, lineHeight: '18px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{offerHeadline(o)}</b>
+                    <small style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--gb-muted)', lineHeight: '16px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{offerTerms(o)[0] ?? 'Applied at checkout'}</small>
+                  </span>
+                ))}
+              </span>
             </span>
-            <span style={{ flex: 'none', fontSize: 12, fontWeight: 700, textDecoration: isLoggedIn ? 'none' : 'underline dotted', textUnderlineOffset: 3 }}>{isLoggedIn ? 'Available' : 'Login to avail'}</span>
+            <span style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, textDecoration: isLoggedIn ? 'none' : 'underline dotted', textUnderlineOffset: 3 }}>{isLoggedIn ? 'Available' : 'Login to avail'}</span>
+              {offers.length > 1 && (
+                <span aria-label={`Offer ${offerIdx + 1} of ${offers.length}`} style={{ display: 'flex', gap: 4 }}>
+                  {offers.map((o, n) => <i key={n} style={{ width: n === offerIdx ? 14 : 5, height: 5, borderRadius: 3, background: n === offerIdx ? '#131316' : 'rgba(0,0,0,.2)', transition: 'width .25s' }} />)}
+                </span>
+              )}
+            </span>
           </button>
         )}
 
@@ -522,26 +624,26 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
       )}
 
       {sheet !== 'help' && sheet !== 'offers' && (
-        <div className="tp-pill" style={{ position: 'fixed', left: 0, right: 0, margin: '0 auto', width: 'fit-content', bottom: 'calc(18px + env(safe-area-inset-bottom))', zIndex: 30, display: 'flex', alignItems: 'center', height: 58, borderRadius: 999, background: 'rgba(241,241,242,.92)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', boxShadow: '0 10px 26px -10px rgba(0,0,0,.4),0 0 0 1px rgba(0,0,0,.05)' }}>
-          {shortcuts.length > 0 ? shortcuts.map((o, n) => (
+        <div className="tp-pill" style={{ position: 'fixed', left: 0, right: 0, margin: '0 auto', width: 'fit-content', bottom: 'calc(18px + env(safe-area-inset-bottom))', zIndex: 30, display: 'flex', alignItems: 'center', height: 58, borderRadius: 999, background: '#F1F1F2', boxShadow: '0 10px 26px -8px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.06)' }}>
+          {/* Your order is always here, whichever page is open: a guest adding dishes on the menu page must still see the cart. */}
+          <Link href={cafePath('/cart')} style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 18px', height: '100%', minWidth: 44, fontWeight: 500, fontSize: 11, lineHeight: '14px', color: '#131316', textDecoration: 'none' }}>
+            <span style={{ position: 'relative', display: 'inline-flex' }}>
+              {icon(ICONS.bell, 22, 1.8)}
+              {cartCount > 0
+                ? <b style={{ position: 'absolute', right: -9, top: -7, minWidth: 16, height: 16, borderRadius: 8, padding: '0 4px', background: 'var(--gb-primary)', color: '#fff', fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{cartCount}</b>
+                : <i style={{ position: 'absolute', right: -3, top: -1, width: 7, height: 7, borderRadius: '50%', background: '#22C55E', border: '1.5px solid #F1F1F2' }} />}
+            </span>
+            Your order
+          </Link>
+          {shortcuts.filter((o) => o.key !== 'wifi').map((o) => (
             <span key={o.key} style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
-              {n > 0 && <i style={{ width: 1, height: 26, background: 'rgba(0,0,0,.14)' }} />}
-              <button type="button" onClick={o.on} disabled={busy !== null} aria-label={o.key === 'wifi' ? 'Connect to wifi' : `Call ${SHORT[o.key].toLowerCase()}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 16px', height: '100%', minWidth: 44, border: 0, background: 'none', cursor: 'pointer', fontWeight: 500, fontSize: 11, lineHeight: '14px', fontFamily: 'inherit', color: o.sent ? 'var(--gb-primary)' : '#131316' }}>
-                {o.sent ? icon(ICONS.check, 22, 2) : icon(o.key === 'wifi' ? ICONS.wifi : o.key === 'waiter' ? ICONS.waiter : ICONS.water, 22, 1.8)}
+              <i style={{ width: 1, height: 26, background: 'rgba(0,0,0,.14)' }} />
+              <button type="button" onClick={o.on} disabled={busy !== null} aria-label={`Call ${SHORT[o.key].toLowerCase()}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 14px', height: '100%', minWidth: 44, border: 0, background: 'none', cursor: 'pointer', fontWeight: 500, fontSize: 11, lineHeight: '14px', fontFamily: 'inherit', color: o.sent ? 'var(--gb-primary)' : '#131316' }}>
+                {o.sent ? icon(ICONS.check, 22, 2) : icon(o.key === 'waiter' ? ICONS.waiter : ICONS.water, 22, 1.8)}
                 {SHORT[o.key]}
               </button>
             </span>
-          )) : (
-            <Link href={cafePath('/cart')} style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 20px', height: '100%', minWidth: 44, fontWeight: 500, fontSize: 11, lineHeight: '14px', color: '#131316', textDecoration: 'none' }}>
-              <span style={{ position: 'relative', display: 'inline-flex' }}>
-                {icon(ICONS.bell, 22, 1.8)}
-                {cartCount > 0
-                  ? <b style={{ position: 'absolute', right: -9, top: -7, minWidth: 16, height: 16, borderRadius: 8, padding: '0 4px', background: 'var(--gb-primary)', color: '#fff', fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{cartCount}</b>
-                  : <i style={{ position: 'absolute', right: -3, top: -1, width: 7, height: 7, borderRadius: '50%', background: '#22C55E', border: '1.5px solid #F1F1F2' }} />}
-              </span>
-              Your order
-            </Link>
-          )}
+          ))}
           <i style={{ width: 1, height: 26, background: 'rgba(0,0,0,.14)' }} />
           <button type="button" onClick={() => setSheet('help')} aria-label="Table help and more" style={{ border: 0, background: 'none', padding: '0 16px', height: '100%', minWidth: 44, cursor: 'pointer', color: '#131316' }}>{icon(ICONS.up, 20, 2.2)}</button>
         </div>
