@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, Children } from 'react';
 import Image, { getImageProps } from 'next/image';
 import { MS, Veg } from '@/components/gb/kit';
 import { inr } from '@/components/gb/format';
@@ -300,7 +300,7 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
                 // "Select upto 99" would only be noise; a lone optional option keeps its line.
                 rule={allRequired || (g.min_select === 0 && g.options.length > 1 && g.max_select >= g.options.length)
                   ? ''
-                  : (g.min_select > 0 ? `Select any ${g.min_select}` : `Select upto ${g.max_select}`)}
+                  : (g.min_select > 0 ? `Choose ${g.min_select}` : `Choose up to ${g.max_select} item${g.max_select > 1 ? 's' : ''}`)}
               >
                 {displayOptions.map(units => {
                   const [o] = units;
@@ -344,7 +344,7 @@ export function CustomizeSheet({ item, variations, groups, addons, items, cafeOp
           )}
 
           {addons.length > 0 && (
-            <Section title="Extras" rule="Add as many as you like">
+            <Section title={`Add on for ${section}`} rule="Add as many as you like">
               {addons.map(a => (
                 <AddonRow
                   key={a.id}
@@ -421,6 +421,33 @@ function CookingRequest({ note, onChange, chips }: {
   onChange: (next: string) => void;
   chips: string[];
 }) {
+  // The chip row scrolls sideways; fades and arrows at the edges say so, so a half-cut chip never looks like a bug.
+  const rail = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ left: false, right: false });
+  useEffect(() => {
+    const el = rail.current;
+    if (!el) return;
+    const check = () => setEdge({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    return () => { el.removeEventListener('scroll', check); window.removeEventListener('resize', check); };
+  }, [chips.length]);
+  const nudge = (dir: 1 | -1) => {
+    const el = rail.current;
+    if (!el) return;
+    const from = el.scrollLeft;
+    const to = Math.max(0, Math.min(el.scrollWidth - el.clientWidth, from + dir * Math.max(120, el.clientWidth * 0.7)));
+    el.scrollTo({ left: to, behavior: 'smooth' });
+    // Some browsers drop a smooth scroll that follows another straight away: if nothing moved, just go there.
+    window.setTimeout(() => { if (Math.abs(el.scrollLeft - from) < 1) el.scrollLeft = to; }, 450);
+  };
+  const arrow = (side: 'left' | 'right'): React.CSSProperties => ({
+    position: 'absolute', top: 0, bottom: 2, [side]: -2, width: 44, border: 0, padding: 0, cursor: 'pointer',
+    display: 'flex', alignItems: 'center', justifyContent: side === 'left' ? 'flex-start' : 'flex-end',
+    background: `linear-gradient(${side === 'left' ? '90deg' : '270deg'}, var(--gb-sheet-group, #F4F4F5) 40%, rgba(244,244,245,0))`,
+  });
+  const arrowDisc: React.CSSProperties = { width: 28, height: 28, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 6px rgba(0,0,0,.25)', display: 'grid', placeItems: 'center', color: C.ink };
   const parts = note.split(',').map(s => s.trim()).filter(Boolean);
   function toggle(chip: string) {
     const next = parts.includes(chip) ? parts.filter(p => p !== chip) : [...parts, chip];
@@ -447,7 +474,8 @@ function CookingRequest({ note, onChange, chips }: {
           />
           <span style={{ position: 'absolute', right: 10, bottom: 6, fontSize: 11, color: C.sub }}>{NOTE_MAX - note.length}</span>
         </div>
-        <div style={{ display: 'flex', gap: 8, marginTop: 10, overflowX: 'auto', paddingBottom: 2, scrollbarWidth: 'none' }}>
+        <div style={{ position: 'relative', marginTop: 10 }}>
+        <div ref={rail} style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2, scrollbarWidth: 'none' }}>
           {chips.map(chip => {
             const on = parts.includes(chip);
             return (
@@ -462,6 +490,9 @@ function CookingRequest({ note, onChange, chips }: {
               </button>
             );
           })}
+        </div>
+        {edge.left && <button type="button" aria-label="Scroll chips left" onClick={() => nudge(-1)} style={arrow('left')}><span style={arrowDisc}><MS name="chevron_left" size={20} /></span></button>}
+        {edge.right && <button type="button" aria-label="Scroll chips right" onClick={() => nudge(1)} style={arrow('right')}><span style={arrowDisc}><MS name="chevron_right" size={20} /></span></button>}
         </div>
       </div>
     </section>
@@ -479,7 +510,11 @@ function Section({ title, rule, children }: {
         <div style={S.sectionTitle}>{title}</div>
         {rule && <div style={S.rule}>{rule}</div>}
       </div>
-      <div style={S.card}>{children}</div>
+      <div style={S.card}>
+        {Children.toArray(children).map((c, i) => (
+          <div key={i} style={i ? { borderTop: `1px solid ${C.groupLine}` } : undefined}>{c}</div>
+        ))}
+      </div>
     </section>
   );
 }
@@ -503,7 +538,7 @@ function Row({ choice, veg, single, locked }: { choice: Choice; veg?: boolean | 
           onChange is still wired, as a no-op, only to satisfy React's controlled-input
           warning - onClick is the single source of truth here. */}
       {!locked && <input type={single ? 'radio' : 'checkbox'} checked={selected} onClick={onSelect} onChange={() => {}} style={S.srOnly} />}
-      <Veg veg={veg} />
+      <Veg veg={veg === false ? false : null} />
       <span style={S.rowName}>
         {name}
         {qtyLabel && <span style={S.rowQty}>{qtyLabel}</span>}
@@ -596,12 +631,14 @@ const C = {
   scrim: 'rgba(0,0,0,.45)',
   page: 'var(--gb-sheet-page, #F0F0F5)',        // sheet body behind the cards
   card: 'var(--gb-sheet-card, #FFFFFF)',
+  group: 'var(--gb-sheet-group, #F4F4F5)',     // the grey card an option group sits in (District's secondary surface)
+  groupLine: 'rgba(0,0,0,.08)',
   ink: '#1C1C1C',         // titles and option names
   sub: '#7E808C',         // "Select any 1"
   strike: '#9C9C9C',
   line: 'var(--gb-sheet-line, #E2E2E7)',
   pick: 'var(--gb-pick, #EF4F5F)',        // selected radio
-  pickOff: '#D0D0D5',     // unselected radio
+  pickOff: '#8F8F97',     // unselected radio / checkbox rim
   // Add Item is ours, not the reference's green: it is the same marigold as every other
   // add-to-cart in the app, so the one button that commits money stays on brand.
   go: 'var(--gb-primary)',
@@ -646,31 +683,31 @@ const S: Record<string, React.CSSProperties> = {
     padding: '4px 8px 4px 6px', borderRadius: 999, letterSpacing: 0.3,
   },
   description: { fontSize: 13.5, color: C.sub, lineHeight: 1.5, marginTop: 8 },
-  sectionHead: { padding: '0 1px 14px' },
-  sectionTitle: { fontSize: 15.5, fontWeight: 700, color: C.ink, letterSpacing: '-.005em' },
-  rule: { fontSize: 13.5, fontWeight: 400, color: C.sub, marginTop: 3 },
-  card: { background: C.card, borderRadius: 12, padding: '0 15px', boxShadow: 'inset 0 0 0 1px var(--gb-sheet-card-line, transparent)' },
+  sectionHead: { padding: '0 2px 12px' },
+  sectionTitle: { fontSize: 14, fontWeight: 500, color: '#545459' },
+  rule: { fontSize: 12, fontWeight: 500, color: '#77777E', marginTop: 4 },
+  card: { background: C.group, borderRadius: 16, padding: '0 16px', border: `1px solid ${C.groupLine}` },
 
   // position: relative anchors the visually-hidden input (srOnly, absolute) inside its own
   // row. Unanchored, its containing block was the fixed scrim, above the scrolling body, so
   // tapping an option made the browser scroll the sheet itself to reach the input and
   // shoved the whole sheet up, leaving a blank gap under the footer.
-  row: { position: 'relative', display: 'flex', alignItems: 'center', gap: 13, minHeight: 54, padding: '9px 0', cursor: 'pointer' },
-  rowName: { flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 500, color: C.ink, lineHeight: 1.35 },
+  row: { position: 'relative', display: 'flex', alignItems: 'center', gap: 13, minHeight: 56, padding: '14px 0', cursor: 'pointer' },
+  rowName: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: 400, color: C.ink, lineHeight: 1.35 },
   // Bigger and bolder than the name it follows - a unit count is the one number on
   // this row that changes what the guest is actually getting, not decoration.
   rowQty: { fontSize: 17, fontWeight: 800, color: C.ink, marginLeft: 6 },
-  rowPrice: { fontSize: 14.5, fontWeight: 700, color: C.ink, flex: 'none', fontVariantNumeric: 'tabular-nums' },
+  rowPrice: { fontSize: 14, fontWeight: 400, color: C.ink, flex: 'none', fontVariantNumeric: 'tabular-nums' },
   // Ring, not a filled dot: the reference keeps a white gap between rim and centre.
   control: {
-    width: 19, height: 19, flex: 'none', border: `2px solid ${C.pickOff}`, background: C.card,
+    width: 20, height: 20, flex: 'none', border: `1.5px solid ${C.pickOff}`, background: C.card,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     transition: 'border-color 140ms ease',
   },
-  controlOn: { border: `2px solid ${C.pick}` },
+  controlOn: { border: `1.5px solid ${C.pick}` },
   // A checkbox's check glyph is white, so its "on" state needs a filled box behind
   // it, unlike the radio ring above.
-  controlOnChecked: { border: `2px solid ${C.pick}`, background: C.pick },
+  controlOnChecked: { border: `1.5px solid ${C.pick}`, background: C.pick },
   dot: { width: 9, height: 9, borderRadius: 999, background: C.pick },
   srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' },
 

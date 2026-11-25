@@ -306,8 +306,8 @@ function Group({ title, opts }: { title: string; opts: Opt[] }) {
 }
 
 /** Full-screen menu for one top-level category: subcategory tabs, search, veg / non-veg / egg filters, list rows. */
-function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onQty, onOpen, onBack, skin }: {
-  cafeName: string; avail: Item[]; categories: GrabbitMenuCategory[]; cat: GrabbitMenuCategory;
+function MenuPage({ cafeName, avail, addons, categories, cat, setCat, qtyOf, onAdd, onQty, onOpen, onBack, skin }: {
+  cafeName: string; avail: Item[]; addons: Item[]; categories: GrabbitMenuCategory[]; cat: GrabbitMenuCategory;
   setCat: (c: GrabbitMenuCategory) => void; qtyOf: (id: number) => number; onAdd: (i: Item) => void; onQty: (id: number, q: number) => void; onOpen: (i: Item) => void; onBack: () => void; skin: string | undefined;
 }) {
   useBodyScrollLock();
@@ -339,6 +339,11 @@ function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onQt
     const withPhoto = s.items.filter((i) => hasRealPhoto(i.image_url, skin));
     s.hero = (withPhoto.find((i) => i.is_bestseller) ?? withPhoto[0])?.id;
   }
+  // The cafe's stand-alone add-ons (extra cheese, a dip, a water bottle) close every category's page as their own
+  // section and tab: no photo, same search and diet filters as the dishes.
+  const addonRows = addons.filter((i) => (!needle || i.name.toLowerCase().includes(needle))
+    && (f.size === 0 || (f.has('veg') && i.is_veg === true) || (f.has('non') && i.is_veg === false) || (f.has('egg') && hasEgg(i))));
+  if (addonRows.length) subs.push({ key: CATEGORY_LABELS.addons, items: addonRows });
   const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const subKeys = subs.map((x) => x.key).join('|');
   useEffect(() => { setActive(0); root.current?.scrollTo({ top: 0 }); }, [cat]);
@@ -506,6 +511,7 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
 
   // Add-on rows are extras picked inside an item's options, not dishes to browse.
   const avail = items.filter((i) => i.is_available && i.category !== 'addons');
+  const addonItems = items.filter((i) => i.is_available && i.category === 'addons');
   const byId = new Map(avail.map((i) => [i.id, i]));
   const picked = (cafe.quick_bite_ids ?? []).map((id) => byId.get(id)).filter((i): i is Item => !!i);
   const quick = picked.length ? picked : avail.filter((i) => i.is_bestseller && hasRealPhoto(i.image_url, skin)).slice(0, 7);
@@ -640,7 +646,7 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
       </div>
 
       {menuCat && (
-        <MenuPage cafeName={cafe.name} avail={avail} categories={categories} cat={menuCat} setCat={setMenuCat} qtyOf={qtyOf} onAdd={onAdd} onQty={onQty} onOpen={onOpen} onBack={back} skin={skin} />
+        <MenuPage cafeName={cafe.name} avail={avail} addons={addonItems} categories={categories} cat={menuCat} setCat={setMenuCat} qtyOf={qtyOf} onAdd={onAdd} onQty={onQty} onOpen={onOpen} onBack={back} skin={skin} />
       )}
 
       {sheet !== 'help' && sheet !== 'offers' && (
