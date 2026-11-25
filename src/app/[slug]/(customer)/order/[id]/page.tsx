@@ -13,7 +13,7 @@ import { directionsUrl, distanceLabel } from '@/components/gb/maps';
 import { getSavedCoords } from '@/components/gb/location';
 import { resumePayment, PENDING_ORDER_KEY } from '@/lib/cashfree';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
-import { tableForOrder, useTableHome } from '@/lib/dinein';
+import { tableForOrder, useTableHome, useMenuPath } from '@/lib/dinein';
 import { useCafePath } from '@/lib/skinContext';
 
 function stepIndex(s: GrabbitOrderStatus): number {
@@ -110,6 +110,7 @@ function BackToOrdersButton() {
 export default function OrderPage() {
   const { id, slug } = useParams<{ slug: string; id: string }>();
   const cafePath = useCafePath(slug);
+  const menuPath = useMenuPath(slug);
   const token = typeof window !== 'undefined'
     ? (new URLSearchParams(window.location.search).get('t') ?? '')
     : '';
@@ -531,7 +532,7 @@ export default function OrderPage() {
           </div>
         </div>
         <button
-          onClick={() => router.replace(cafePath())}
+          onClick={() => router.replace(menuPath())}
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 'calc(100% - 32px)', margin: '16px 16px 0', border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', fontSize: 14.5, fontWeight: 800, padding: 13, borderRadius: 13, cursor: 'pointer', boxShadow: '0 10px 20px -10px rgba(177,90,50,.6)' }}
         >
           Order again<MS name="arrow_forward" size={17} />

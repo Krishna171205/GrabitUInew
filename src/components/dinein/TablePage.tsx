@@ -72,15 +72,9 @@ function Mark({ kind }: { kind: MarkKind }) {
 
 const keyOf = (i: Item) => i.subcategory_name || CATEGORY_LABELS[i.category];
 
-function Photo({ item, skin, size, sizes }: { item: Item; skin: string | undefined; size?: number; sizes: string }) {
-  if (hasRealPhoto(item.image_url, skin)) {
-    return <Image src={menuImageSrc(item.image_url, skin)} alt="" fill sizes={sizes} style={{ objectFit: 'cover' }} />;
-  }
-  return (
-    <span aria-hidden style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg,#EEF2F9,#E2E8F2)', color: 'var(--gb-primary)', fontFamily: SERIF, fontSize: size ? size * 0.4 : 48 }}>
-      {item.name.trim().charAt(0).toUpperCase()}
-    </span>
-  );
+/** The item's own photo, or the shared placeholder every other Grabbit menu screen uses (a cafe's own art when it has some). */
+function Photo({ item, skin, sizes }: { item: Item; skin: string | undefined; sizes: string }) {
+  return <Image src={menuImageSrc(item.image_url, skin)} alt="" fill sizes={sizes} style={{ objectFit: 'cover' }} />;
 }
 
 function QuickBites({ items, skin, onAdd }: { items: Item[]; skin: string | undefined; onAdd: (i: Item) => void }) {
@@ -98,7 +92,7 @@ function QuickBites({ items, skin, onAdd }: { items: Item[]; skin: string | unde
         const wash = s.querySelector<HTMLElement>('[data-wash]');
         const meta = s.querySelector<HTMLElement>('[data-meta]');
         if (wash) wash.style.opacity = String(0.6 * d);
-        if (meta) meta.style.opacity = String(Math.max(0, 1 - d * 1.6));
+        if (meta) { meta.style.opacity = String(Math.max(0, 1 - d * 1.6)); meta.style.pointerEvents = d > 0.5 ? 'none' : 'auto'; }
       }
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
@@ -124,8 +118,10 @@ function QuickBites({ items, skin, onAdd }: { items: Item[]; skin: string | unde
       const kids = Array.from(el.children) as HTMLElement[];
       const c = el.scrollLeft + el.clientWidth / 2;
       const now = kids.reduce((best, k, i) => (Math.abs(k.offsetLeft + k.offsetWidth / 2 - c) < Math.abs(kids[best].offsetLeft + kids[best].offsetWidth / 2 - c) ? i : best), 0);
-      const next = kids[(now + 1) % kids.length];
-      el.scrollTo({ left: next.offsetLeft + next.offsetWidth / 2 - el.clientWidth / 2, behavior: 'smooth' });
+      const wrap = now === kids.length - 1;
+      const next = kids[wrap ? 0 : now + 1];
+      // Past the last dish, jump back to the first instead of rewinding through all of them.
+      el.scrollTo({ left: next.offsetLeft + next.offsetWidth / 2 - el.clientWidth / 2, behavior: wrap ? 'auto' : 'smooth' });
     }, 3500);
     return () => { clearInterval(timer); events.forEach((e) => el.removeEventListener(e, pause)); };
   }, [items.length]);
@@ -133,21 +129,21 @@ function QuickBites({ items, skin, onAdd }: { items: Item[]; skin: string | unde
   return (
     <div ref={rail} className="tp-rail" style={{ position: 'relative', display: 'flex', gap: 60, overflowX: 'auto', scrollSnapType: 'x mandatory', padding: '8px calc(50% - min(35vw, 170px)) 16px', perspective: 900, scrollbarWidth: 'none' }}>
       {items.map((i) => (
-        <div key={i.id} style={{ position: 'relative', flex: 'none', width: 'min(70vw, 340px)', aspectRatio: '33 / 40', scrollSnapAlign: 'center', borderRadius: 24, overflow: 'hidden', border: '1px solid rgba(0,0,0,.08)', boxShadow: '0 2px 18px #00000026', background: '#EEE', willChange: 'transform' }}>
-          <Photo item={i} skin={skin} sizes="340px" size={340} />
-          <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg,transparent 45%,rgba(0,0,0,.78) 100%)' }} />
-          <div data-meta style={{ position: 'absolute', left: 16, right: 16, bottom: 16, color: '#fff' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 16, fontWeight: 700, lineHeight: '20px' }}>
-              <span style={{ background: '#fff', borderRadius: 3, display: 'inline-flex' }}><Mark kind={kindOf(i)} /></span>
+        <div key={i.id} style={{ flex: 'none', width: 'min(70vw, 340px)', scrollSnapAlign: 'center', willChange: 'transform' }}>
+          <div style={{ position: 'relative', aspectRatio: '33 / 40', borderRadius: 24, overflow: 'hidden', border: '1px solid rgba(0,0,0,.08)', boxShadow: '0 2px 18px #00000026', background: '#EEE' }}>
+            <Photo item={i} skin={skin} sizes="340px" />
+            <div data-wash aria-hidden style={{ position: 'absolute', inset: 0, background: '#fff', opacity: 0.6, pointerEvents: 'none' }} />
+          </div>
+          {/* Name, blurb, price and Add sit centred under the photo, and only the card in the middle shows them. */}
+          <div data-meta style={{ marginTop: 14, textAlign: 'center', padding: '0 8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 16, fontWeight: 700, lineHeight: '20px', letterSpacing: '-.01em' }}>
+              <Mark kind={kindOf(i)} />
               <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.name}</span>
             </div>
-            {i.description && <p style={{ margin: '4px 0 0', fontSize: 12, lineHeight: '16px', opacity: 0.85, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{splitNutrition(i.description).text}</p>}
-            <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <b style={{ fontSize: 14 }}>{inr(i.price)}</b>
-              <button type="button" onClick={() => onAdd(i)} aria-label={`Add ${i.name} to cart`} style={{ ...CHIP, borderRadius: 8, padding: '6px 14px', minHeight: 32, font: '600 12px/18px inherit', fontFamily: 'inherit', cursor: 'pointer' }}>Add to cart</button>
-            </div>
+            {i.description && <p style={{ margin: '4px 0 0', fontSize: 12, lineHeight: '16px', color: 'var(--gb-muted)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{splitNutrition(i.description).text}</p>}
+            <div style={{ marginTop: 6, fontSize: 14, fontWeight: 700 }}>{inr(i.price)}</div>
+            <button type="button" onClick={() => onAdd(i)} aria-label={`Add ${i.name} to cart`} style={{ ...CHIP, marginTop: 10, borderRadius: 8, padding: '6px 14px', minHeight: 32, fontWeight: 600, fontSize: 12, lineHeight: '18px', fontFamily: 'inherit', cursor: 'pointer' }}>Add to cart</button>
           </div>
-          <div data-wash aria-hidden style={{ position: 'absolute', inset: 0, background: '#fff', opacity: 0.6, pointerEvents: 'none' }} />
         </div>
       ))}
     </div>
@@ -181,7 +177,7 @@ function Card({ item, skin, qty, onAdd, onOpen }: { item: Item; skin: string | u
     <div style={{ flex: 'none', width: 142, scrollSnapAlign: 'start' }}>
       <div style={{ position: 'relative', width: 142, height: 142, borderRadius: 24, overflow: 'hidden', background: '#EEE' }}>
         <button type="button" onClick={onOpen} aria-label={`${item.name}, details`} style={{ position: 'absolute', inset: 0, border: 0, padding: 0, background: 'none', cursor: 'pointer' }}>
-          <Photo item={item} skin={skin} size={142} sizes="142px" />
+          <Photo item={item} skin={skin} sizes="142px" />
         </button>
         {/* 32px visible, 44px hit area */}
         <button type="button" onClick={onAdd} aria-label={`Add ${item.name}`} style={{ position: 'absolute', right: 0, top: 0, width: 48, height: 48, border: 0, background: 'none', padding: 0, display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
@@ -224,7 +220,7 @@ function Group({ title, opts }: { title: string; opts: Opt[] }) {
       <h5 style={{ fontSize: 13, fontWeight: 500, letterSpacing: '.12em', color: '#545459', margin: '0 0 16px 2px', textTransform: 'uppercase' }}>{title}</h5>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         {opts.map((o, n) => {
-          const st = { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '16px 8px', minHeight: 54, borderRadius: 999, background: o.sent ? 'var(--gb-primary-soft)' : '#EBEBEB', border: `1px solid ${o.sent ? 'var(--gb-primary)' : 'var(--gb-line)'}`, color: o.sent ? 'var(--gb-primary)' : '#131316', font: '500 14px/20px inherit', fontFamily: 'inherit', textDecoration: 'none', cursor: 'pointer', gridColumn: n === opts.length - 1 && opts.length % 2 ? '1 / -1' : undefined } as const;
+          const st = { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '16px 8px', minHeight: 54, borderRadius: 999, background: o.sent ? 'var(--gb-primary-soft)' : '#EBEBEB', border: `1px solid ${o.sent ? 'var(--gb-primary)' : 'var(--gb-line)'}`, color: o.sent ? 'var(--gb-primary)' : '#131316', fontWeight: 500, fontSize: 14, lineHeight: '20px', fontFamily: 'inherit', textDecoration: 'none', cursor: 'pointer', gridColumn: n === opts.length - 1 && opts.length % 2 ? '1 / -1' : undefined } as const;
           const inner = <>{o.sent ? icon(ICONS.check) : o.icon}{o.label}</>;
           return o.href
             ? (o.external
@@ -251,6 +247,8 @@ function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onOp
   const top = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const flip = (k: 'veg' | 'non' | 'egg') => setF((p) => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  // The Veg / Non-veg / Egg strip only earns its row when the menu actually mixes them (an all-veg cafe has nothing to filter).
+  const showFilters = avail.some((i) => i.is_veg === true) && avail.some((i) => i.is_veg === false || hasEgg(i));
   const needle = q.trim().toLowerCase();
   const rows = avail.filter((i) => i.category === cat
     && (!needle || i.name.toLowerCase().includes(needle))
@@ -302,11 +300,11 @@ function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onOp
   };
 
   const chip = (k: 'veg' | 'non' | 'egg', label: string) => (
-    <button key={k} type="button" aria-pressed={f.has(k)} onClick={() => flip(k)} style={{ height: 32, minWidth: 44, padding: '0 12px', borderRadius: 8, border: `1px solid ${f.has(k) ? '#1E1E20' : 'var(--gb-line)'}`, background: f.has(k) ? '#F1F1F2' : '#fff', font: '600 12px inherit', fontFamily: 'inherit', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, color: '#131316' }}>
+    <button key={k} type="button" aria-pressed={f.has(k)} onClick={() => flip(k)} style={{ height: 32, minWidth: 44, padding: '0 12px', borderRadius: 8, border: `1px solid ${f.has(k) ? '#1E1E20' : 'var(--gb-line)'}`, background: f.has(k) ? '#F1F1F2' : '#fff', fontWeight: 600, fontSize: 12, fontFamily: 'inherit', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, color: '#131316' }}>
       <Mark kind={k} />{label}
     </button>
   );
-  const pill = { height: 40, borderRadius: 999, padding: '0 14px', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(0,0,0,.07)', border: 0, font: '600 14px inherit', fontFamily: 'inherit', color: '#131316' } as const;
+  const pill = { height: 40, borderRadius: 999, padding: '0 14px', display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(0,0,0,.07)', border: 0, fontWeight: 600, fontSize: 14, fontFamily: 'inherit', color: '#131316' } as const;
   return (
     <div ref={root} className="tp-menu" role="dialog" aria-label={`${CATEGORY_LABELS[cat]} menu`} style={{ position: 'fixed', inset: 0, zIndex: 25, background: '#fff', overflowY: 'auto' }}>
       <div style={{ maxWidth: 480, margin: '0 auto' }}>
@@ -324,28 +322,30 @@ function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onOp
                 <ul role="listbox" aria-label="Category" style={{ position: 'absolute', left: 16, top: 58, margin: 0, padding: 6, listStyle: 'none', minWidth: 160, background: '#fff', borderRadius: 16, boxShadow: '0 12px 28px -8px rgba(0,0,0,.35)', zIndex: 3 }}>
                   {categories.map((c) => (
                     <li key={c} role="option" aria-selected={c === cat}>
-                      <button type="button" onClick={() => { setCat(c); setDrop(false); }} style={{ width: '100%', minHeight: 44, padding: '0 14px', border: 0, borderRadius: 10, background: c === cat ? '#F1F1F2' : 'none', textAlign: 'left', font: '600 14px inherit', fontFamily: 'inherit', cursor: 'pointer', color: '#131316' }}>{CATEGORY_LABELS[c]}</button>
+                      <button type="button" onClick={() => { setCat(c); setDrop(false); }} style={{ width: '100%', minHeight: 44, padding: '0 14px', border: 0, borderRadius: 10, background: c === cat ? '#F1F1F2' : 'none', textAlign: 'left', fontWeight: 600, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer', color: '#131316' }}>{CATEGORY_LABELS[c]}</button>
                     </li>
                   ))}
                 </ul>
               )}
               <label style={{ ...pill, marginLeft: 'auto', minWidth: 120, flex: '0 1 170px' }}>
                 {icon('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4', 16, 2.2)}
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search dishes" style={{ border: 0, background: 'none', font: '600 14px inherit', fontFamily: 'inherit', width: '100%', minWidth: 0, outline: 'none', color: '#131316' }} />
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search dishes" style={{ border: 0, background: 'none', fontWeight: 600, fontSize: 14, fontFamily: 'inherit', width: '100%', minWidth: 0, outline: 'none', color: '#131316' }} />
               </label>
             </div>
             {subs.length > 0 && (
               <div ref={bar} role="tablist" aria-label="Sections" className="tp-tabs" style={{ display: 'flex', gap: 24, overflowX: 'auto', scrollSnapType: 'x proximity', padding: '0 16px', scrollbarWidth: 'none' }}>
                 {subs.map((s, n) => (
-                  <button key={s.key} type="button" role="tab" aria-selected={n === active} onClick={() => goSub(n)} style={{ flex: 'none', scrollSnapAlign: 'center', minHeight: 44, padding: '0 0 2px', border: 0, borderBottom: `2px solid ${n === active ? '#131316' : 'transparent'}`, background: 'none', font: '500 16px inherit', fontFamily: 'inherit', color: n === active ? '#131316' : '#545459', whiteSpace: 'nowrap', cursor: 'pointer' }}>{s.key}</button>
+                  <button key={s.key} type="button" role="tab" aria-selected={n === active} onClick={() => goSub(n)} style={{ flex: 'none', scrollSnapAlign: 'center', minHeight: 44, padding: '0 0 2px', border: 0, borderBottom: `2px solid ${n === active ? '#131316' : 'transparent'}`, background: 'none', fontWeight: 500, fontSize: 16, fontFamily: 'inherit', color: n === active ? '#131316' : '#545459', whiteSpace: 'nowrap', cursor: 'pointer' }}>{s.key}</button>
                 ))}
               </div>
             )}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', background: '#fff', borderRadius: '0 0 24px 24px', marginTop: -1, boxShadow: '0 10px 20px -18px rgba(0,0,0,.4)' }}>
-            <small style={{ fontSize: 12, color: 'var(--gb-muted)', paddingRight: 8, borderRight: '1px solid var(--gb-line)' }}>Filters</small>
-            {chip('veg', 'Veg')}{chip('non', 'Non-veg')}{chip('egg', 'Egg')}
-          </div>
+          {showFilters && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', background: '#fff', borderRadius: '0 0 24px 24px', marginTop: -1, boxShadow: '0 10px 20px -18px rgba(0,0,0,.4)' }}>
+              <small style={{ fontSize: 12, color: 'var(--gb-muted)', paddingRight: 8, borderRight: '1px solid var(--gb-line)' }}>Filters</small>
+              {chip('veg', 'Veg')}{chip('non', 'Non-veg')}{chip('egg', 'Egg')}
+            </div>
+          )}
         </div>
         <div style={{ padding: '20px 16px 140px' }}>
           <h2 style={{ fontFamily: SERIF, fontWeight: 400, fontSize: 28, textAlign: 'center', margin: 0 }}>{CATEGORY_LABELS[cat]}</h2>
@@ -368,7 +368,7 @@ function MenuPage({ cafeName, avail, categories, cat, setCat, qtyOf, onAdd, onOp
                     </button>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
                       <span style={{ fontSize: 14, fontWeight: 600 }}>{inr(i.price)}</span>
-                      <button type="button" onClick={() => onAdd(i)} aria-label={`Add ${i.name}`} style={{ ...CHIP, padding: '8px 24px', minHeight: 44, borderRadius: 10, font: '600 14px inherit', fontFamily: 'inherit', cursor: 'pointer' }}>{qty ? `Add (${qty})` : 'Add'}</button>
+                      <button type="button" onClick={() => onAdd(i)} aria-label={`Add ${i.name}`} style={{ ...CHIP, padding: '8px 24px', minHeight: 44, borderRadius: 10, fontWeight: 600, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer' }}>{qty ? `Add (${qty})` : 'Add'}</button>
                     </div>
                   </div>
                 );
@@ -526,13 +526,13 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
           {shortcuts.length > 0 ? shortcuts.map((o, n) => (
             <span key={o.key} style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
               {n > 0 && <i style={{ width: 1, height: 26, background: 'rgba(0,0,0,.14)' }} />}
-              <button type="button" onClick={o.on} disabled={busy !== null} aria-label={o.key === 'wifi' ? 'Connect to wifi' : `Call ${SHORT[o.key].toLowerCase()}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 16px', height: '100%', minWidth: 44, border: 0, background: 'none', cursor: 'pointer', font: '500 11px/14px inherit', fontFamily: 'inherit', color: o.sent ? 'var(--gb-primary)' : '#131316' }}>
+              <button type="button" onClick={o.on} disabled={busy !== null} aria-label={o.key === 'wifi' ? 'Connect to wifi' : `Call ${SHORT[o.key].toLowerCase()}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 16px', height: '100%', minWidth: 44, border: 0, background: 'none', cursor: 'pointer', fontWeight: 500, fontSize: 11, lineHeight: '14px', fontFamily: 'inherit', color: o.sent ? 'var(--gb-primary)' : '#131316' }}>
                 {o.sent ? icon(ICONS.check, 22, 2) : icon(o.key === 'wifi' ? ICONS.wifi : o.key === 'waiter' ? ICONS.waiter : ICONS.water, 22, 1.8)}
                 {SHORT[o.key]}
               </button>
             </span>
           )) : (
-            <Link href={cafePath('/cart')} style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 20px', height: '100%', minWidth: 44, font: '500 11px/14px inherit', color: '#131316', textDecoration: 'none' }}>
+            <Link href={cafePath('/cart')} style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 20px', height: '100%', minWidth: 44, fontWeight: 500, fontSize: 11, lineHeight: '14px', color: '#131316', textDecoration: 'none' }}>
               <span style={{ position: 'relative', display: 'inline-flex' }}>
                 {icon(ICONS.bell, 22, 1.8)}
                 {cartCount > 0
@@ -556,7 +556,7 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
           <div style={{ marginBottom: 32 }}>
             <h5 style={{ fontSize: 13, fontWeight: 500, letterSpacing: '.12em', color: '#545459', margin: '0 0 16px 2px' }}>YOUR TABLE</h5>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12 }}>
-              <Link href={cafePath('/cart')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '16px 8px', minHeight: 54, borderRadius: 999, background: '#EBEBEB', border: '1px solid var(--gb-line)', color: '#131316', font: '500 14px/20px inherit', textDecoration: 'none' }}>
+              <Link href={cafePath('/cart')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '16px 8px', minHeight: 54, borderRadius: 999, background: '#EBEBEB', border: '1px solid var(--gb-line)', color: '#131316', fontWeight: 500, fontSize: 14, lineHeight: '20px', textDecoration: 'none' }}>
                 {icon(ICONS.bell)}Your order{cartCount > 0 ? ` (${cartCount})` : ''}
               </Link>
             </div>
@@ -583,7 +583,7 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
           </div>
           {!isLoggedIn && (
             <>
-              <button type="button" onClick={login} style={{ width: '100%', height: 52, borderRadius: 999, border: 0, background: 'var(--gb-primary)', color: '#fff', font: '700 15px inherit', fontFamily: 'inherit', cursor: 'pointer', boxShadow: '0 12px 22px -12px rgba(0,85,212,.7)' }}>Login to Grabbit to avail</button>
+              <button type="button" onClick={login} style={{ width: '100%', height: 52, borderRadius: 999, border: 0, background: 'var(--gb-primary)', color: '#fff', fontWeight: 700, fontSize: 15, fontFamily: 'inherit', cursor: 'pointer', boxShadow: '0 12px 22px -12px rgba(0,85,212,.7)' }}>Login to Grabbit to avail</button>
               <p style={{ textAlign: 'center', margin: '10px 0 14px', fontSize: 11.5, color: 'var(--gb-muted)', lineHeight: 1.4 }}>Quick login with your phone number. You come straight back to this table.</p>
             </>
           )}

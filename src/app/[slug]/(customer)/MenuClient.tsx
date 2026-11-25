@@ -247,6 +247,16 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   // Dine-in tag entry (/{slug}?t=<code>): remember the table for this session so cart/checkout become
   // dine-in (no pickup slot), and for the visit so every screen leads back here. A plain visit with no
   // ?t is sent back to this tab's table; only with no table on record does it clear back to pickup.
+  // A plain cafe URL for a guest at a table: show nothing (not the plain menu) for the moment the switch takes.
+  // Set before first paint; the effect below does the navigation, and the timer is a safety net if it never lands.
+  const [bouncing, setBouncing] = useState(false);
+  useLayoutEffect(() => {
+    if (!table && !tableLinkInvalid && tableVisit(slug)) {
+      setBouncing(true);
+      const t = setTimeout(() => setBouncing(false), 2500);
+      return () => clearTimeout(t);
+    }
+  }, [slug, table, tableLinkInvalid]);
   useEffect(() => {
     if (table && tableCode) {
       setDineInTable(table, tableCode);
@@ -711,6 +721,9 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       </button>
     );
   };
+
+  // A guest sent to their table's link sees nothing (not the plain menu) for the moment the page takes to switch.
+  if (bouncing && !table) return <div className="gb-app" style={{ minHeight: '100dvh', background: 'var(--gb-surface)' }} />;
 
   if (table) {
     return (

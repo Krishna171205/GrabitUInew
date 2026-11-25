@@ -43,11 +43,11 @@ export default function TableGames({ banner, onBack }: { banner?: string | null;
     <div style={{ minHeight: '100dvh', background: 'var(--gb-surface)', color: INK }}>
       <div style={{ maxWidth: 480, margin: '0 auto', padding: 'calc(12px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))' }}>
         {banner && (
-          <div role="status" style={{ background: PRIMARY, color: ON_PRIMARY, borderRadius: 14, padding: '12px 14px', fontWeight: 800, marginBottom: 12, textAlign: 'center' }}>{banner}</div>
+          <div role="status" style={{ background: PRIMARY, color: ON_PRIMARY, borderRadius: 14, padding: '12px 14px', fontWeight: 700, marginBottom: 12, textAlign: 'center' }}>{banner}</div>
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <button onClick={onBack} aria-label="Back" style={{ width: 44, height: 44, borderRadius: '50%', border: `1px solid ${LINE}`, background: CARD, fontSize: 20, cursor: 'pointer', color: INK }}>←</button>
-          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 900 }}>Play while you wait</h1>
+          <h1 style={{ margin: 0, fontFamily: 'var(--gb-serif)', fontSize: 26, fontWeight: 400, lineHeight: 1.1 }}>Play while you wait</h1>
         </div>
         <div role="tablist" style={{ display: 'flex', gap: 6, marginBottom: 20 }}>
           {GAMES.map((g) => (
@@ -56,14 +56,14 @@ export default function TableGames({ banner, onBack }: { banner?: string | null;
               role="tab"
               aria-selected={g.id === id}
               onClick={() => setId(g.id)}
-              style={{ flex: 1, minHeight: 44, borderRadius: 12, fontWeight: 800, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', border: g.id === id ? `2px solid ${PRIMARY}` : `1px solid ${LINE}`, background: g.id === id ? PRIMARY : CARD, color: g.id === id ? ON_PRIMARY : INK }}
+              style={{ flex: 1, minHeight: 44, borderRadius: 12, fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', border: g.id === id ? `2px solid ${PRIMARY}` : `1px solid ${LINE}`, background: g.id === id ? PRIMARY : CARD, color: g.id === id ? ON_PRIMARY : INK }}
             >{g.label}</button>
           ))}
         </div>
         <Game key={id} />
         <details key={`how-${id}`} style={{ marginTop: 20, background: CARD, border: `1px solid ${LINE}`, borderRadius: 16, padding: '0 16px' }}>
           <style>{'.how-sum{list-style:none}.how-sum::-webkit-details-marker{display:none}.how-chev{transition:transform .2s}details[open] .how-chev{transform:rotate(180deg)}'}</style>
-          <summary className="how-sum" style={{ minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontWeight: 800, cursor: 'pointer' }}>
+          <summary className="how-sum" style={{ minHeight: 48, display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontWeight: 700, cursor: 'pointer' }}>
             How to play {game.label}
             <span aria-hidden style={{ width: 32, height: 32, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--gb-primary-pale)', color: PRIMARY, flex: 'none' }}>
               <svg className="how-chev" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6l4 4 4-4" /></svg>

@@ -24,7 +24,7 @@ export default function TicTacToe() {
 
   return (
     <div style={{ textAlign: 'center' }}>
-      <p aria-live="polite" style={{ margin: '0 0 14px', fontWeight: 800, color: INK }}>{status}</p>
+      <p aria-live="polite" style={{ margin: '0 0 14px', fontWeight: 700, color: INK }}>{status}</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, width: 'min(100%, 320px)', margin: '0 auto' }}>
         {b.map((m, i) => (
           <button

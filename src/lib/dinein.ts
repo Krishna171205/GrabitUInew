@@ -90,3 +90,12 @@ export function useTableHome(slug: string) {
   }, [visit, slug, router, cafePath]);
   return { active: !!visit, go };
 }
+
+/** Where "back to the menu" goes: the table's own link (`?t=`) for a guest tapped in at a table, so the menu
+ *  renders as the table page straight away instead of loading the plain cafe menu and then bouncing to it. */
+export function useMenuPath(slug: string): () => string {
+  const cafePath = useCafePath(slug);
+  const [code, setCode] = useState<string | null>(null);
+  useEffect(() => { setCode(tableVisit(slug)?.code ?? null); }, [slug]);
+  return useCallback(() => (code ? cafePath(`?t=${encodeURIComponent(code)}`) : cafePath()), [code, cafePath]);
+}

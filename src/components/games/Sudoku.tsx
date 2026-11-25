@@ -18,7 +18,7 @@ export default function Sudoku() {
 
   return (
     <div style={{ textAlign: 'center' }}>
-      <p aria-live="polite" style={{ margin: '0 0 14px', fontWeight: 800, color: INK }}>
+      <p aria-live="polite" style={{ margin: '0 0 14px', fontWeight: 700, color: INK }}>
         {solved ? 'Solved!' : 'Fill every row, column and box with 1 to 6'}
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${N}, 1fr)`, width: 'min(100%, 340px)', margin: '0 auto', border: `3px solid ${INK}`, borderRadius: 12, overflow: 'hidden', background: INK, gap: 1 }}>
