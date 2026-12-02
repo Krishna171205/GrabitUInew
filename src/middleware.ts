@@ -86,12 +86,9 @@ export function middleware(req: NextRequest) {
     }
   }
 
-  // Wallet/referral has no deployed backend yet, orphan the routes so a direct
-  // URL visit lands on the cafe home instead of a dead recharge flow.
-  if (/^\/[^/]+\/wallet/.test(pathname)) {
-    const slug = pathname.split('/')[1];
-    return NextResponse.redirect(new URL(`/${slug}`, req.url));
-  }
+  // The wallet routes used to be orphaned here while the backend was missing. The wallet is
+  // now a per-cafe setting that is off until the cafe turns it on, so these pages handle "no
+  // wallet at this cafe" themselves and nothing links to them from a cafe that has none.
 
   const isManage =
     /^\/[^/]+\/manage/.test(pathname) &&

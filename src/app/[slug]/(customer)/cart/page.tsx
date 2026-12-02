@@ -30,6 +30,7 @@ import GrabbitCup3D from '@/components/cup3d/GrabbitCup3D';
 import type { LoyaltyBalance } from '@/lib/loyalty';
 import { rememberDineInTable, dineInTableCode, setDineInTable as storeDineInTable, setTableVisit, useMenuPath } from '@/lib/dinein';
 import { launchPayment, resumePayment, PENDING_ORDER_KEY, type PaymentSessions } from '@/lib/cashfree';
+import { walletCovers, type CafeWalletConfig, type WalletBalances } from '@/lib/wallet';
 
 interface SlotsData { slots: GrabbitAvailableSlot[]; label: string | null; }
 
@@ -639,7 +640,10 @@ export default function CartPage() {
   const [codEnabled, setCodEnabled] = useState(false);
   // null = not chosen yet. Same as the pickup slot: nothing pre-picked for the
   // customer, a shake nudges them to it if they try to place the order blind.
-  const [paymentMethod, setPaymentMethod] = useState<'online' | 'cash_on_delivery' | 'counter' | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<'online' | 'cash_on_delivery' | 'counter' | 'wallet' | null>(null);
+  // The cafe's wallet rules and this customer's balances there. Null for a guest or a cafe without a wallet.
+  const [walletCfg, setWalletCfg] = useState<CafeWalletConfig | null>(null);
+  const [walletBal, setWalletBal] = useState<WalletBalances | null>(null);
   const paymentRef = useRef<HTMLDivElement>(null);
   const [shakePayment, setShakePayment] = useState(false);
   const [mode, setMode] = useState<'pickup' | 'delivery'>('pickup');
@@ -780,12 +784,13 @@ export default function CartPage() {
   useEffect(() => {
     if (dineInTable && paymentMethod === 'cash_on_delivery') setPaymentMethod(null);
     if (!dineInTable && paymentMethod === 'counter') setPaymentMethod(null);
-    if (!codEnabled && paymentMethod !== null && paymentMethod !== 'online') setPaymentMethod(null);
+    if (!codEnabled && paymentMethod !== null && paymentMethod !== 'online' && paymentMethod !== 'wallet') setPaymentMethod(null);
   }, [dineInTable, paymentMethod, codEnabled]);
   // The picker only shows when the cafe takes payment later (COD on): pay at the
   // counter at a table, cash on pickup/delivery. With it off, online is the only way
   // to pay, so there is no choice to make and nothing blocks proceeding.
-  const paymentChosen = !codEnabled || paymentMethod !== null;
+  const walletOn = walletCfg?.enabled === true && walletBal !== null;
+  const paymentChosen = !(codEnabled || walletOn) || paymentMethod !== null;
   // A slot/address earns the customer's attention before payment does - they picked
   // what and when first, so the flow asks in that order too.
   const slotOk = dineInTable
@@ -871,6 +876,17 @@ export default function CartPage() {
       .then(res => (res.ok ? res.json() : null))
       .then(d => { if (d) { setName(d.name ?? ''); setPhone(d.phone ?? ''); } })
       .catch(() => {});
+    // Wallet: only a signed-in customer has one. Needs the cafe id and the customer id, so it chains off both.
+    const loadWallet = async () => {
+      const cid = Number(sessionStorage.getItem(`grabbit_cafe_id_${slug}`));
+      const me = await fetch('/api/proxy/grabit/auth/me').then(r => (r.ok ? r.json() : null)).catch(() => null);
+      if (!cid || !me?.customerId) return;
+      const w = await fetch(`/api/proxy/grabit/wallet/${me.customerId}?cafeId=${cid}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
+      if (!w) return;
+      setWalletCfg(w.config?.enabled ? w.config : null);
+      setWalletBal(w.wallet ?? null);
+    };
+    setTimeout(loadWallet, 600); // after resolveIds has cached the cafe id
 
     // Live push for delivery/COD toggles and Omega menu-push, instead of a customer
     // sitting on a stale checkout screen until they happen to reload. Same shape as
@@ -1041,6 +1057,11 @@ export default function CartPage() {
   // from anything else here would show a customer one answer and charge them another.
   const itemsPayable = Math.max(0, payableAfterOffer - (loyaltyApplied ? loyaltyPreview.discount : 0));
   const toPay = itemsPayable + deliveryFee;
+  const walletPay = walletCovers(walletCfg, walletBal, Math.round(toPay * 100));
+  // If the cart changes so the wallet can no longer pay (a smaller balance than the new total), drop the choice.
+  useEffect(() => {
+    if (paymentMethod === 'wallet' && !walletPay.ok) setPaymentMethod(null);
+  }, [paymentMethod, walletPay.ok]);
 
   // A returning customer has an address book; the one they marked default is the
   // one they meant. Only consulted when they switch to delivery and have not already
@@ -1285,7 +1306,9 @@ export default function CartPage() {
                 }
               : { pickup_slot: selectedSlot }),
           ...(notes ? { notes } : {}),
-          payment_method: paymentMethod ?? 'online',
+          payment_method: paymentMethod === 'wallet' ? 'online' : (paymentMethod ?? 'online'),
+          // The wallet pays the whole order; the server re-checks every rule and the balance.
+          ...(paymentMethod === 'wallet' ? { use_wallet: true } : {}),
           // A personal offer travels under its own field (its id is negated client-side).
           offer_id: offerIdToSend != null && offerIdToSend > 0 ? offerIdToSend : undefined,
           personal_offer_id: offerIdToSend != null && offerIdToSend < 0 ? -offerIdToSend : undefined,
@@ -1314,6 +1337,13 @@ export default function CartPage() {
           const who = staleNames.length ? staleNames.join(', ') : 'One or more items';
           const plural = staleNames.length !== 1;
           setError(`${who} ${plural ? 'are' : 'is'} no longer available and ${plural ? 'were' : 'was'} removed from your cart. Please review and try again.`);
+          return;
+        }
+        // The wallet could not pay (balance moved, cafe changed its minimum): nothing was
+        // placed, so let them pick another way instead of dead-ending.
+        if (typeof data.code === 'string' && data.code.startsWith('WALLET_')) {
+          setPaymentMethod(null);
+          setError(data.error || 'Your wallet could not pay for this order. Please choose another way to pay.');
           return;
         }
         if (data.code === 'CAFE_OFFLINE') {
@@ -1364,6 +1394,11 @@ export default function CartPage() {
       // Cash on delivery: the order is already confirmed server-side (like a counter
       // order) - there is no payment step to launch, just go straight to it.
       if (paymentMethod === 'cash_on_delivery' || paymentMethod === 'counter') {
+        router.push(orderUrl);
+        return;
+      }
+      // Wallet: already paid in full inside the order request, nothing to launch.
+      if (paymentMethod === 'wallet') {
         router.push(orderUrl);
         return;
       }
@@ -1991,7 +2026,7 @@ export default function CartPage() {
           a row of chips - a payment choice earns the weight of a proper card, and
           each option carries its own one-line consequence instead of a footnote
           underneath that changes meaning depending which one is picked. */}
-      {codEnabled && (
+      {(codEnabled || walletOn) && (
         <div
           ref={paymentRef}
           className={shakePayment ? 'gb-shake' : undefined}
@@ -2005,7 +2040,15 @@ export default function CartPage() {
                 label: 'Pay online',
                 hint: 'UPI, card or wallet - right now, on this screen.',
               },
-              dineInTable
+              ...(walletOn ? [{
+                id: 'wallet' as const,
+                label: `Pay from wallet · ${inr(((walletBal?.base_balance_paise ?? 0) + (walletBal?.bonus_balance_paise ?? 0)) / 100)}`,
+                hint: walletPay.ok
+                  ? `Uses ${walletPay.bonusPaise > 0 ? `${inr(walletPay.bonusPaise / 100)} bonus + ` : ''}${inr(walletPay.basePaise / 100)} of your balance.`
+                  : walletPay.reason,
+                disabled: !walletPay.ok,
+              }] : []),
+              ...(codEnabled ? [dineInTable
                 ? {
                     id: 'counter' as const,
                     label: 'Pay at the counter',
@@ -2017,18 +2060,20 @@ export default function CartPage() {
                     hint: delivering
                       ? 'Pay the delivery person in cash when your order arrives.'
                       : 'Pay in cash at the counter when you collect.',
-                  },
-            ]).map((opt) => {
+                  }] : []),
+            ] as { id: 'online' | 'wallet' | 'counter' | 'cash_on_delivery'; label: string; hint: string; disabled?: boolean }[]).map((opt) => {
               const selected = paymentMethod === opt.id;
               return (
                 <button
                   key={opt.id}
+                  disabled={opt.disabled}
                   onClick={() => setPaymentMethod(opt.id)}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer',
                     padding: '11px 12px', borderRadius: 14,
                     border: selected ? '1.5px solid var(--gb-primary)' : '1px solid var(--gb-line-2)',
                     background: selected ? 'var(--gb-primary-pale)' : '#fff',
+                    opacity: opt.disabled ? 0.55 : 1,
                   }}
                 >
                   {/* The badge stays neutral in both states - the row's border, tint and
@@ -2094,14 +2139,14 @@ export default function CartPage() {
         )}
         <div style={{ display: 'flex', alignItems: 'stretch', gap: 10 }}>
           <div
-            onClick={!dineInTable && codEnabled ? nudgePayment : undefined}
-            style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '2px 2px 2px 4px', cursor: !dineInTable && codEnabled ? 'pointer' : 'default' }}
+            onClick={!dineInTable && (codEnabled || walletOn) ? nudgePayment : undefined}
+            style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '2px 2px 2px 4px', cursor: !dineInTable && (codEnabled || walletOn) ? 'pointer' : 'default' }}
           >
             <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.04em', color: 'var(--gb-muted-2)', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
               PAY USING
               {!dineInTable && codEnabled && <MS name="expand_more" size={13} />}
             </span>
-            <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--gb-text)' }}>{paymentMethod === 'cash_on_delivery' ? 'Cash' : paymentMethod === 'counter' ? 'Counter' : paymentMethod === 'online' ? 'UPI' : codEnabled ? 'Select' : 'UPI'}</span>
+            <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--gb-text)' }}>{paymentMethod === 'cash_on_delivery' ? 'Cash' : paymentMethod === 'counter' ? 'Counter' : paymentMethod === 'wallet' ? 'Wallet' : paymentMethod === 'online' ? 'UPI' : (codEnabled || walletOn) ? 'Select' : 'UPI'}</span>
           </div>
           <button
             disabled={placing || checkingAuth}

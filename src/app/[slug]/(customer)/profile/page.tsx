@@ -65,7 +65,11 @@ export default function ProfilePage() {
           if (meData.id) {
             fetch(`/api/proxy/grabit/wallet/${meData.id}?cafeId=${cid}`)
               .then(r => r.ok ? r.json() : null)
-              .then(wd => { if (wd?.wallet) setWallet(wd.wallet); })
+              // Only a cafe that runs a wallet (or a customer who still holds a balance there) gets the card.
+              .then(wd => {
+                const held = (wd?.wallet?.base_balance_paise ?? 0) + (wd?.wallet?.bonus_balance_paise ?? 0) > 0;
+                if (wd?.wallet && (wd.config?.enabled || held)) setWallet(wd.wallet);
+              })
               .catch(() => {});
             fetch(`/api/proxy/grabit/loyalty?cafeId=${cid}`)
               .then(r => r.ok ? r.json() : null)

@@ -25,7 +25,8 @@ function txIcon(type: GrabbitWalletTransactionType) {
     case 'bonus_credit':   return { style: { ...base, background: 'var(--success-tint)', color: 'var(--success)' }, label: '🎁' };
     case 'referral_bonus': return { style: { ...base, background: '#dbeafe', color: 'var(--info)' }, label: '👥' };
     case 'streak_bonus':   return { style: { ...base, background: 'var(--warning-tint)', color: 'var(--tertiary)' }, label: '🔥' };
-    case 'bonus_expired':  return { style: { ...base, background: 'var(--error-tint)', color: 'var(--error)' }, label: '⏰' };
+    case 'bonus_expired':
+    case ('base_expired' as GrabbitWalletTransactionType): return { style: { ...base, background: 'var(--error-tint)', color: 'var(--error)' }, label: '⏰' };
     default:               return { style: { ...base, background: 'var(--surface-container)', color: 'var(--muted)' }, label: '•' };
   }
 }
@@ -50,7 +51,7 @@ function groupTransactionsByDate(txs: GrabbitWalletTransaction[]): Array<{ date:
 }
 
 function isCredit(type: GrabbitWalletTransactionType): boolean {
-  return ['recharge', 'bonus_credit', 'referral_bonus', 'streak_bonus'].includes(type);
+  return ['recharge', 'bonus_credit', 'referral_bonus', 'streak_bonus', 'order_refund'].includes(type);
 }
 
 export default function WalletPage() {
@@ -114,6 +115,10 @@ export default function WalletPage() {
   const { wallet, transactions, streak } = data;
   const groups = groupTransactionsByDate(transactions);
   const autoRechargeEnabled = wallet.auto_recharge_enabled;
+  const bonusEndsAt = (wallet as GrabbitWallet & { bonus_expires_at?: string | null }).bonus_expires_at;
+  const bonusEnds = bonusEndsAt && wallet.bonus_balance_paise > 0
+    ? new Date(bonusEndsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+    : null;
 
   return (
     <div className="gb-cust-page-lg gb-wide-lg" style={{ maxWidth: 480, margin: '0 auto', minHeight: '100dvh', background: 'var(--surface)', position: 'relative' }}>
@@ -128,10 +133,11 @@ export default function WalletPage() {
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 8 }}>Balance</div>
           <div className="tabular" style={{ fontSize: 36, fontWeight: 700, color: '#fff', marginBottom: 8, letterSpacing: '-0.01em' }}>{formatPaise(wallet.base_balance_paise)}</div>
           {wallet.bonus_balance_paise > 0 ? (
-            <div className="tabular" style={{ fontSize: 14, color: '#4ade80', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 6 }}>🎁 {formatPaise(wallet.bonus_balance_paise)} bonus</div>
+            <div className="tabular" style={{ fontSize: 14, color: '#4ade80', marginBottom: bonusEnds ? 4 : 20, display: 'flex', alignItems: 'center', gap: 6 }}>🎁 {formatPaise(wallet.bonus_balance_paise)} bonus</div>
           ) : (
             <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.4)', marginBottom: 20 }}>No bonus credits</div>
           )}
+          {bonusEnds && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', marginBottom: 20 }}>Bonus valid till {bonusEnds}</div>}
           <Link href={`/${slug}/wallet/recharge`}><Button full>Top Up</Button></Link>
         </motion.div>
 

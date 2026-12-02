@@ -1,23 +1,23 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatPaise } from '@/lib/utils';
 import type { GrabbitWallet } from '@gradient365/gradient-commons';
-import { WALLET_SLABS } from '@gradient365/gradient-commons';
 import { TopBar, Button } from '@/components/ui/kit';
 import { apiJsonOr } from '@/lib/api';
+import { launchCashfreeCheckout } from '@/lib/cashfree';
+import { slabTotalPaise, type CafeWalletConfig } from '@/lib/wallet';
 
-type WalletSlab = { readonly amountPaise: number; readonly bonusPaise: number; readonly expiryDays: number };
-
-interface WalletData { wallet: GrabbitWallet; }
+interface WalletData { wallet: GrabbitWallet; config: CafeWalletConfig; }
 
 const CONFETTI_COLORS = ['#0055D4', '#4ade80', '#60a5fa', '#FF4D6D', '#ec4899', '#8b5cf6'];
 
 export default function RechargePage() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
+  const search = useSearchParams();
   const [customerId, setCustomerId] = useState<number | null>(null);
   const [cafeId, setCafeId] = useState<number | null>(null);
   const [selectedSlab, setSelectedSlab] = useState<number | null>(null);
@@ -25,6 +25,7 @@ export default function RechargePage() {
   const [referralCode, setReferralCode] = useState('');
   const [referralStatus, setReferralStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [processing, setProcessing] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successData, setSuccessData] = useState<{ slab: number; bonus: number } | null>(null);
 
@@ -60,6 +61,38 @@ export default function RechargePage() {
   });
 
   const wallet = data?.wallet;
+  const config = data?.config;
+  const slabs = config?.enabled ? config.slabs : [];
+
+  // Back from Cashfree: the server asks Cashfree whether this really was paid before it
+  // credits anything, so landing here with the right ids is not proof, just a prompt to ask.
+  const returnedRecharge = search.get('recharge');
+  const returnedCf = search.get('cf');
+  useEffect(() => {
+    if (!returnedRecharge || !returnedCf || showSuccess) return;
+    let cancelled = false;
+    (async () => {
+      setProcessing(true);
+      for (let attempt = 0; attempt < 4 && !cancelled; attempt++) {
+        const res = await fetch('/api/grabit-confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rechargeId: Number(returnedRecharge), cashfreeOrderId: returnedCf }),
+        }).catch(() => null);
+        if (res?.ok) {
+          const saved = Number(sessionStorage.getItem(`grabbit_recharge_${returnedRecharge}`) ?? 0);
+          const slab = config?.slabs.find(x => x.amount_paise === saved);
+          setSuccessData({ slab: saved, bonus: slab?.bonus_paise ?? 0 });
+          setShowSuccess(true);
+          break;
+        }
+        await new Promise(r => setTimeout(r, 2000));
+      }
+      if (!cancelled) setProcessing(false);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnedRecharge, returnedCf]);
 
   async function applyReferral() {
     if (!referralCode.trim() || !customerId || !cafeId) return;
@@ -87,20 +120,17 @@ export default function RechargePage() {
       if (!initRes.ok) throw new Error('Failed to initiate recharge');
       const initData = await initRes.json();
 
-      await new Promise(res => setTimeout(res, 1500));
-
-      const confirmRes = await fetch('/api/grabit-confirm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rechargeId: initData.recharge_id, cashfreeOrderId: initData.cashfree_order_id }),
-      });
-      if (!confirmRes.ok) throw new Error('Failed to confirm recharge');
-
-      const slabInfo = (WALLET_SLABS as readonly WalletSlab[]).find(s => s.amountPaise === selectedSlab);
-      setSuccessData({ slab: selectedSlab, bonus: slabInfo?.bonusPaise ?? 0 });
-      setShowSuccess(true);
+      // Hands the browser to Cashfree; the customer comes back to this page with the ids above.
+      sessionStorage.setItem(`grabbit_recharge_${initData.recharge_id}`, String(selectedSlab));
+      const err = await launchCashfreeCheckout(
+        { env: initData.env, payment_session_id: initData.payment_session_id, cashfree_order_id: initData.cashfree_order_id },
+        `/${slug}/wallet/recharge?recharge=${initData.recharge_id}&cf=${initData.cashfree_order_id}`,
+        initData.recharge_id,
+      );
+      if (err) setPayError(err);
     } catch (err) {
       console.error(err);
+      setPayError('Could not start the payment. Please try again.');
     } finally {
       setProcessing(false);
     }
@@ -125,24 +155,35 @@ export default function RechargePage() {
 
         {/* Slabs */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20 }}>
-          {(WALLET_SLABS as readonly WalletSlab[]).map(slab => {
-            const selected = selectedSlab === slab.amountPaise;
+          {config && !config.enabled && (
+            <p style={{ color: 'var(--muted)', fontSize: 14 }}>This cafe is not taking wallet recharges right now.</p>
+          )}
+          {slabs.map(slab => {
+            const selected = selectedSlab === slab.amount_paise;
             return (
-              <motion.button key={slab.amountPaise} whileTap={{ scale: 0.98 }} onClick={() => setSelectedSlab(slab.amountPaise)}
+              <motion.button key={slab.amount_paise} whileTap={{ scale: 0.98 }} onClick={() => setSelectedSlab(slab.amount_paise)}
                 style={{ borderRadius: 'var(--r-lg)', padding: 20, border: `1.5px solid ${selected ? 'var(--primary)' : 'var(--hairline-strong)'}`, background: selected ? 'var(--primary-tint)' : 'var(--surface-card)', boxShadow: selected ? '0 4px 16px rgba(255,177,0,0.18)' : 'var(--shadow-card)', cursor: 'pointer', textAlign: 'left', transition: 'all .15s', width: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <span className="tabular" style={{ fontSize: 24, fontWeight: 700, color: 'var(--on-surface)' }}>{formatPaise(slab.amountPaise)}</span>
-                  <span style={{ background: 'var(--success-tint)', color: 'var(--success)', borderRadius: 'var(--r-pill)', padding: '4px 10px', fontSize: 12, fontWeight: 700 }}>+{formatPaise(slab.bonusPaise)} bonus</span>
+                  <span className="tabular" style={{ fontSize: 24, fontWeight: 700, color: 'var(--on-surface)' }}>{formatPaise(slab.amount_paise)}</span>
+                  {slab.bonus_paise > 0 && <span style={{ background: 'var(--success-tint)', color: 'var(--success)', borderRadius: 'var(--r-pill)', padding: '4px 10px', fontSize: 12, fontWeight: 700 }}>+{formatPaise(slab.bonus_paise)} bonus</span>}
                 </div>
-                <div className="t-caption" style={{ marginBottom: 4 }}>Total {formatPaise(slab.amountPaise + slab.bonusPaise)} credited</div>
-                <div style={{ fontSize: 11, color: 'var(--muted)' }}>Bonus usable on orders ₹500+ · Valid {slab.expiryDays} days</div>
+                <div className="t-caption" style={{ marginBottom: 4 }}>Total {formatPaise(slabTotalPaise(slab))} credited</div>
+                <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+                  {[
+                    config && config.min_order_paise > 0 ? `Use on orders of ${formatPaise(config.min_order_paise)}+` : null,
+                    slab.bonus_paise > 0 && config?.bonus_expiry_days ? `Bonus valid ${config.bonus_expiry_days} days` : null,
+                    'Works at this cafe only',
+                  ].filter(Boolean).join(' · ')}
+                </div>
               </motion.button>
             );
           })}
         </div>
 
-        {/* Referral code (collapsible) */}
-        <div style={{ marginBottom: 24 }}>
+        {payError && <p style={{ color: 'var(--error)', fontSize: 13, margin: '0 0 16px' }}>{payError}</p>}
+
+        {/* Referral code (collapsible), only when the cafe pays a referral bonus */}
+        {config && config.referral_bonus_paise > 0 && <div style={{ marginBottom: 24 }}>
           <button onClick={() => { setShowReferral(v => !v); setReferralStatus('idle'); }} style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: 14, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
             {showReferral ? 'Hide referral code ▲' : 'Have a referral code? ▼'}
           </button>
@@ -155,13 +196,13 @@ export default function RechargePage() {
                   <Button size="md" onClick={applyReferral}>Apply</Button>
                 </div>
                 <AnimatePresence mode="wait">
-                  {referralStatus === 'success' && <motion.p key="s" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ color: 'var(--success)', fontSize: 13, marginTop: 8 }}>✓ ₹50 bonus will be added!</motion.p>}
+                  {referralStatus === 'success' && <motion.p key="s" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ color: 'var(--success)', fontSize: 13, marginTop: 8 }}>✓ {formatPaise(config?.referral_bonus_paise ?? 0)} bonus will be added!</motion.p>}
                   {referralStatus === 'error' && <motion.p key="e" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ color: 'var(--error)', fontSize: 13, marginTop: 8 }}>Invalid or already used code</motion.p>}
                 </AnimatePresence>
               </motion.div>
             )}
           </AnimatePresence>
-        </div>
+        </div>}
       </div>
 
       {/* Fixed CTA */}
