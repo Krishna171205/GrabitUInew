@@ -1406,6 +1406,11 @@ export default function CartPage() {
       // Online: Cashfree order creation is non-fatal server-side (the order is
       // already placed) - a null session here means the online-payment step itself
       // is down, not that the whole order failed.
+      // Points or an offer covered the whole bill: the server settled it with no gateway.
+      if (data.payable != null && Number(data.payable) <= 0) {
+        router.push(orderUrl);
+        return;
+      }
       if (!data.cashfree && !data.razorpay) {
         throw new Error('Online payment is temporarily unavailable. Please try again in a moment.');
       }
