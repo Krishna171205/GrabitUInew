@@ -136,7 +136,14 @@ function LoginForm() {
 
   const digits = otp.padEnd(6).slice(0, 6).split('');
   const setDigit = (i: number, v: string) => {
-    const d = v.replace(/\D/g, '').slice(-1);
+    const all = v.replace(/\D/g, '');
+    // SMS autofill and paste drop the whole code into one box.
+    if (all.length >= 6) {
+      setOtp(all.slice(-6)); setOtpError(false); setError('');
+      boxes.current[5]?.focus();
+      return;
+    }
+    const d = all.slice(-1);
     const nextD = digits.map((c) => c.trim()).join('').padEnd(6).split('');
     nextD[i] = d || ' ';
     setOtp(nextD.join('').replace(/\s/g, '').slice(0, 6));
@@ -243,9 +250,9 @@ function LoginForm() {
                 <MS name="expand_more" size={18} color="#B0A392" />
               </div>
               <input
-                autoFocus type="tel" inputMode="numeric" placeholder="98765 43210"
+                autoFocus type="tel" inputMode="numeric" autoComplete="tel" placeholder="98765 43210"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').replace(/^(91|0)(?=\d{10})/, '').slice(0, 10))}
                 onKeyDown={(e) => e.key === 'Enter' && valid && sendOtp()}
                 style={{ flex: 1, minWidth: 0, height: 56, padding: '0 14px', border: 'none', outline: 'none', fontSize: 17, fontWeight: 700, letterSpacing: '.02em', color: 'var(--gb-text)', background: 'transparent', fontFamily: 'var(--gb-sans)' }}
               />
@@ -290,7 +297,7 @@ function LoginForm() {
                     value={d.trim()}
                     onChange={(e) => setDigit(i, e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Backspace' && !d.trim() && i > 0) boxes.current[i - 1]?.focus(); if (e.key === 'Enter' && otp.length === 6) verifyOtp(); }}
-                    inputMode="numeric" maxLength={1} autoComplete="one-time-code"
+                    inputMode="numeric" autoComplete="one-time-code"
                     style={{
                       flex: 1, minWidth: 0, height: 60, textAlign: 'center', fontSize: 24, fontWeight: 700, borderRadius: 14, outline: 'none', fontFamily: 'var(--gb-sans)',
                       border: `1.5px solid ${otpError ? 'var(--gb-danger)' : filled ? 'var(--gb-primary)' : '#E7DCCC'}`,
