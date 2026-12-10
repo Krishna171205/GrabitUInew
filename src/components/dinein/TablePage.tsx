@@ -89,7 +89,7 @@ function Stepper({ qty, name, onQty, h = 32 }: { qty: number; name: string; onQt
   );
 }
 
-function QuickBites({ items, skin, onAdd, qtyOf, onQty }: { items: Item[]; skin: string | undefined; onAdd: (i: Item) => void; qtyOf: (id: number) => number; onQty: (id: number, q: number) => void }) {
+function QuickBites({ items, skin, onAdd, qtyOf, onQty, browse }: { browse?: boolean; items: Item[]; skin: string | undefined; onAdd: (i: Item) => void; qtyOf: (id: number) => number; onQty: (id: number, q: number) => void }) {
   const rail = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = rail.current;
@@ -205,7 +205,7 @@ function QuickBites({ items, skin, onAdd, qtyOf, onQty }: { items: Item[]; skin:
             </div>
             {i.description && <p style={{ margin: '4px 0 0', fontSize: 12, lineHeight: '16px', color: 'var(--gb-muted)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{splitNutrition(i.description).text}</p>}
             <div style={{ marginTop: 6, fontSize: 14, fontWeight: 700 }}>{inr(i.price)}</div>
-            {qtyOf(i.id) > 0
+            {browse ? null : qtyOf(i.id) > 0
               ? <span style={{ display: 'inline-block', marginTop: 10 }}><Stepper qty={qtyOf(i.id)} name={i.name} onQty={(q) => onQty(i.id, q)} /></span>
               : <button type="button" onClick={() => onAdd(i)} aria-label={`Add ${i.name} to cart`} style={{ ...CHIP, marginTop: 10, borderRadius: 8, padding: '6px 14px', minHeight: 32, fontWeight: 600, fontSize: 12, lineHeight: '18px', fontFamily: 'inherit', cursor: 'pointer' }}>Add to cart</button>}
           </div>
@@ -240,14 +240,14 @@ function Book({ label, tilt, onClick }: { label: string; tilt: 'a' | 'b'; onClic
   );
 }
 
-function Card({ item, skin, qty, onAdd, onQty, onOpen }: { item: Item; skin: string | undefined; qty: number; onAdd: () => void; onQty: (q: number) => void; onOpen: () => void }) {
+function Card({ item, skin, qty, onAdd, onQty, onOpen, browse }: { browse?: boolean; item: Item; skin: string | undefined; qty: number; onAdd: () => void; onQty: (q: number) => void; onOpen: () => void }) {
   return (
     <div style={{ flex: 'none', width: 142, scrollSnapAlign: 'start' }}>
       <div style={{ position: 'relative', width: 142, height: 142, borderRadius: 24, overflow: 'hidden', background: '#EEE' }}>
-        <button type="button" onClick={onOpen} aria-label={`${item.name}, details`} style={{ position: 'absolute', inset: 0, border: 0, padding: 0, background: 'none', cursor: 'pointer' }}>
+        <button type="button" onClick={onOpen} disabled={browse} aria-label={`${item.name}, details`} style={{ position: 'absolute', inset: 0, border: 0, padding: 0, background: 'none', cursor: browse ? 'default' : 'pointer' }}>
           <Photo item={item} skin={skin} sizes="142px" />
         </button>
-        {qty > 0 ? (
+        {browse ? null : qty > 0 ? (
           <span style={{ position: 'absolute', right: 8, top: 8 }}><Stepper qty={qty} name={item.name} onQty={onQty} /></span>
         ) : (
           /* 32px visible, 44px hit area */
@@ -306,7 +306,8 @@ function Group({ title, opts }: { title: string; opts: Opt[] }) {
 }
 
 /** Full-screen menu for one top-level category: subcategory tabs, search, veg / non-veg / egg filters, list rows. */
-function MenuPage({ cafeName, avail, addons, categories, cat, setCat, qtyOf, onAdd, onQty, onOpen, onBack, skin }: {
+function MenuPage({ cafeName, avail, addons, categories, cat, setCat, qtyOf, onAdd, onQty, onOpen, onBack, skin, browse }: {
+  browse?: boolean;
   cafeName: string; avail: Item[]; addons: Item[]; categories: GrabbitMenuCategory[]; cat: GrabbitMenuCategory;
   setCat: (c: GrabbitMenuCategory) => void; qtyOf: (id: number) => number; onAdd: (i: Item) => void; onQty: (id: number, q: number) => void; onOpen: (i: Item) => void; onBack: () => void; skin: string | undefined;
 }) {
@@ -453,7 +454,7 @@ function MenuPage({ cafeName, avail, addons, categories, cat, setCat, qtyOf, onA
                 const desc = i.description ? splitNutrition(i.description).text : '';
                 return (
                   <div key={i.id} style={{ padding: '16px 0', borderBottom: '1px solid var(--gb-line)' }}>
-                    <button type="button" onClick={() => onOpen(i)} style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'none', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
+                    <button type="button" onClick={() => onOpen(i)} disabled={browse} style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'none', textAlign: 'left', cursor: browse ? 'default' : 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
                       {s.hero === i.id && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={menuImageSrc(i.image_url, skin)} alt={i.name} loading="lazy" style={{ display: 'block', width: '100%', height: 180, borderRadius: 20, objectFit: 'cover', background: '#EEE', marginBottom: 12 }} />
@@ -463,7 +464,7 @@ function MenuPage({ cafeName, avail, addons, categories, cat, setCat, qtyOf, onA
                     </button>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
                       <span style={{ fontSize: 14, fontWeight: 600 }}>{inr(i.price)}</span>
-                      {qty > 0 ? <Stepper qty={qty} name={i.name} onQty={(q) => onQty(i.id, q)} h={44} /> : (
+                      {browse ? null : qty > 0 ? <Stepper qty={qty} name={i.name} onQty={(q) => onQty(i.id, q)} h={44} /> : (
                         <button type="button" onClick={() => onAdd(i)} aria-label={`Add ${i.name}`} style={{ ...CHIP, padding: '8px 24px', minHeight: 44, borderRadius: 10, fontWeight: 600, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer' }}>Add</button>
                       )}
                     </div>
@@ -478,9 +479,11 @@ function MenuPage({ cafeName, avail, addons, categories, cat, setCat, qtyOf, onA
   );
 }
 
-export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp, table, tableCode, cartCount, qtyOf, onAdd, onQty, onOpen }: {
+export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp, table, tableCode, cartCount, qtyOf, onAdd, onQty, onOpen, browseOnly, onBack }: {
+  /** Browse-only cafes: the menu is for looking at. No add buttons, offers, stamp card or cart; a back arrow leads to the landing. */
+  browseOnly?: boolean; onBack?: () => void;
   slug: string; cafe: TableCafe; items: Item[]; offers: GrabbitOffer[]; isLoggedIn: boolean; stamp: StampStatus | null;
-  table: string; tableCode: string | null; cartCount: number; qtyOf: (id: number) => number; onAdd: (i: Item) => void; onQty: (id: number, q: number) => void; onOpen: (i: Item) => void;
+  table: string | null; tableCode: string | null; cartCount: number; qtyOf: (id: number) => number; onAdd: (i: Item) => void; onQty: (id: number, q: number) => void; onOpen: (i: Item) => void;
 }) {
   const skin = useSkin();
   const router = useRouter();
@@ -583,17 +586,22 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
       <div style={{ position: 'fixed', top: 0, left: 0, right: 0, margin: '0 auto', maxWidth: 480, zIndex: 20, height: 56, display: 'flex', alignItems: 'center', gap: 4, padding: '0 8px', background: '#fff', boxShadow: '0 6px 18px -12px rgba(0,0,0,.35)', transform: slim ? 'none' : 'translateY(-110%)', transition: 'transform .28s cubic-bezier(.2,.8,.2,1)', visibility: slim ? 'visible' : 'hidden' }}>
         <div style={{ minWidth: 0, paddingLeft: 8 }}>
           <b style={{ display: 'block', fontFamily: SERIF, fontWeight: 400, fontSize: 17, lineHeight: 1.15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cafe.name}</b>
-          <small style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted)' }}>Table {table}</small>
+          {table && <small style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted)' }}>Table {table}</small>}
         </div>
       </div>
 
       <div style={{ maxWidth: 480, margin: '0 auto', background: '#fff', minHeight: '100dvh', paddingBottom: 150, overflowX: 'clip' }}>
         <header ref={hero} style={{ position: 'relative', textAlign: 'center', padding: 'calc(10px + env(safe-area-inset-top)) 16px 16px', background: 'radial-gradient(120% 90% at 50% -10%,#CFE0FF 0%,#EAF2FF 45%,#fff 100%)' }}>
+          {onBack && (
+            <button type="button" onClick={onBack} aria-label="Back" style={{ position: 'absolute', left: 8, top: 'calc(8px + env(safe-area-inset-top))', width: 44, height: 44, border: 0, background: 'none', display: 'grid', placeItems: 'center', cursor: 'pointer', color: '#131316' }}>
+              {icon('M15 5l-7 7 7 7', 22, 2)}
+            </button>
+          )}
           <h1 style={{ fontFamily: SERIF, fontWeight: 400, fontSize: 30, lineHeight: 1.1, margin: '20px 0 0' }}>{cafe.name}</h1>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted)', marginTop: 6 }}>Table {table}</div>
+          {table && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gb-muted)', marginTop: 6 }}>Table {table}</div>}
         </header>
 
-        {first && (
+        {first && !browseOnly && (
           <button type="button" onClick={() => setSheet('offers')} aria-label="View available offers" style={{ display: 'flex', alignItems: 'center', gap: 12, width: 'calc(100% - 32px)', margin: '14px 16px 0', minHeight: 56, padding: '0 14px', borderRadius: 20, border: '1px solid #DCE6FA', background: 'linear-gradient(100deg,#EAF2FF 0%,#F4EEFF 100%)', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'inherit' }}>
             <span style={{ width: 28, height: 28, borderRadius: 9, background: '#fff', display: 'grid', placeItems: 'center', flex: 'none' }}><MS name="redeem" size={18} fill color="var(--gb-primary)" /></span>
             <span style={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
@@ -617,9 +625,9 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
           </button>
         )}
 
-        {stamp && <div style={{ marginTop: 14 }}><StampBlock stamp={stamp} slug={slug} /></div>}
+        {stamp && !browseOnly && <div style={{ marginTop: 14 }}><StampBlock stamp={stamp} slug={slug} /></div>}
 
-        {quick.length > 0 && (<><Label>Quick Bites</Label><QuickBites items={quick} skin={skin} onAdd={onAdd} qtyOf={qtyOf} onQty={onQty} /></>)}
+        {quick.length > 0 && (<><Label>Quick Bites</Label><QuickBites browse={browseOnly} items={quick} skin={skin} onAdd={onAdd} qtyOf={qtyOf} onQty={onQty} /></>)}
 
         {sections.length > 0 && (
           <>
@@ -637,7 +645,7 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
           <section key={s.key} id={`tp-sec-${n}`} aria-label={s.key} style={{ scrollMarginTop: 64 }}>
             <Label>{s.key}</Label>
             <div className="tp-row" style={{ display: 'flex', gap: 16, overflowX: 'auto', padding: '0 16px 4px', scrollSnapType: 'x proximity', scrollPaddingInline: 16, scrollbarWidth: 'none' }}>
-              {s.items.map((i) => <Card key={i.id} item={i} skin={skin} qty={qtyOf(i.id)} onAdd={() => onAdd(i)} onQty={(q) => onQty(i.id, q)} onOpen={() => onOpen(i)} />)}
+              {s.items.map((i) => <Card key={i.id} browse={browseOnly} item={i} skin={skin} qty={qtyOf(i.id)} onAdd={() => onAdd(i)} onQty={(q) => onQty(i.id, q)} onOpen={() => onOpen(i)} />)}
             </div>
           </section>
         ))}
@@ -646,21 +654,21 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
       </div>
 
       {menuCat && (
-        <MenuPage cafeName={cafe.name} avail={avail} addons={addonItems} categories={categories} cat={menuCat} setCat={setMenuCat} qtyOf={qtyOf} onAdd={onAdd} onQty={onQty} onOpen={onOpen} onBack={back} skin={skin} />
+        <MenuPage browse={browseOnly} cafeName={cafe.name} avail={avail} addons={addonItems} categories={categories} cat={menuCat} setCat={setMenuCat} qtyOf={qtyOf} onAdd={onAdd} onQty={onQty} onOpen={onOpen} onBack={back} skin={skin} />
       )}
 
       {sheet !== 'help' && sheet !== 'offers' && (
         <div className="tp-pill" style={{ position: 'fixed', left: 0, right: 0, margin: '0 auto', width: 'fit-content', bottom: 'calc(18px + env(safe-area-inset-bottom))', zIndex: 30, display: 'flex', alignItems: 'center', height: 58, borderRadius: 999, background: '#F1F1F2', boxShadow: '0 10px 26px -8px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.06)' }}>
           {/* Your order is always here, whichever page is open: a guest adding dishes on the menu page must still see the cart. */}
-          <Link href={cafePath('/cart')} style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 18px', height: '100%', minWidth: 44, fontWeight: 500, fontSize: 11, lineHeight: '14px', color: '#131316', textDecoration: 'none' }}>
-            <span style={{ position: 'relative', display: 'inline-flex' }}>
-              {icon(ICONS.bell, 22, 1.8)}
-              {cartCount > 0
-                ? <b style={{ position: 'absolute', right: -9, top: -7, minWidth: 16, height: 16, borderRadius: 8, padding: '0 4px', background: 'var(--gb-primary)', color: '#fff', fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{cartCount}</b>
-                : <i style={{ position: 'absolute', right: -3, top: -1, width: 7, height: 7, borderRadius: '50%', background: '#22C55E', border: '1.5px solid #F1F1F2' }} />}
-            </span>
-            Your order
-          </Link>
+          {!browseOnly && (          <Link href={cafePath('/cart')} style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 18px', height: '100%', minWidth: 44, fontWeight: 500, fontSize: 11, lineHeight: '14px', color: '#131316', textDecoration: 'none' }}>
+              <span style={{ position: 'relative', display: 'inline-flex' }}>
+                {icon(ICONS.bell, 22, 1.8)}
+                {cartCount > 0
+                  ? <b style={{ position: 'absolute', right: -9, top: -7, minWidth: 16, height: 16, borderRadius: 8, padding: '0 4px', background: 'var(--gb-primary)', color: '#fff', fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{cartCount}</b>
+                  : <i style={{ position: 'absolute', right: -3, top: -1, width: 7, height: 7, borderRadius: '50%', background: '#22C55E', border: '1.5px solid #F1F1F2' }} />}
+              </span>
+              Your order
+            </Link>)}
           {shortcuts.filter((o) => o.key !== 'wifi').map((o) => (
             <span key={o.key} style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
               <i style={{ width: 1, height: 26, background: 'rgba(0,0,0,.14)' }} />
@@ -681,14 +689,14 @@ export default function TablePage({ slug, cafe, items, offers, isLoggedIn, stamp
 
       {sheet === 'help' && (
         <Backdrop onClose={close} label="Table help">
-          <div style={{ marginBottom: 32 }}>
+          {!browseOnly && <div style={{ marginBottom: 32 }}>
             <h5 style={{ fontSize: 13, fontWeight: 500, letterSpacing: '.12em', color: '#545459', margin: '0 0 16px 2px' }}>YOUR TABLE</h5>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12 }}>
-              <Link href={cafePath('/cart')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '16px 8px', minHeight: 54, borderRadius: 999, background: '#EBEBEB', border: '1px solid var(--gb-line)', color: '#131316', fontWeight: 500, fontSize: 14, lineHeight: '20px', textDecoration: 'none' }}>
+              {!browseOnly && (              <Link href={cafePath('/cart')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '16px 8px', minHeight: 54, borderRadius: 999, background: '#EBEBEB', border: '1px solid var(--gb-line)', color: '#131316', fontWeight: 500, fontSize: 14, lineHeight: '20px', textDecoration: 'none' }}>
                 {icon(ICONS.bell)}Your order{cartCount > 0 ? ` (${cartCount})` : ''}
-              </Link>
+              </Link>)}
             </div>
-          </div>
+          </div>}
           <Group title="Assistance" opts={assist} />
           <p aria-live="polite" style={{ margin: note ? '-18px 4px 24px' : 0, fontSize: 12, color: 'var(--gb-muted)', lineHeight: 1.4 }}>{busy ? 'Sending…' : note}</p>
           <Group title={cafe.name} opts={cafeOpts} />

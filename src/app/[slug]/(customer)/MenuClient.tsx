@@ -38,6 +38,8 @@ import { CafeSoldBy } from '@/components/gb/CafeSoldBy';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import type { RealCafe } from '@/components/gb/cards';
 import TablePage from '@/components/dinein/TablePage';
+import DineInLanding, { type CafeHours } from '@/components/dinein/DineInLanding';
+import { isBrowseOnly } from '@/lib/browseOnly';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 /** The shared mascot illustration is portrait - cropping it with object-fit: cover lops
@@ -153,6 +155,14 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   // The cafe's stamp card + this customer's progress. Logged-in only (it is keyed by phone);
   // fails quiet, since a missing card is just an absent strip.
   const [stamp, setStamp] = useState<StampStatus | null>(null);
+  const [browseMenu, setBrowseMenu] = useState(false);
+  const [landed, setLanded] = useState(false); // the loading screen plays once, not again on the way back from the menu
+  useEffect(() => {
+    if (!browseMenu) return;
+    const onPop = () => setBrowseMenu(false);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [browseMenu]);
   useEffect(() => {
     if (!isLoggedIn || !cafe?.id) { setStamp(null); return; }
     fetch(`/api/proxy/grabit/loyalty/stamps?cafeId=${cafe.id}`)
@@ -242,7 +252,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   }
   const router = useRouter();
   // At a table the page has its own back handling (menu page layer, table home); never the Grabbit-wide home.
-  useBackTo(table ? null : '/home'); // browser back matches the hero back arrow
+  useBackTo(table || isBrowseOnly(slug) ? null : '/home'); // browser back matches the hero back arrow
 
   // Dine-in tag entry (/{slug}?t=<code>): remember the table for this session so cart/checkout become
   // dine-in (no pickup slot), and for the visit so every screen leads back here. A plain visit with no
@@ -724,6 +734,20 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
 
   // A guest sent to their table's link sees nothing (not the plain menu) for the moment the page takes to switch.
   if (bouncing && !table) return <div className="gb-app" style={{ minHeight: '100dvh', background: 'var(--gb-surface)' }} />;
+
+  // Browse-only cafe: its general NFC tag (no table) or any table link opens the landing, whose menu row opens the menu to look at (no cart, no ordering).
+  if (isBrowseOnly(slug)) {
+    const c = cafe as typeof cafe & { cover_url?: string | null };
+    return browseMenu ? (
+      <TablePage slug={slug} cafe={cafe} items={items} offers={[]} isLoggedIn={isLoggedIn} stamp={null} table={table} tableCode={tableCode} cartCount={0}
+        qtyOf={() => 0} onAdd={() => {}} onQty={() => {}} onOpen={() => {}} browseOnly onBack={() => window.history.back()} />
+    ) : (
+      <DineInLanding slug={slug} cafeName={cafe.name} logoUrl={cafe.logo_url} coverUrl={c.cover_url} bio={cafe.bio} brandColor={cafe.brand_color}
+        instagramHandle={cafe.instagram_handle} table={table} tableCode={tableCode} stamp={null} skipSplash={landed}
+        items={items} hours={(c as { hours?: CafeHours[] }).hours} address={cafe.address} lat={(c as { latitude?: number | null }).latitude} lng={(c as { longitude?: number | null }).longitude}
+        onMenu={() => { setLanded(true); window.history.pushState({ browseMenu: 1 }, ''); window.scrollTo(0, 0); setBrowseMenu(true); }} />
+    );
+  }
 
   if (table) {
     return (

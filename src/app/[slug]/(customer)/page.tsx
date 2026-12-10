@@ -6,6 +6,7 @@ import { MS } from '@/components/gb/kit';
 import { SITE_NAME, canonicalUrl, cafeSchema, breadcrumbList, safeJsonLd, type CafeSeoInput } from '@/lib/seo';
 import { apiJson, apiJsonOr, authHeader, ApiError } from '@/lib/api';
 import { menuCacheTag } from '@/lib/menuCache';
+import { isBrowseOnly } from '@/lib/browseOnly';
 import type { RealCafe } from '@/components/gb/cards';
 import type { GrabbitCafe, GrabbitMenuItem, GrabbitMenuAddon, GrabbitMenuVariation, GrabbitMenuOptionGroup } from '@gradient365/gradient-commons';
 
@@ -96,17 +97,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // those results on page one with no clicks while the snippet opened on a full street
   // address, so the title leads with the menu and the description answers it: how many
   // items, from what price, and its flagged bestsellers (or just a few items if none are).
-  const title = `${label}: Menu with Prices & Order Ahead`;
+  const browseOnly = isBrowseOnly(slug);
+  const title = browseOnly ? `${label}: Menu with Prices` : `${label}: Menu with Prices & Order Ahead`;
   // Add-ons are not what someone means by the menu: a water bottle made it "from ₹10".
   const live = items.filter((i) => i.is_available && i.category !== 'addons');
   const prices = live.map((i) => Number(i.price)).filter((p) => p > 0);
   const best = live.filter((i) => i.is_bestseller);
   const picks = (best.length ? best : live).slice(0, 3).map((i) => i.name);
   const city = cafe.city?.trim();
-  const description =
+  const description = (
     `${label}${city ? `, ${city}` : ''} menu with prices` +
     (live.length ? `: ${live.length} items${prices.length ? ` from ₹${Math.min(...prices)}` : ''}, ${best.length ? 'bestsellers' : 'including'} ${picks.join(', ')}. ` : '. ') +
-    `Order ahead on ${SITE_NAME}, pay with UPI or card, and pick up without queueing.`;
+    (browseOnly ? '' : `Order ahead on ${SITE_NAME}, pay with UPI or card, and pick up without queueing.`)).trim();
 
   return {
     title,
@@ -190,7 +192,7 @@ export default async function HomePage(
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       {/* The visible cafe name is not a heading element; this gives the page its H1. */}
-      <h1 className="sr-only">{cafe.name}: order ahead and pick up{cafe.city ? ` in ${cafe.city}` : ''}</h1>
+      <h1 className="sr-only">{cafe.name}: {isBrowseOnly(slug) ? 'menu' : 'order ahead and pick up'}{cafe.city ? ` in ${cafe.city}` : ''}</h1>
     <MenuClient
       slug={slug}
       cafeList={cafeList}

@@ -12,6 +12,8 @@ export const BRAND_HOSTS: Record<string, string> = {
   'order.nakedbowl.letsgrabbit.com': 'the-naked-bowl',
   'nakedbowl.letsgrabbit.com': 'the-naked-bowl',
   'nakedbowl.localhost': 'the-naked-bowl', // local testing only, unreachable in production
+  'ramyun.letsgrabbit.com': 'the-ramyun-house',
+  'ramyun.localhost': 'the-ramyun-house', // local testing only, unreachable in production
 };
 
 /** The cafe a request's Host header belongs to, ignoring any port, or null. */
