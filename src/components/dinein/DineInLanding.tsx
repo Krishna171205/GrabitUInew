@@ -103,9 +103,9 @@ export default function DineInLanding({ slug, cafeName, logoUrl, coverUrl, bio, 
   const rowStyle = { display: 'flex', alignItems: 'center', gap: 14, width: '100%', minHeight: 68, padding: '12px 16px', background: 'transparent', border: 0, textAlign: 'left' as const, textDecoration: 'none', cursor: 'pointer', fontFamily: 'inherit' };
 
   return (
-    <div className="gb-shell gb-tt-fade" style={{ background: '#F3F5F5', minHeight: '100dvh', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(20px + env(safe-area-inset-bottom))' }}>
+    <div className="gb-shell gb-tt-fade" style={{ background: '#F3F5F5', minHeight: '100dvh', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(12px + env(safe-area-inset-bottom))' }}>
       {/* Hero: the cafe's own photo, a slow push-in as the page opens, name and status sitting on it. */}
-      <header style={{ position: 'relative', height: 'min(58dvh, 440px)', minHeight: 320, flex: 'none', overflow: 'hidden', background: INK }}>
+      <header style={{ position: 'relative', flex: '1 0 auto', minHeight: 250, maxHeight: 440, overflow: 'hidden', background: INK }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {coverUrl && <img className="gb-tt-push" src={coverUrl} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
         <div aria-hidden style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(5,22,28,.35) 0%, rgba(5,22,28,0) 30%, color-mix(in srgb, ${accent} 12%, #05161C) 100%)`, opacity: 0.96 }} />
@@ -125,7 +125,7 @@ export default function DineInLanding({ slug, cafeName, logoUrl, coverUrl, bio, 
         </div>
       </header>
 
-      <main style={{ position: 'relative', marginTop: -28, borderRadius: '28px 28px 0 0', background: '#F3F5F5', padding: '20px 16px 0', display: 'grid', gap: 14, flex: 1, alignContent: 'start' }}>
+      <main style={{ position: 'relative', marginTop: -28, borderRadius: '28px 28px 0 0', background: '#F3F5F5', padding: '16px 16px 0', display: 'grid', gap: 10, flex: 1, alignContent: 'start' }}>
         {/* The one big action. */}
         <button type="button" onClick={onMenu} className="gb-press" style={{ position: 'relative', overflow: 'hidden', display: 'grid', gap: 6, width: '100%', textAlign: 'left', border: 0, borderRadius: 24, padding: '20px 20px 18px', cursor: 'pointer', fontFamily: 'inherit', color: onAccent, background: `linear-gradient(135deg, ${accent} 0%, color-mix(in srgb, ${accent} 80%, #000) 100%)`, boxShadow: `0 18px 32px -18px color-mix(in srgb, ${accent} 80%, #000)` }}>
           <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -149,6 +149,12 @@ export default function DineInLanding({ slug, cafeName, logoUrl, coverUrl, bio, 
 
         {(address || insta) && (
           <section aria-label="Visit" style={{ display: 'grid', gap: 12, padding: '4px 4px 0' }}>
+            {insta && (
+              <a href={`https://instagram.com/${encodeURIComponent(insta)}`} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, color: INK, fontSize: 13.5, fontWeight: 700, textDecoration: 'none', width: 'fit-content', justifySelf: 'center', minHeight: 44 }}>
+                <span style={{ color: '#C13584', display: 'grid' }}>{InstagramIcon}</span>
+                Follow @{insta}
+              </a>
+            )}
             {address && (
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
                 <MS name="location_on" size={20} fill color={INK} />
@@ -158,16 +164,10 @@ export default function DineInLanding({ slug, cafeName, logoUrl, coverUrl, bio, 
                 )}
               </div>
             )}
-            {insta && (
-              <a href={`https://instagram.com/${encodeURIComponent(insta)}`} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, color: INK, fontSize: 13.5, fontWeight: 700, textDecoration: 'none', width: 'fit-content', minHeight: 44 }}>
-                <span style={{ color: '#C13584', display: 'grid' }}>{InstagramIcon}</span>
-                Follow @{insta}
-              </a>
-            )}
           </section>
         )}
 
-        <small style={{ textAlign: 'center', fontSize: 12, color: '#7B8A91', fontWeight: 600, padding: '10px 0 4px' }}>Powered by <b style={{ color: INK }}>Grabbit</b></small>
+        <small style={{ textAlign: 'center', fontSize: 12, color: '#7B8A91', fontWeight: 600, padding: '4px 0 0' }}>Powered by <b style={{ color: INK }}>Grabbit</b></small>
       </main>
 
       {sheet === 'wifi' && wifi && <WifiSheet cafeName={cafeName} wifi={wifi} onClose={() => setSheet(null)} />}
