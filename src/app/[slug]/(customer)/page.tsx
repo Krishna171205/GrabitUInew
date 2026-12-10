@@ -7,6 +7,7 @@ import { SITE_NAME, canonicalUrl, cafeSchema, breadcrumbList, safeJsonLd, type C
 import { apiJson, apiJsonOr, authHeader, ApiError } from '@/lib/api';
 import { menuCacheTag } from '@/lib/menuCache';
 import { isBrowseOnly } from '@/lib/browseOnly';
+import { getBrowseCafe } from '@/lib/omegaCafe';
 import type { RealCafe } from '@/components/gb/cards';
 import type { GrabbitCafe, GrabbitMenuItem, GrabbitMenuAddon, GrabbitMenuVariation, GrabbitMenuOptionGroup } from '@gradient365/gradient-commons';
 
@@ -25,6 +26,13 @@ type CafeMenuResponse = {
 };
 
 async function getCafeMenu(slug: string): Promise<CafeMenuResponse> {
+  // Browse-only cafes run on Omega alone: their page comes from Omega, with no Grabbit listing behind it.
+  if (isBrowseOnly(slug)) {
+    const b = await getBrowseCafe(slug);
+    return b
+      ? { cafe: b.cafe as CafeMenuResponse['cafe'], items: b.items, addons: [], variations: [], option_groups: [] }
+      : { cafe: null, error: 'not_found', items: [], addons: [], variations: [], option_groups: [] };
+  }
   try {
     return await apiJson<CafeMenuResponse>(`/api/grabit/menu/${slug}`, { next: { revalidate: 300, tags: [menuCacheTag(slug)] } });
   } catch (e) {
@@ -157,6 +165,21 @@ export default async function HomePage(
           </Link>
         </div>
       </div>
+    );
+  }
+
+  if (isBrowseOnly(slug)) {
+    const b = await getBrowseCafe(slug); // same fetch as getCafeMenu, deduped
+    return (
+      <>
+        <h1 className="sr-only">{cafe.name}: menu{cafe.city ? ` in ${cafe.city}` : ''}</h1>
+        <MenuClient
+          slug={slug} cafeList={[]} cafe={cafe} items={items} addons={[]} variations={[]} optionGroups={[]}
+          customerName={null} topItems={[]} favorites={[]} offers={[]} isLoggedIn={false}
+          table={null} tableCode={null} tableLinkInvalid={false} initialQuery={null}
+          browse={{ reviewUrl: b?.reviewUrl ?? null, wifi: b?.wifi ?? null }}
+        />
+      </>
     );
   }
 

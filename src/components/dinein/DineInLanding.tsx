@@ -6,10 +6,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { MS } from '@/components/gb/kit';
 import { useCafePath } from '@/lib/skinContext';
-import { useCafeWifi } from '@/components/gb/WifiCard';
 import type { StampStatus } from '@/lib/loyalty';
 import type { GrabbitMenuItem } from '@gradient365/gradient-commons';
-import { FeedbackSheet, GoogleG, InstagramIcon, Logo, SHEET_CSS, StampBlock, WifiSheet, useGoogleReviewUrl } from './DineInParts';
+import { FeedbackSheet, GoogleG, InstagramIcon, Logo, SHEET_CSS, StampBlock, WifiSheet } from './DineInParts';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const SPLASH_MS = 1200;
@@ -57,17 +56,18 @@ function Splash({ cafeName, logoUrl, ring, accent }: { cafeName: string; logoUrl
 
 type Row = { key: string; title: string; sub: string; icon: ReactNode; tint: string; onClick?: () => void; href?: string; external?: boolean };
 
-export default function DineInLanding({ slug, cafeName, logoUrl, coverUrl, bio, brandColor, instagramHandle, table, tableCode, stamp, onMenu, skipSplash, items, hours, address, lat, lng }: {
+export default function DineInLanding({ slug, cafeName, logoUrl, coverUrl, bio, brandColor, instagramHandle, table, tableCode, stamp, onMenu, skipSplash, items, hours, address, lat, lng, reviewUrl, wifi }: {
   slug: string; cafeName: string; logoUrl?: string | null; coverUrl?: string | null; bio?: string | null; brandColor?: string | null;
   instagramHandle?: string | null; table?: string | null; tableCode: string | null; stamp?: StampStatus | null; onMenu: () => void; skipSplash?: boolean;
   items: GrabbitMenuItem[]; hours?: CafeHours[]; address?: string | null; lat?: number | null; lng?: number | null;
+  /** Google review link and Wi-Fi, from the cafe's own data; a row is hidden when its data is null. */
+  reviewUrl?: string | null; wifi?: { ssid: string; password: string | null } | null;
 }) {
   const accent = brandColor && HEX.test(brandColor) ? brandColor : '#0055D4';
   const onAccent = onColor(accent);
   const ring = brandColor && HEX.test(brandColor) ? brandColor : null;
   const cafePath = useCafePath(slug);
-  const wifi = useCafeWifi(slug);
-  const googleReviewUrl = useGoogleReviewUrl(slug);
+  const googleReviewUrl = reviewUrl;
   const [splash, setSplash] = useState(!skipSplash);
   const [sheet, setSheet] = useState<'wifi' | 'feedback' | null>(null);
   const insta = instagramHandle?.trim().replace(/^@/, '');
@@ -171,7 +171,7 @@ export default function DineInLanding({ slug, cafeName, logoUrl, coverUrl, bio, 
       </main>
 
       {sheet === 'wifi' && wifi && <WifiSheet cafeName={cafeName} wifi={wifi} onClose={() => setSheet(null)} />}
-      {sheet === 'feedback' && <FeedbackSheet slug={slug} cafeName={cafeName} logoUrl={logoUrl} ring={ring} tableCode={tableCode} onClose={() => setSheet(null)} />}
+      {sheet === 'feedback' && <FeedbackSheet endpoint={`/api/cafe-feedback/${encodeURIComponent(slug)}`} slug={slug} cafeName={cafeName} logoUrl={logoUrl} ring={ring} tableCode={tableCode} onClose={() => setSheet(null)} />}
 
       <style>{`${SHEET_CSS}
         @keyframes gb-tt-load { 0% { transform: translateX(-100%) } 100% { transform: translateX(250%) } }

@@ -111,7 +111,7 @@ export function WifiSheet({ cafeName, wifi, onClose }: { cafeName: string; wifi:
   );
 }
 
-export function FeedbackSheet({ slug, cafeName, logoUrl, ring, tableCode, onClose }: { slug: string; cafeName: string; logoUrl?: string | null; ring?: string | null; tableCode: string | null; onClose: () => void }) {
+export function FeedbackSheet({ slug, cafeName, logoUrl, ring, tableCode, onClose, endpoint }: { endpoint?: string; slug: string; cafeName: string; logoUrl?: string | null; ring?: string | null; tableCode: string | null; onClose: () => void }) {
   const [rating, setRating] = useState(0);
   const [text, setText] = useState('');
   const [state, setState] = useState<'edit' | 'sending' | 'error'>('edit');
@@ -120,10 +120,10 @@ export function FeedbackSheet({ slug, cafeName, logoUrl, ring, tableCode, onClos
   async function send() {
     setState('sending');
     try {
-      const r = await fetch(`/api/proxy/grabit/cafes/${encodeURIComponent(slug)}/table-feedback`, {
+      const r = await fetch(endpoint ?? `/api/proxy/grabit/cafes/${encodeURIComponent(slug)}/table-feedback`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rating, comment: text.trim() || null, table_code: tableCode }),
+        body: JSON.stringify({ rating, comment: text.trim() || null, ...(endpoint ? {} : { table_code: tableCode }) }),
       });
       if (!r.ok) throw new Error(String(r.status));
       setSent(true);

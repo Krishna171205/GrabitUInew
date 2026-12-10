@@ -113,6 +113,8 @@ interface Props {
   initialQuery?: string | null;
   initialAcceptingOrders?: boolean;
   initialReopensAt?: string | null;
+  /** Browse-only cafes (Omega-fed): Google review link and Wi-Fi, which the Grabbit hooks cannot supply for them. */
+  browse?: { reviewUrl: string | null; wifi: { ssid: string; password: string | null } | null };
 }
 
 function TagBadges({ item }: { item: { allergens?: string[]; dietary?: string[] } }) {
@@ -129,7 +131,7 @@ function TagBadges({ item }: { item: { allergens?: string[]; dietary?: string[] 
   );
 }
 
-export default function MenuClient({ slug, cafeList, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, tableCode = null, tableLinkInvalid = false, initialQuery = null, initialAcceptingOrders, initialReopensAt = null }: Props) {
+export default function MenuClient({ slug, cafeList, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, tableCode = null, tableLinkInvalid = false, initialQuery = null, initialAcceptingOrders, initialReopensAt = null, browse }: Props) {
   const skin = useSkin();
   const cafePath = useCafePath(slug);
   // On the cafe's own address there is no Grabbit home to go back to (/home redirects to the cafe
@@ -744,7 +746,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     ) : (
       <DineInLanding slug={slug} cafeName={cafe.name} logoUrl={cafe.logo_url} coverUrl={c.cover_url} bio={cafe.bio} brandColor={cafe.brand_color}
         instagramHandle={cafe.instagram_handle} table={table} tableCode={tableCode} stamp={null} skipSplash={landed}
-        items={items} hours={(c as { hours?: CafeHours[] }).hours} address={cafe.address} lat={(c as { latitude?: number | null }).latitude} lng={(c as { longitude?: number | null }).longitude}
+        reviewUrl={browse?.reviewUrl} wifi={browse?.wifi} items={items} hours={(c as { hours?: CafeHours[] }).hours} address={cafe.address} lat={(c as { latitude?: number | null }).latitude} lng={(c as { longitude?: number | null }).longitude}
         onMenu={() => { setLanded(true); window.history.pushState({ browseMenu: 1 }, ''); window.scrollTo(0, 0); setBrowseMenu(true); }} />
     );
   }
