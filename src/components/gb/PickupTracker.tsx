@@ -27,6 +27,22 @@ function stageOf(status: GrabbitOrderWithItems['status']): Stage {
   return 0;
 }
 
+/**
+ * Whether to offer paying on the phone: only when the cafe's plan includes it. Hidden until
+ * the answer is in; shown if it cannot be had, as the server refuses what it must anyway.
+ */
+function usePayAtTableOffered(slug: string | undefined, owes: boolean): boolean {
+  const [offered, setOffered] = useState(false);
+  useEffect(() => {
+    if (!slug || !owes) return;
+    fetch(`/api/proxy/grabit/menu/${encodeURIComponent(slug)}`)
+      .then(r => r.json())
+      .then(d => setOffered(d?.cafe?.pay_at_table_enabled !== false))
+      .catch(() => setOffered(true));
+  }, [slug, owes]);
+  return owes && offered;
+}
+
 /** Whole minutes until `iso`, re-read every 30s so the countdown moves while the page is open. */
 function useMinutesUntil(iso: string | null): number | null {
   const [now, setNow] = useState(() => Date.now());
@@ -77,7 +93,8 @@ export function PickupTracker({ order, cafeName, cafeLogo, cafeSub, invoiceCafe,
   const tableHome = useTableHome(slug);
   // Same render-time localStorage read as the page's tableForOrder: this screen renders after the order loads.
   const tableCode = isDineIn ? tableCodeForOrder(order.public_code ?? order.id) : null;
-  const payAtTable = isDineIn && order.payment_method === 'counter' && order.payment_status !== 'paid' && !!token;
+  const owesAtTable = isDineIn && order.payment_method === 'counter' && order.payment_status !== 'paid' && !!token;
+  const payAtTable = usePayAtTableOffered(slug, owesAtTable);
   const [receiptOpen, setReceiptOpen] = useState(!!openReviewOnLoad);
   const stage = stageOf(order.status);
   const ready = stage === 2;
