@@ -593,7 +593,18 @@ export default function CartPage() {
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   const [showLoginSheet, setShowLoginSheet] = useState(false); // outlet addresses sign in on this page
   const [onOutlet, setOnOutlet] = useState(false);
-  useEffect(() => setOnOutlet(isOutletHost(window.location.host)), []);
+  // Outlets have plain seating, no numbered tables: "Dine In" there is a choice told to the cafe in the
+  // order note. The order itself stays a pickup one, as the API takes dine_in only with a table's code.
+  const [eatHere, setEatHere] = useState(false);
+  useEffect(() => {
+    const outlet = isOutletHost(window.location.host);
+    setOnOutlet(outlet);
+    setEatHere(outlet && sessionStorage.getItem('grabbit_eat_here') === '1');
+  }, []);
+  function chooseEatHere(yes: boolean) {
+    setEatHere(yes);
+    sessionStorage.setItem('grabbit_eat_here', yes ? '1' : '');
+  }
   const [showOfflineModal, setShowOfflineModal] = useState(false);
   // Only known when the pre-flight status check below catches it - the order-creation
   // CAFE_OFFLINE path (further down) has no timer info to offer, so this stays null there.
@@ -1314,7 +1325,9 @@ export default function CartPage() {
                   },
                 }
               : { pickup_slot: selectedSlot }),
-          ...(notes ? { notes } : {}),
+          ...(eatHere && !delivering && !dineInTable
+            ? { notes: `Dine in. ${notes}`.trim().slice(0, 200) }
+            : notes ? { notes } : {}),
           payment_method: paymentMethod === 'wallet' ? 'online' : (paymentMethod ?? 'online'),
           // The wallet pays the whole order; the server re-checks every rule and the balance.
           ...(paymentMethod === 'wallet' ? { use_wallet: true } : {}),
@@ -1487,13 +1500,17 @@ export default function CartPage() {
   const modeSwitch = (deliveryEnabled || dineInEnabled) && (!dineInTable || dineInEnabled) && (
     <div style={{ margin: onOutlet ? '0 0 0 auto' : '14px 16px 0', flex: 'none', display: 'flex', gap: 3, background: 'var(--gb-surface)', border: '1px solid var(--gb-line-2)', borderRadius: onOutlet ? 999 : 13, padding: 3 }}>
       {([...(onOutlet ? [] : ['pickup']), ...(dineInEnabled ? ['dine_in'] : []), ...(onOutlet ? ['pickup'] : []), ...(deliveryEnabled ? ['delivery'] : [])] as Array<'pickup' | 'delivery' | 'dine_in'>).map((m) => {
-        const active = dineInTable ? m === 'dine_in' : m === mode;
+        const active = dineInTable ? m === 'dine_in' : eatHere ? m === 'dine_in' : m === mode;
         return (
           <button
             key={m}
             type="button"
             aria-pressed={active}
             onClick={() => {
+              if (onOutlet && !dineInTable) {
+                chooseEatHere(m === 'dine_in');
+                if (m === 'dine_in') { setMode('pickup'); return; }
+              }
               if (m === 'dine_in') {
                 // The table comes from the tag on it, not a number the guest picks: send them to scan.
                 if (!dineInTable) router.push(cafePath(`/table`));
@@ -1548,7 +1565,7 @@ export default function CartPage() {
           <button onClick={() => router.push(menuPath())} aria-label="Back" style={{ flex: 'none', width: 34, height: 34, borderRadius: '50%', border: '1px solid #EEE5D8', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><MS name="arrow_back" size={19} color="var(--gb-ink)" /></button>
           <div style={{ minWidth: 0 }}>
             <div className="gb-serif" style={{ fontSize: 17.5, fontWeight: 500, lineHeight: 1.1 }}>{cafeName}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 2 }}>{items.length} item{items.length > 1 ? 's' : ''} · {dineInTable ? 'Dine-in' : delivering ? 'Delivery' : 'Pickup'}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 2 }}>{items.length} item{items.length > 1 ? 's' : ''} · {dineInTable || eatHere ? 'Dine-in' : delivering ? 'Delivery' : 'Pickup'}</div>
           </div>
           {onOutlet && modeSwitch}
         </div>
@@ -1784,7 +1801,7 @@ export default function CartPage() {
       <div ref={slotRef} className={`gb-cart-card${shakeSlot ? ' gb-shake' : ''}`} style={{ margin: '22px 16px 0', background: '#fff', border: `1px solid ${shakeSlot ? 'var(--gb-primary)' : 'var(--gb-line-2)'}`, borderRadius: 20, padding: 18, boxShadow: '0 12px 26px -20px rgba(15,23,42,.4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <MS name="schedule" size={20} fill color="var(--gb-primary)" />
-          <div className="gb-serif" style={{ fontSize: 18, fontWeight: 500, flex: 1 }}>Pickup time</div>
+          <div className="gb-serif" style={{ fontSize: 18, fontWeight: 500, flex: 1 }}>{eatHere ? 'Ready by' : 'Pickup time'}</div>
           {bookableSlots.length > 0 && (
             showCustomTime ? (
               <button
@@ -2151,7 +2168,7 @@ export default function CartPage() {
         {showOutletRow && outlets.current && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 4px 8px', fontSize: 13, fontWeight: 600, color: 'var(--gb-text)' }}>
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              Pickup from {outlets.current.brand_name ?? outlets.current.name}{outlets.current.outlet_area ? ` · ${outlets.current.outlet_area}` : ''}
+              {eatHere ? 'Dine in at' : 'Pickup from'} {outlets.current.brand_name ?? outlets.current.name}{outlets.current.outlet_area ? ` · ${outlets.current.outlet_area}` : ''}
             </span>
             <button type="button" onClick={outlets.openSheet} style={{ background: 'none', border: 'none', color: '#0055D4', fontWeight: 800, fontSize: 13, cursor: 'pointer', flex: 'none' }}>Change</button>
           </div>
