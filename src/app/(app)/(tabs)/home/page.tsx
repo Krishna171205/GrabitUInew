@@ -5,6 +5,7 @@ import { ItemCard, CategoryCircle, type RealCafe } from '@/components/gb/cards';
 import { CafesNearYou } from '@/components/gb/CafesNearYou';
 import { POPULAR, CATEGORIES } from '@/components/gb/data';
 import { apiJsonOr, authHeader } from '@/lib/api';
+import { fetchCafesOrMock } from '@/lib/cafeFetch';
 import HomeHero from '@/components/home/HomeHero';
 
 // ponytail: feature flag, re-enable when ready
@@ -17,22 +18,9 @@ export const metadata: Metadata = { robots: { index: false, follow: true } };
 
 interface Me { name: string | null; phone: string | null; avatar_url: string | null; }
 
-async function getCafeStatus(slug: string): Promise<{ acceptingOrders: boolean; reopensAt: string | null } | undefined> {
-  const d = await apiJsonOr<{ acceptingOrders?: boolean; reopensAt?: string | null } | null>(
-    `/api/grabit/cafes/${slug}/status`, null, { cache: 'no-store' });
-  if (!d) return undefined;
-  return { acceptingOrders: d.acceptingOrders !== false, reopensAt: d.reopensAt ?? null };
-}
-
-// Real, live cafés — honest data, no fabricated marketplace stats.
+// Real, live cafés — falls back to local mock catalog when backend is unconfigured/offline.
 async function getCafes(): Promise<RealCafe[]> {
-  try {
-    const cafes = await apiJsonOr<RealCafe[]>('/api/grabit/cafes', [], { next: { revalidate: 300 } });
-    // Status is fetched fresh per cafe (not cached with the list) so the "Open now"/"Closed"
-    // badge and colour render correct on first paint, no client-side flash after mount.
-    const statuses = await Promise.all(cafes.map((c) => getCafeStatus(c.slug)));
-    return cafes.map((c, i) => ({ ...c, acceptingOrders: statuses[i]?.acceptingOrders, reopensAt: statuses[i]?.reopensAt ?? null }));
-  } catch { return []; }
+  return fetchCafesOrMock(true);
 }
 
 async function getMe(token: string): Promise<Me | null> {

@@ -8,6 +8,8 @@ import { apiJson, apiJsonOr, authHeader, ApiError } from '@/lib/api';
 import { menuCacheTag } from '@/lib/menuCache';
 import { isBrowseOnly } from '@/lib/browseOnly';
 import { getBrowseCafe } from '@/lib/omegaCafe';
+import { fetchCafesOrMock } from '@/lib/cafeFetch';
+import { MOCKS_ALLOWED } from '@/lib/mockMode';
 import type { RealCafe } from '@/components/gb/cards';
 import type { GrabbitCafe, GrabbitMenuItem, GrabbitMenuAddon, GrabbitMenuVariation, GrabbitMenuOptionGroup } from '@gradient365/gradient-commons';
 
@@ -40,7 +42,20 @@ async function getCafeMenu(slug: string): Promise<CafeMenuResponse> {
     // API unreachable) is a server problem, not a missing cafe. The empty state needs to
     // tell those two apart so "try again" only shows when trying again could help.
     // ApiError carries the status for exactly this, and uses 0 when no response arrived.
+    // In development (never in production, see mockMode) the mock catalog stands in.
     const notFound = e instanceof ApiError && e.status === 404;
+    if (!notFound && MOCKS_ALLOWED) {
+      const mock = (await import('@/lib/mockCafes')).getMockCafeMenu(slug);
+      if (mock) {
+        return {
+          cafe: mock.cafe as CafeMenuResponse['cafe'],
+          items: mock.items,
+          addons: mock.addons,
+          variations: mock.variations,
+          option_groups: mock.option_groups,
+        };
+      }
+    }
     return { cafe: null, error: notFound ? 'not_found' : 'server_error', items: [], addons: [], variations: [], option_groups: [] };
   }
 }
@@ -48,6 +63,7 @@ async function getCafeMenu(slug: string): Promise<CafeMenuResponse> {
 // Fetched fresh (not cached with the menu) so the page renders open/closed correct on
 // first paint — no client-side flip after mount.
 async function getCafeStatus(slug: string): Promise<{ acceptingOrders: boolean; reopensAt: string | null } | undefined> {
+  if (!process.env.NEXT_PUBLIC_API_URL) return MOCKS_ALLOWED ? { acceptingOrders: true, reopensAt: null } : undefined;
   const d = await apiJsonOr<{ acceptingOrders?: boolean; reopensAt?: string | null } | null>(
     `/api/grabit/cafes/${slug}/status`, null, { cache: 'no-store' });
   if (!d) return undefined;
@@ -61,6 +77,7 @@ async function getCafeStatus(slug: string): Promise<{ acceptingOrders: boolean; 
 // incentive to sign up), since the server independently re-checks eligibility at
 // checkout regardless of what this listing showed (see OfferService.listActiveForSlug).
 async function getOffers(slug: string, token: string | null) {
+  if (!process.env.NEXT_PUBLIC_API_URL) return MOCKS_ALLOWED ? (await import('@/lib/mockCafes')).getMockOffers(slug) : [];
   return apiJsonOr(`/api/grabit/offers/${slug}`, [], {
     headers: authHeader(token ?? undefined),
     cache: 'no-store',
@@ -97,7 +114,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
   // Same fetch the page body makes, so Next dedupes it. Adds the neighbourhood to the title
   // ("The Raydee Cafe at DTU") unless the name already says it ("CookiePookie - Ashok Vihar").
-  const list = await apiJsonOr<RealCafe[]>('/api/grabit/cafes', [], { next: { revalidate: 300 } });
+  const list = await fetchCafesOrMock(false);
   const area = list.find((c) => c.slug === slug)?.outlet_area?.trim();
   const named = area && cafe.name.toLowerCase().includes(area.toLowerCase());
   const label = `${cafe.name}${area && !named ? `, ${area}` : ''}`;
@@ -197,7 +214,7 @@ export default async function HomePage(
       ? Promise.all([getCustomerProfile(token), getTopItems(cafe.id, token), getFavorites(cafe.id, token), getCafeStatus(slug)])
       : Promise.all([{ name: null, isProfileComplete: false }, [], [], getCafeStatus(slug)]),
     getOffers(slug, token),
-    apiJsonOr<RealCafe[]>('/api/grabit/cafes', [], { next: { revalidate: 300 } }),
+    fetchCafesOrMock(false),
   ]);
 
   const jsonLd = [

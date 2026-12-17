@@ -21,9 +21,27 @@ export function RegisterServiceWorker() {
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
 
+    // Never register or reload from a dev SW: in `next dev`, sw.js caches /_next/static/*
+    // (including layout.css and chunks) and triggers controllerchange reloads right after load.
+    if (process.env.NODE_ENV !== 'production') {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        for (const r of regs) r.unregister().catch(() => {});
+      }).catch(() => {});
+      if ('caches' in window) {
+        caches.keys().then((keys) => {
+          for (const k of keys) if (k.startsWith('grabbit-')) caches.delete(k).catch(() => {});
+        }).catch(() => {});
+      }
+      return;
+    }
+
     let cancelled = false;
     let reloaded = false;
     let cleanup: (() => void) | undefined;
+    // A page that loaded with no worker at all came straight from the network, so it already runs the
+    // current build. The first worker claiming it (sw.js calls clients.claim()) is not an update, and a
+    // reload then would only restart the page a second after a guest opened it.
+    let controlled = !!navigator.serviceWorker.controller;
 
     // updateViaCache: 'none' - belt and braces alongside sw.js's own Cache-Control:
     // no-cache, so nothing between here and the origin can hand back a stale copy
@@ -63,6 +81,10 @@ export function RegisterServiceWorker() {
     // flow, where the reload would otherwise cost the customer an order or a
     // payment already in flight.
     const onControllerChange = () => {
+      if (!controlled) {
+        controlled = true;
+        return;
+      }
       if (reloaded) return;
       if (NEVER_RELOAD.test(window.location.pathname)) return;
       reloaded = true;

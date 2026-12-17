@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { figtree, muktaStack, anton, caveat, archivo, instrumentSans } from '@/fonts/google';
+import { clashDisplay, generalSans } from '@/fonts/fontshare';
 import './globals.css';
 import { SeoScripts } from '@/components/SEOScripts';
 import { Analytics } from '@/components/Analytics';
@@ -108,7 +109,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" style={{ '--font-deva': muktaStack } as React.CSSProperties} className={`scroll-smooth ${figtree.variable} ${satoshi.variable} ${anton.variable} ${caveat.variable} ${archivo.variable} ${instrumentSans.variable}`}>
+    <html lang="en" style={{ '--font-deva': muktaStack } as React.CSSProperties} className={`scroll-smooth ${figtree.variable} ${satoshi.variable} ${anton.variable} ${caveat.variable} ${archivo.variable} ${instrumentSans.variable} ${clashDisplay.variable} ${generalSans.variable}`}>
       <head>
         {/* Preconnect to Google Fonts for faster font loading */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -135,7 +136,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <MS name="..."> (or icon-string data field feeding one) is introduced. */}
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400,0..1,0&icon_names=ac_unit,account_balance_wallet,account_circle,add,add_location_alt,apps,arrow_back,arrow_forward,attach_file,auto_awesome,autorenew,bar_chart,battery_full,bolt,bookmark,call,campaign,cancel,celebration,chat,chat_bubble,change_history,check,check_circle,chevron_left,chevron_right,close,coffee,cookie,credit_card,dark_mode,delete,delivery_dining,description,directions,done,download,edit,edit_note,error,event_seat,expand_less,expand_more,explore,favorite,favorite_border,feedback,graphic_eq,grid_view,group,help,home,hourglass_empty,hourglass_top,info,inventory_2,local_cafe,local_fire_department,local_offer,location_on,lock,login,logout,mail,menu,mic,mic_off,more_vert,my_location,near_me,open_in_full,north,notifications,person,person_off,photo_camera,print,qr_code,radio_button_checked,radio_button_unchecked,receipt_long,redeem,remove,replay,restaurant,restaurant_menu,room_service,schedule,search,search_off,settings,share,shopping_bag,shopping_cart,signal_cellular_4_bar,sort,sort_by_alpha,south,sports_esports,sports_motorsports,star,storefront,table_bar,table_restaurant,translate,trending_down,trending_up,tune,upload_file,view_agenda,view_stream,warning,water_drop,wifi,wifi_off,work,workspace_premium&display=block"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400,0..1,0&icon_names=ac_unit,account_balance_wallet,account_circle,add,add_location_alt,apps,arrow_back,arrow_forward,arrow_outward,attach_file,auto_awesome,autorenew,bar_chart,battery_full,bolt,bookmark,call,campaign,cancel,celebration,chat,chat_bubble,change_history,check,check_circle,chevron_left,chevron_right,close,coffee,content_copy,cookie,credit_card,dark_mode,delete,delivery_dining,description,directions,done,download,edit,edit_note,error,event_seat,expand_less,expand_more,explore,favorite,favorite_border,feedback,graphic_eq,grid_view,group,help,home,hourglass_empty,hourglass_top,info,inventory_2,local_cafe,local_fire_department,local_offer,location_on,lock,login,logout,mail,menu,mic,mic_off,more_vert,my_location,near_me,open_in_full,north,notifications,person,person_off,photo_camera,print,qr_code,radio_button_checked,radio_button_unchecked,receipt_long,redeem,remove,replay,restaurant,restaurant_menu,room_service,schedule,search,search_off,settings,share,shopping_bag,shopping_cart,signal_cellular_4_bar,sort,sort_by_alpha,south,sports_esports,sports_motorsports,star,storefront,table_bar,table_restaurant,translate,trending_down,trending_up,tune,upload_file,view_agenda,view_stream,warning,water_drop,wifi,wifi_off,work,workspace_premium&display=block"
         />
         {/* JSON-LD structured data: Organization + Website */}
         <SeoScripts names={['organization', 'website']} />

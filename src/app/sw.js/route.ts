@@ -9,6 +9,26 @@ import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 
 export function GET() {
+  if (process.env.NODE_ENV !== 'production') {
+    const devCleanup = `// dev cleanup worker
+self.addEventListener('install', () => { self.skipWaiting(); });
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k.startsWith('grabbit-')).map((k) => caches.delete(k)));
+    await self.registration.unregister();
+  })());
+});
+`;
+    return new NextResponse(devCleanup, {
+      headers: {
+        'Content-Type': 'application/javascript; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        'Service-Worker-Allowed': '/',
+      },
+    });
+  }
+
   const buildId = process.env.NEXT_PUBLIC_BUILD_ID ?? 'dev';
   const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? '';
   const body = `// build ${buildId}

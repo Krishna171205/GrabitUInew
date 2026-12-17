@@ -1,6 +1,6 @@
 export default function Loading() {
   return (
-    <div className="min-h-screen bg-surface animate-pulse">
+    <div className="gb-route-loading min-h-screen bg-surface animate-pulse">
       <div className="h-16 bg-surface border-b border-zinc-100" />
       <div className="h-48 bg-zinc-100 mx-4 mt-4 rounded-3xl" />
       <div className="px-4 mt-6 space-y-3">

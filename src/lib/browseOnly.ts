@@ -12,8 +12,15 @@ export type BrowseCafe = {
   brandColor: string;
   instagramHandle: string;
   bio?: string;
+  hours?: { day_of_week: number; opens: string; closes: string }[];
   wifi?: { ssid: string; password: string | null };
 };
+
+const DAILY_HOURS = [1, 2, 3, 4, 5, 6, 7].map((day_of_week) => ({
+  day_of_week,
+  opens: '12:00:00',
+  closes: '23:00:00',
+}));
 
 const BROWSE_ONLY: Record<string, BrowseCafe> = {
   'the-ramyun-house': {
@@ -21,8 +28,11 @@ const BROWSE_ONLY: Record<string, BrowseCafe> = {
     displayName: 'Ramyun House',
     logoUrl: '/cafes/the-ramyun-house-logo.jpg',
     coverUrl: '/cafes/the-ramyun-house-cover.jpg',
-    brandColor: '#E4572E',
+    brandColor: '#D83A1E',
     instagramHandle: 'ramyun.house.delhi',
+    hours: DAILY_HOURS,
+    // No Wi-Fi yet, so the Wi-Fi card says "Ask at the counter". To show the cafe's own network, add
+    // wifi: { ssid: '<network>', password: '<password>' } (password null for an open network).
   },
 };
 

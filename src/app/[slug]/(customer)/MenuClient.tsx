@@ -1,4 +1,5 @@
 'use client';
+import dynamic from 'next/dynamic';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -39,7 +40,12 @@ import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import type { RealCafe } from '@/components/gb/cards';
 import TablePage from '@/components/dinein/TablePage';
 import DineInLanding, { type CafeHours } from '@/components/dinein/DineInLanding';
+// Only a few cafes' pages use these (browse-only cafes, the District-style menu), so they're split out of
+// the bundle every other cafe page loads. Still rendered on the server.
+const RamyunExperience = dynamic(() => import('@/components/dinein/RamyunExperience'));
+const DistrictExperience = dynamic(() => import('@/components/dinein/DistrictExperience'));
 import { isBrowseOnly } from '@/lib/browseOnly';
+import { districtCafe } from '@/lib/districtMenu';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 /** The shared mascot illustration is portrait - cropping it with object-fit: cover lops
@@ -173,7 +179,13 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       .catch(() => setStamp(null));
   }, [isLoggedIn, cafe?.id]);
 
+  // Browse-only cafes (see browseOnly.ts) are fed by Omega and have no Grabbit listing, so this stream,
+  // the menu/offers refetch and the status checks below have nothing to talk to: skip them all. Left on,
+  // the stream errors, onerror refetches two 404s, and EventSource reconnects every few seconds.
+  const grabbitLive = !isBrowseOnly(slug);
+
   useEffect(() => {
+    if (!grabbitLive) return;
     const refetchMenu = () => {
       fetch(`/api/proxy/grabit/menu/${slug}`)
         .then(res => res.ok ? res.json() : null)
@@ -188,7 +200,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     stream.addEventListener('CAFE_CONFIG_CHANGED', refetchMenu);
     stream.onerror = refetchMenu;
     return () => stream.close();
-  }, [slug]);
+  }, [slug, grabbitLive]);
 
   // Omega's store-status toggle, on top of the scheduled hours below. Seeded server-side
   // (initialAcceptingOrders) so the page renders open/closed correct on first paint; only
@@ -196,12 +208,12 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   const [acceptingOrders, setAcceptingOrders] = useState(initialAcceptingOrders !== false);
   const [reopensAt, setReopensAt] = useState<string | null>(initialReopensAt);
   useEffect(() => {
-    if (initialAcceptingOrders !== undefined) return;
+    if (!grabbitLive || initialAcceptingOrders !== undefined) return;
     fetch(`/api/proxy/grabit/cafes/${slug}/status`)
       .then(res => res.ok ? res.json() : null)
       .then(d => { if (d) { setAcceptingOrders(d.acceptingOrders !== false); setReopensAt(d.reopensAt ?? null); } })
       .catch(() => {});
-  }, [slug, initialAcceptingOrders]);
+  }, [slug, initialAcceptingOrders, grabbitLive]);
 
   // A customer browsing this page while the cafe goes offline (or back online) had no
   // way to find out short of reloading. Unlike delivery/COD there's no event to listen
@@ -211,6 +223,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   // plus a refetch on refocus is the honest fix for a field with no push signal, same
   // shape as the order-tracking page's own poll backstop.
   useEffect(() => {
+    if (!grabbitLive) return;
     const refetchStatus = () => {
       fetch(`/api/proxy/grabit/cafes/${slug}/status`)
         .then(res => res.ok ? res.json() : null)
@@ -226,7 +239,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('pageshow', onVisible);
     };
-  }, [slug]);
+  }, [slug, grabbitLive]);
 
   async function toggleFavorite(menuItemId: number) {
     const wasFav = favIds.has(menuItemId);
@@ -254,7 +267,8 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   }
   const router = useRouter();
   // At a table the page has its own back handling (menu page layer, table home); never the Grabbit-wide home.
-  useBackTo(table || isBrowseOnly(slug) ? null : '/home'); // browser back matches the hero back arrow
+  // The District-style cafes (lib/districtMenu) step back through their own landing, menu and sheets.
+  useBackTo(table || isBrowseOnly(slug) || districtCafe(slug) ? null : '/home'); // browser back matches the hero back arrow
 
   // Dine-in tag entry (/{slug}?t=<code>): remember the table for this session so cart/checkout become
   // dine-in (no pickup slot), and for the visit so every screen leads back here. A plain visit with no
@@ -737,9 +751,27 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   // A guest sent to their table's link sees nothing (not the plain menu) for the moment the page takes to switch.
   if (bouncing && !table) return <div className="gb-app" style={{ minHeight: '100dvh', background: 'var(--gb-surface)' }} />;
 
-  // Browse-only cafe: its general NFC tag (no table) or any table link opens the landing, whose menu row opens the menu to look at (no cart, no ordering).
+  // Browse-only cafe: Ramyun House (ramyun.letsgrabbit.com) has its own landing and photo menu, which
+  // handle their own back-button steps; other browse-only cafes open DineInLanding + TablePage.
   if (isBrowseOnly(slug)) {
     const c = cafe as typeof cafe & { cover_url?: string | null };
+    if (slug === 'the-ramyun-house') {
+      return (
+        <RamyunExperience
+          slug={slug}
+          cafeName={cafe.name}
+          logoUrl={cafe.logo_url}
+          coverUrl={c.cover_url}
+          bio={cafe.bio}
+          instagramHandle={cafe.instagram_handle}
+          address={cafe.address}
+          hours={(c as { hours?: CafeHours[] }).hours}
+          wifi={browse?.wifi}
+          reviewUrl={browse?.reviewUrl}
+          items={items}
+        />
+      );
+    }
     return browseMenu ? (
       <TablePage slug={slug} cafe={cafe} items={items} offers={[]} isLoggedIn={isLoggedIn} stamp={null} table={table} tableCode={tableCode} cartCount={0}
         qtyOf={() => 0} onAdd={() => {}} onQty={() => {}} onOpen={() => {}} browseOnly onBack={() => window.history.back()} />
@@ -748,6 +780,66 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
         instagramHandle={cafe.instagram_handle} table={table} tableCode={tableCode} stamp={null} skipSplash={landed}
         reviewUrl={browse?.reviewUrl} wifi={browse?.wifi} items={items} hours={(c as { hours?: CafeHours[] }).hours} address={cafe.address} lat={(c as { latitude?: number | null }).latitude} lng={(c as { longitude?: number | null }).longitude}
         onMenu={() => { setLanded(true); window.history.pushState({ browseMenu: 1 }, ''); window.scrollTo(0, 0); setBrowseMenu(true); }} />
+    );
+  }
+
+  // Cookie Pookie: the Ramyun House landing, with its menu laid out like District's, ordering here.
+  const district = districtCafe(slug);
+  if (district) {
+    const plainAdd = (item: GrabbitMenuItem) =>
+      guardedAdd(item.id, () =>
+        addItem({ menu_item_id: item.id, name: item.name, price: item.price, quantity: 1, image_url: item.image_url, is_veg: item.is_veg, category: item.category }, slug),
+      );
+    return (
+      <>
+        {closedToast && (
+          <div role="status" className="gb-glass-ink" style={{ position: 'fixed', top: 'calc(16px + env(safe-area-inset-top))', left: 16, right: 16, maxWidth: 448, margin: '0 auto', zIndex: 95, borderRadius: 'var(--gb-r-sm)', padding: '13px 16px', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, boxShadow: 'var(--gb-shadow-bar)' }}>
+            <MS name="storefront" size={18} color="#fff" />
+            This cafe is closed now, please try again later
+          </div>
+        )}
+        <DistrictExperience
+          slug={slug}
+          cafe={cafe}
+          items={items}
+          offers={offers}
+          isLoggedIn={isLoggedIn}
+          table={table}
+          tableCode={tableCode}
+          config={district}
+          cart={{
+            count: cartCount,
+            href: cafePath('/cart'),
+            qtyOf,
+            // Going up is gated like any add; going down (or out) never is.
+            onQty: (id, q) => (q > qtyOf(id) ? guardedAdd(id, () => updateQty(plainLineKey(id), q)) : updateQty(plainLineKey(id), q)),
+            onAdd: plainAdd,
+            onAddWith: (item, selection) => {
+              if (!open) {
+                guardedAdd(item.id, () => {});
+                return false;
+              }
+              addItem({
+                menu_item_id: item.id,
+                name: item.name,
+                price: selection.variation ? selection.variation.price : item.price,
+                quantity: selection.quantity,
+                image_url: item.image_url,
+                is_veg: item.is_veg,
+                category: item.category,
+                addons: selection.addons,
+                variation: selection.variation ? { id: selection.variation.id, name: selection.variation.name } : undefined,
+                options: selection.options,
+                notes: selection.notes,
+              }, slug);
+              return true;
+            },
+            variationsFor,
+            groupsFor,
+            addonsFor,
+          }}
+        />
+      </>
     );
   }
 

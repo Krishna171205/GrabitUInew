@@ -3,6 +3,7 @@ import LandingNav from '@/components/landing/LandingNav';
 import LandingFooter from '@/components/landing/LandingFooter';
 import { type RealCafe } from '@/components/gb/cards';
 import { SITE_URL, canonicalUrl, cafeSchema, breadcrumbList, type CafeSeoInput } from '@/lib/seo';
+import { fetchCafesOrMock } from '@/lib/cafeFetch';
 import CafeListing from './CafeListing';
 
 export const metadata: Metadata = {
@@ -12,26 +13,10 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
+// The list only, no per-cafe status: that's fetched uncached and would make this page dynamic, where it
+// is cached and revalidated every 5 minutes.
 async function getCafes(): Promise<RealCafe[]> {
-  // Without this guard, a missing NEXT_PUBLIC_API_URL produces the malformed URL
-  // "undefined/api/grabit/cafes". A real absolute URL that never responds is bounded by
-  // the AbortSignal below - but Next's own fetch instrumentation for `next: {revalidate}`
-  // does not honor that signal for a malformed URL during `next build`'s static
-  // generation: the promise never settles at all, confirmed by reproducing it locally
-  // (fetch started, never resolved or rejected) against the exact env this repo's CI runs
-  // with, where the var is genuinely unset. Not relying on a signal here; not calling
-  // fetch at all is what actually bounds it.
-  if (!process.env.NEXT_PUBLIC_API_URL) return [];
-  try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/grabit/cafes`, {
-      next: { revalidate: 300 },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) return [];
-    return res.json();
-  } catch {
-    return [];
-  }
+  return fetchCafesOrMock(false);
 }
 
 export default async function CafesPage() {
