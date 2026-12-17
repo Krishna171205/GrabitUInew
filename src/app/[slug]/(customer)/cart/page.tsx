@@ -23,6 +23,8 @@ import { useOfferRotation, OFFER_SLIDE_MS } from '@/components/gb/useOfferRotati
 import { useBackTo } from '@/lib/useBackTo';
 import { menuImageSrc } from '@/lib/menu-image';
 import { useSkin, useCafePath } from '@/lib/skinContext';
+import { isOutletHost } from '@/lib/cafeSkin';
+import OutletLoginSheet from '@/components/dinein/OutletLoginSheet';
 import { AddressSheet } from '@/components/gb/AddressSheet';
 import { getPickedAddress, listAddresses, quoteDelivery, saveAddress, setPickedAddress, shortAddress, type DeliveryQuote, type DraftAddress } from '@/components/gb/delivery';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
@@ -589,6 +591,36 @@ export default function CartPage() {
   const [slotsData, setSlotsData] = useState<SlotsData | null>(null);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
+  const [showLoginSheet, setShowLoginSheet] = useState(false); // outlet addresses sign in on this page
+  const [onOutlet, setOnOutlet] = useState(false);
+  // "Complete your meal" turns by itself on outlet addresses, like Quick Bites on the menu: one card every
+  // 3.4s, waiting 7s after a touch. Still for anyone who asks for reduced motion.
+  const recRail = useRef<HTMLDivElement>(null);
+  const recPausedUntil = useRef(0);
+  const holdRecs = () => { recPausedUntil.current = Date.now() + 7000; };
+  useEffect(() => {
+    if (!onOutlet || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = window.setInterval(() => {
+      const el = recRail.current;
+      const card = el?.firstElementChild as HTMLElement | null;
+      if (!el || !card || document.hidden || Date.now() < recPausedUntil.current) return;
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+      el.scrollTo({ left: atEnd ? 0 : el.scrollLeft + card.offsetWidth + 10, behavior: 'smooth' });
+    }, 3400);
+    return () => window.clearInterval(t);
+  }, [onOutlet]);
+  // Outlets have plain seating, no numbered tables: "Dine In" there is a choice told to the cafe in the
+  // order note. The order itself stays a pickup one, as the API takes dine_in only with a table's code.
+  const [eatHere, setEatHere] = useState(false);
+  useEffect(() => {
+    const outlet = isOutletHost(window.location.host);
+    setOnOutlet(outlet);
+    setEatHere(outlet && sessionStorage.getItem('grabbit_eat_here') === '1');
+  }, []);
+  function chooseEatHere(yes: boolean) {
+    setEatHere(yes);
+    sessionStorage.setItem('grabbit_eat_here', yes ? '1' : '');
+  }
   const [showOfflineModal, setShowOfflineModal] = useState(false);
   // Only known when the pre-flight status check below catches it - the order-creation
   // CAFE_OFFLINE path (further down) has no timer info to offer, so this stays null there.
@@ -779,6 +811,17 @@ export default function CartPage() {
   }, [selectedSlot, prepMinutes, asapChosen, asapSlot?.slot_start]);
 
   const delivering = mode === 'delivery' && !dineInTable && deliveryEnabled;
+  // Eating in, there is no time to pick: take the earliest one. Not when the only times left are another
+  // day's (slotsData.label) or full - then the picker stays, so nobody is booked for later unawares.
+  const earliest = eatHere && !dineInTable && !delivering && !slotsData?.label && bookableSlots[0]?.available_count !== 0
+    ? bookableSlots[0]?.slot_start ?? null : null;
+  useEffect(() => {
+    if (!earliest) return;
+    setSelectedSlot(earliest);
+    setAsapChosen(true);
+    setShowCustomTime(false);
+    setCustomTimeIso(null);
+  }, [earliest]);
   // Cash on delivery means nothing at a table; pay-at-counter means nothing anywhere else.
   // And with the cafe's cash switch off, neither is on offer at all.
   useEffect(() => {
@@ -1247,7 +1290,11 @@ export default function CartPage() {
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
     setCheckingAuth(false);
-    if (!me) { setShowLoginPrompt(true); return; }
+    if (!me) {
+      if (isOutletHost(window.location.host)) setShowLoginSheet(true);
+      else setShowLoginPrompt(true);
+      return;
+    }
     setName(me.name ?? '');
     setPhone(me.phone ?? '');
     await createOrder();
@@ -1305,7 +1352,9 @@ export default function CartPage() {
                   },
                 }
               : { pickup_slot: selectedSlot }),
-          ...(notes ? { notes } : {}),
+          ...(eatHere && !delivering && !dineInTable
+            ? { notes: `Dine in. ${notes}`.trim().slice(0, 200) }
+            : notes ? { notes } : {}),
           payment_method: paymentMethod === 'wallet' ? 'online' : (paymentMethod ?? 'online'),
           // The wallet pays the whole order; the server re-checks every rule and the balance.
           ...(paymentMethod === 'wallet' ? { use_wallet: true } : {}),
@@ -1473,6 +1522,53 @@ export default function CartPage() {
     );
   }
 
+  // Pickup, delivery and dine in: each only when this cafe actually offers it. A table scanned from a
+  // QR counts as already being on Dine in. Outlet addresses carry it in the header, as two words.
+  const modeSwitch = (deliveryEnabled || dineInEnabled) && (!dineInTable || dineInEnabled) && (
+    <div style={{ margin: onOutlet ? '0 0 0 auto' : '14px 16px 0', flex: 'none', display: 'flex', gap: 3, background: 'var(--gb-surface)', border: '1px solid var(--gb-line-2)', borderRadius: onOutlet ? 999 : 13, padding: 3 }}>
+      {([...(onOutlet ? [] : ['pickup']), ...(dineInEnabled ? ['dine_in'] : []), ...(onOutlet ? ['pickup'] : []), ...(deliveryEnabled ? ['delivery'] : [])] as Array<'pickup' | 'delivery' | 'dine_in'>).map((m) => {
+        const active = dineInTable ? m === 'dine_in' : eatHere ? m === 'dine_in' : m === mode;
+        return (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={active}
+            onClick={() => {
+              if (onOutlet && !dineInTable) {
+                chooseEatHere(m === 'dine_in');
+                if (m === 'dine_in') { setMode('pickup'); return; }
+              }
+              if (m === 'dine_in') {
+                // The table comes from the tag on it, not a number the guest picks: send them to scan.
+                if (!dineInTable) router.push(cafePath(`/table`));
+                return;
+              }
+              if (dineInTable) {
+                storeDineInTable(null, null);
+                setTableVisit(null); // chose pickup: no longer a table visit
+                setDineInTable(null);
+              }
+              setMode(m);
+              // Choosing delivery with nothing to deliver to is a dead end: ask straight away.
+              if (m === 'delivery' && !address) setAddressSheetOpen(true);
+            }}
+            style={{
+              flex: onOutlet ? 'none' : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+              padding: onOutlet ? '8px 11px' : '9px 10px', borderRadius: onOutlet ? 999 : 10, border: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
+              background: active ? (onOutlet ? 'var(--gb-primary)' : '#fff') : 'transparent',
+              color: active ? (onOutlet ? '#fff' : 'var(--gb-text)') : '#8A7C6C',
+              boxShadow: active ? '0 1px 4px rgba(15,23,42,.15)' : 'none',
+              fontSize: onOutlet ? 12 : 13, fontWeight: 800,
+            }}
+          >
+            {!onOutlet && <MS name={m === 'pickup' ? 'storefront' : m === 'delivery' ? 'delivery_dining' : 'restaurant'} size={17} />}
+            {m === 'pickup' ? (onOutlet ? 'Take Away' : 'Pickup') : m === 'delivery' ? 'Delivery' : onOutlet ? 'Dine In' : 'Dine in'}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div className="gb-cart-root gb-wide-lg" style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: showOutletRow ? 214 : 170 }}>
       {showOfferPicker && (
@@ -1493,11 +1589,12 @@ export default function CartPage() {
         {/* The bar stays full-bleed; what is written on it lines up with the columns
             below, so the back arrow isn't stranded in the far corner of a wide screen. */}
         <div className="gb-cart-head" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button onClick={() => router.push(menuPath())} aria-label="Back" style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid #EEE5D8', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><MS name="arrow_back" size={19} color="var(--gb-ink)" /></button>
-          <div>
-            <div className="gb-serif" style={{ fontSize: 17.5, fontWeight: 500, lineHeight: 1 }}>{cafeName}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 2 }}>{items.length} item{items.length > 1 ? 's' : ''} · {dineInTable ? 'Dine-in' : delivering ? 'Delivery' : 'Pickup'}</div>
+          <button onClick={() => router.push(menuPath())} aria-label="Back" style={{ flex: 'none', width: 34, height: 34, borderRadius: '50%', border: '1px solid #EEE5D8', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><MS name="arrow_back" size={19} color="var(--gb-ink)" /></button>
+          <div style={{ minWidth: 0 }}>
+            <div className="gb-serif" style={{ fontSize: 17.5, fontWeight: 500, lineHeight: 1.1 }}>{cafeName}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 2 }}>{items.length} item{items.length > 1 ? 's' : ''} · {dineInTable || eatHere ? 'Dine-in' : delivering ? 'Delivery' : 'Pickup'}</div>
           </div>
+          {onOutlet && modeSwitch}
         </div>
       </div>
 
@@ -1658,46 +1755,7 @@ export default function CartPage() {
         )}
       </div>
 
-      {/* pickup, delivery and dine in: each only when this cafe actually offers it. A table
-          scanned from a QR counts as already being on Dine in. */}
-      {(deliveryEnabled || dineInEnabled) && (!dineInTable || dineInEnabled) && (
-        <div style={{ margin: '14px 16px 0', display: 'flex', gap: 3, background: 'var(--gb-surface)', border: '1px solid var(--gb-line-2)', borderRadius: 13, padding: 3 }}>
-          {(['pickup', ...(deliveryEnabled ? ['delivery'] : []), ...(dineInEnabled ? ['dine_in'] : [])] as Array<'pickup' | 'delivery' | 'dine_in'>).map((m) => {
-            const active = dineInTable ? m === 'dine_in' : m === mode;
-            return (
-              <button
-                key={m}
-                onClick={() => {
-                  if (m === 'dine_in') {
-                    // The table comes from the tag on it, not a number the guest picks: send them to scan.
-                    if (!dineInTable) router.push(cafePath(`/table`));
-                    return;
-                  }
-                  if (dineInTable) {
-                    storeDineInTable(null, null);
-                    setTableVisit(null); // chose pickup: no longer a table visit
-                    setDineInTable(null);
-                  }
-                  setMode(m);
-                  // Choosing delivery with nothing to deliver to is a dead end: ask straight away.
-                  if (m === 'delivery' && !address) setAddressSheetOpen(true);
-                }}
-                style={{
-                  flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                  padding: '9px 10px', borderRadius: 10, border: 'none', cursor: 'pointer',
-                  background: active ? '#fff' : 'transparent',
-                  color: active ? 'var(--gb-text)' : '#8A7C6C',
-                  boxShadow: active ? '0 1px 4px rgba(15,23,42,.15)' : 'none',
-                  fontSize: 13, fontWeight: 800,
-                }}
-              >
-                <MS name={m === 'pickup' ? 'storefront' : m === 'delivery' ? 'delivery_dining' : 'restaurant'} size={17} />
-                {m === 'pickup' ? 'Pickup' : m === 'delivery' ? 'Delivery' : 'Dine in'}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {!onOutlet && modeSwitch}
 
       {dineInTable ? (
         /* dine-in: table service, no pickup slot */
@@ -1765,12 +1823,12 @@ export default function CartPage() {
           </div>
         )}
       </div>
-      ) : (
+      ) : earliest ? null : (
       /* pickup slot */
       <div ref={slotRef} className={`gb-cart-card${shakeSlot ? ' gb-shake' : ''}`} style={{ margin: '22px 16px 0', background: '#fff', border: `1px solid ${shakeSlot ? 'var(--gb-primary)' : 'var(--gb-line-2)'}`, borderRadius: 20, padding: 18, boxShadow: '0 12px 26px -20px rgba(15,23,42,.4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <MS name="schedule" size={20} fill color="var(--gb-primary)" />
-          <div className="gb-serif" style={{ fontSize: 18, fontWeight: 500, flex: 1 }}>Pickup time</div>
+          <div className="gb-serif" style={{ fontSize: 18, fontWeight: 500, flex: 1 }}>{eatHere ? 'Ready by' : 'Pickup time'}</div>
           {bookableSlots.length > 0 && (
             showCustomTime ? (
               <button
@@ -1880,7 +1938,7 @@ export default function CartPage() {
               ))}
             </div>
           )}
-          <div className="gb-scroll" style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '0 14px 2px' }}>
+          <div ref={recRail} onPointerDown={holdRecs} onTouchMove={holdRecs} onWheel={holdRecs} className="gb-scroll" style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '0 14px 2px' }}>
             {shownRecs.map(r => (
               <div key={r.id} className="gb-rec-item" style={{ flex: 'none', width: 116, background: 'var(--gb-card)', border: '1px solid var(--gb-line-2)', borderRadius: 15, overflow: 'hidden', boxShadow: 'var(--gb-shadow-soft)' }}>
                 <div className="gb-rec-photo" style={{ position: 'relative', height: 84 }}>
@@ -2137,7 +2195,7 @@ export default function CartPage() {
         {showOutletRow && outlets.current && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 4px 8px', fontSize: 13, fontWeight: 600, color: 'var(--gb-text)' }}>
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              Pickup from {outlets.current.brand_name ?? outlets.current.name}{outlets.current.outlet_area ? ` · ${outlets.current.outlet_area}` : ''}
+              {eatHere ? 'Dine in at' : 'Pickup from'} {outlets.current.brand_name ?? outlets.current.name}{outlets.current.outlet_area ? ` · ${outlets.current.outlet_area}` : ''}
             </span>
             <button type="button" onClick={outlets.openSheet} style={{ background: 'none', border: 'none', color: '#0055D4', fontWeight: 800, fontSize: 13, cursor: 'pointer', flex: 'none' }}>Change</button>
           </div>
@@ -2172,6 +2230,11 @@ export default function CartPage() {
 
       </aside>
       </div>
+
+      {showLoginSheet && (
+        // Signed in: carry on with the order they just tapped.
+        <OutletLoginSheet onClose={() => setShowLoginSheet(false)} onDone={() => { setShowLoginSheet(false); placeOrder(); }} />
+      )}
 
       {showLoginPrompt && (
         <div
