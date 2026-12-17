@@ -18,7 +18,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { MS } from '@/components/gb/kit';
-import { GoogleG, InstagramIcon, Logo } from './DineInParts';
+import { GoogleG, InstagramIcon, Logo, WifiSheet } from './DineInParts';
 import GrabbitMascot, { landBunny, type MascotHandle } from './GrabbitMascot';
 import {
   DishPhoto,
@@ -27,7 +27,6 @@ import {
   preloadPhoto,
   reducedMotion,
   runTransition,
-  useFlash,
   type Dish,
 } from './ramyunKit';
 import { Said, Swap, talkMs } from './ramyunTalk';
@@ -47,7 +46,7 @@ const LABEL: Record<Card, string> = {
   menu: 'Menu',
   wifi: 'Wi-Fi',
   games: 'Games',
-  feedback: 'Feedback',
+  feedback: 'Honest Review',
   directions: 'Directions',
   instagram: 'Instagram',
   google: 'Google reviews',
@@ -79,8 +78,6 @@ export const RAMYUN_TALK: HomeTalk = {
 /** What the bunny asks over the bento, once it has landed there. */
 const ASK = 'What would you like to do?';
 const giggles = (talk: HomeTalk) => ['Hehe, that tickles!', 'Boing!', 'Again! Again!', ...(talk.tip ? [talk.tip] : [])];
-/** Once the password is copied: the network to join, which the card itself leaves out. */
-const copiedLine = (ssid: string) => `Copied! Now join ${ssid} in your Wi-Fi settings.`;
 
 /** The greeting, in ms from the moment the bunny starts popping up: then it hands over to the bento. */
 const GREET_MS = 600;
@@ -150,6 +147,12 @@ function entranceStart(root: HTMLElement | null) {
   return performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? performance.now();
 }
 
+/** Tells the styles the cover's shape, so the cards start where it ends. The ref covers a photo that loaded before hydration. */
+function fitCover(img: HTMLImageElement | null) {
+  if (!img?.naturalWidth) return;
+  img.closest<HTMLElement>('.rm-root')?.style.setProperty('--cover-ratio', String(img.naturalHeight / img.naturalWidth));
+}
+
 export default function RamyunHome({
   cafeName,
   logoUrl,
@@ -193,6 +196,7 @@ export default function RamyunHome({
   const [asked, setAsked] = useState(!intro);
   // Something said in place of that for a moment: a giggle when tapped, a hint, "Copied!".
   const [aside, setAside] = useState<string | null>(null);
+  const [wifiSheet, setWifiSheet] = useState<{ copied: boolean } | null>(null);
   // Without view transitions, the bento's cards rise in on their own (.rm-b-enter).
   const [enter, setEnter] = useState(false);
   // The bunny comes in waving, then rests its paw between waves.
@@ -203,7 +207,6 @@ export default function RamyunHome({
   const [hint, setHint] = useState<Card | null>(null);
   // The stars tapped on the Feedback card, lit while the card grows into the form.
   const [rated, setRated] = useState(0);
-  const [copied, flash] = useFlash();
   const timers = useRef<{ aside?: number; move?: number; open?: number }>({});
   const giggle = useRef(0);
 
@@ -376,13 +379,13 @@ export default function RamyunHome({
     );
   };
 
-  const copyPassword = async () => {
-    if (!wifi?.password || !(await copyText(wifi.password))) return;
-    flash('password');
+  // The Wi-Fi card's one tap: the password goes to the clipboard and the sheet names the network to join.
+  // A web page can't join a network itself.
+  const openWifi = async () => {
+    const copiedIt = !!wifi?.password && (await copyText(wifi.password));
+    setWifiSheet({ copied: copiedIt });
     visited.add('wifi');
     setHint(null);
-    host.current?.hop('small');
-    say(copiedLine(wifi.ssid), 3600);
   };
 
   /** A link out, opening in a new tab: the bunny sees the guest off (with hearts, for a review). */
@@ -408,8 +411,9 @@ export default function RamyunHome({
    */
   const head = (c: Card) => (
     <div className="rm-b-head">
-      <span className="rm-b-chip" data-brand={isOut(c) ? '' : undefined} aria-hidden="true">
-        {glyph(c, 18)}
+      {/* Games drops the tile and fills the box, to sit as large as Instagram's mark. */}
+      <span className="rm-b-chip" data-brand={isOut(c) || c === 'games' ? '' : undefined} aria-hidden="true">
+        {glyph(c, c === 'games' ? 32 : 18)}
       </span>
       <h2 className="rm-b-label">
         {isOut(c) ? (
@@ -424,7 +428,7 @@ export default function RamyunHome({
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
         ) : (
-          <button type="button" className="rm-b-open" onClick={(e) => open(c, e.currentTarget)}>
+          <button type="button" className="rm-b-open" onClick={(e) => (c === 'wifi' && wifi ? void openWifi() : open(c, e.currentTarget))}>
             {LABEL[c]}
           </button>
         )}
@@ -482,20 +486,8 @@ export default function RamyunHome({
         return (
           <>
             {head(c)}
-            {/* The network and password are on its page; here, just the copy (the bunny names the network). */}
-            {wifi?.password ? (
-              <button
-                type="button"
-                className="rm-b-act rm-b-copy"
-                data-done={copied ? '' : undefined}
-                onClick={() => void copyPassword()}
-              >
-                <Ic name={copied ? 'check' : 'content_copy'} size={17} />
-                {copied ? 'Copied' : 'Copy password'}
-              </button>
-            ) : (
-              act(wifi ? 'No password' : 'Ask at the counter')
-            )}
+                        {/* The whole card opens the Wi-Fi sheet (its name, .rm-b-open). */}
+            {act(wifi ? 'Connect' : 'Ask at the counter')}
           </>
         );
       case 'games':
@@ -557,12 +549,12 @@ export default function RamyunHome({
   return (
     <div
       ref={root}
-      className={`gb-wide rm-root rm-c${phase === 'greet' ? ' rm-intro' : ''}`}
+      className={`rm-root rm-c${phase === 'greet' ? ' rm-intro' : ''}`}
       data-phase={phase}
     >
       <div className="rm-c-bg" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {coverUrl && <img src={coverUrl} alt="" className="rm-c-cover" decoding="async" />}
+        {coverUrl && <img ref={fitCover} onLoad={(e) => fitCover(e.currentTarget)} src={coverUrl} alt="" className="rm-c-cover" decoding="async" />}
       </div>
 
       <header className="rm-c-head">
@@ -655,6 +647,7 @@ export default function RamyunHome({
           </p>
         </main>
       )}
+      {wifiSheet && wifi && <WifiSheet wifi={wifi} justCopied={wifiSheet.copied} onClose={() => setWifiSheet(null)} />}
     </div>
   );
 }

@@ -22,6 +22,23 @@ export function brandSlugForHost(host: string | null | undefined): string | null
   return (name && BRAND_HOSTS[name]) || null;
 }
 
+/**
+ * One address for a brand with several outlets, the outlet picked by the first path segment:
+ * cookiepookie.letsgrabbit.com/ashok-vihar. No skin or lockdown, only a shorter way in.
+ */
+const OUTLET_HOSTS: Record<string, Record<string, string>> = {
+  'cookiepookie.letsgrabbit.com': { 'ashok-vihar': 'cookiepookie-ashok-vihar', 'shalimar-bagh': 'cookiepookie-shalimar-bagh' },
+  'cookiepookie.localhost': { 'ashok-vihar': 'cookiepookie-ashok-vihar', 'shalimar-bagh': 'cookiepookie-shalimar-bagh' }, // local testing only
+};
+
+/** The /<slug>/... path to serve for an outlet's short path on its brand's address, or null. */
+export function outletPath(host: string | null | undefined, pathname: string): string | null {
+  const outlets = OUTLET_HOSTS[host?.split(':')[0].trim().toLowerCase() ?? ''];
+  const [, first = '', ...rest] = pathname.split('/');
+  const slug = outlets && Object.hasOwn(outlets, first) ? outlets[first] : null;
+  return slug && ['', slug, ...rest].join('/');
+}
+
 /** Tab / home-screen icon for a cafe's own address (replaces the Grabbit cup). */
 export const BRAND_FAVICON: Record<string, { svg: string; png: string }> = {
   'the-naked-bowl': { svg: '/cafes/the-naked-bowl-favicon.svg', png: '/cafes/the-naked-bowl-favicon.png' },

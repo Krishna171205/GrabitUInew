@@ -1,6 +1,5 @@
 'use client';
-import dynamic from 'next/dynamic';
-import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -42,9 +41,10 @@ import TablePage from '@/components/dinein/TablePage';
 import DineInLanding, { type CafeHours } from '@/components/dinein/DineInLanding';
 // Only a few cafes' pages use these (browse-only cafes, the District-style menu), so they're split out of
 // the bundle every other cafe page loads. Still rendered on the server.
-const RamyunExperience = dynamic(() => import('@/components/dinein/RamyunExperience'));
-const DistrictExperience = dynamic(() => import('@/components/dinein/DistrictExperience'));
+const RamyunExperience = lazy(() => import('@/components/dinein/RamyunExperience'));
+const DistrictExperience = lazy(() => import('@/components/dinein/DistrictExperience'));
 import { isBrowseOnly } from '@/lib/browseOnly';
+import { MOCKS_ALLOWED } from '@/lib/mockMode';
 import { districtCafe } from '@/lib/districtMenu';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
@@ -755,8 +755,10 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   // handle their own back-button steps; other browse-only cafes open DineInLanding + TablePage.
   if (isBrowseOnly(slug)) {
     const c = cafe as typeof cafe & { cover_url?: string | null };
-    if (slug === 'the-ramyun-house') {
+    // Ramyun House's new landing isn't released yet: development only.
+    if (slug === 'the-ramyun-house' && MOCKS_ALLOWED) {
       return (
+        <Suspense>
         <RamyunExperience
           slug={slug}
           cafeName={cafe.name}
@@ -770,6 +772,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
           reviewUrl={browse?.reviewUrl}
           items={items}
         />
+        </Suspense>
       );
     }
     return browseMenu ? (
@@ -798,6 +801,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             This cafe is closed now, please try again later
           </div>
         )}
+        <Suspense>
         <DistrictExperience
           slug={slug}
           cafe={cafe}
@@ -839,6 +843,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             addonsFor,
           }}
         />
+        </Suspense>
       </>
     );
   }

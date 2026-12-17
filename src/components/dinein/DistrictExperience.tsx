@@ -84,7 +84,7 @@ export default function DistrictExperience({
       logoUrl={cafe.logo_url}
       coverUrl={cafe.cover_url}
       bio={cafe.bio}
-      instagramHandle={cafe.instagram_handle}
+      instagramHandle={cafe.instagram_handle || config.instagram}
       address={cafe.address}
       hours={cafe.hours ?? undefined}
       wifi={wifi}
@@ -112,7 +112,7 @@ export default function DistrictExperience({
           isLoggedIn={isLoggedIn}
           wifi={wifi}
           reviewUrl={reviewUrl}
-          instagramHandle={cafe.instagram_handle}
+          instagramHandle={cafe.instagram_handle || config.instagram}
           rails={config.rails}
           cart={cart}
         />

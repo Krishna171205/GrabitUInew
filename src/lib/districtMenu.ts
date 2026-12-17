@@ -14,6 +14,8 @@ export type DistrictCafe = {
   shortcuts: Record<string, string>;
   /** Sections the menu's front page shows as a row of dishes, under the books. */
   rails: string[];
+  /** The brand's Instagram, for an outlet that has none saved in its cafe settings. */
+  instagram: string;
 };
 
 const COOKIE_POOKIE: DistrictCafe = {
@@ -44,12 +46,11 @@ const COOKIE_POOKIE: DistrictCafe = {
     Coffee: 'Coffee',
   },
   rails: ['Soft Baked Cookies', 'Thick Shakes'],
+  instagram: 'cookiepookiecookie', // as linked from cookiepookieindia.com
 };
 
 const DISTRICT_MENU: Record<string, DistrictCafe> = {
   'cookiepookie-ashok-vihar': COOKIE_POOKIE,
-  'cookiepookie-rajinder-nagar': COOKIE_POOKIE,
-  'cookiepookie-pitampura': COOKIE_POOKIE,
   'cookiepookie-shalimar-bagh': COOKIE_POOKIE,
 };
 

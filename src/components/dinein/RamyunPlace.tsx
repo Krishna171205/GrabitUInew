@@ -322,7 +322,7 @@ export default function RamyunPlace({
   };
 
   return (
-    <div className="gb-wide rm-root rm-p" data-place={place}>
+    <div className="rm-root rm-p" data-place={place}>
       <header className="rm-p-bar">
         <button type="button" className="rm-p-back" onClick={onBack} aria-label={`Back to ${cafeName}`}>
           <MS name="arrow_back" size={22} />

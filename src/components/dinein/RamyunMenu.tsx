@@ -223,7 +223,7 @@ export default function RamyunMenu({
   };
 
   return (
-    <div className="gb-wide rm-root rm-menu">
+    <div className="rm-root rm-menu">
       {/* Topmost atmospheric cafe cover banner */}
       {!q && (
         <div className="rm-banner-wrap">

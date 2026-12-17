@@ -71,16 +71,16 @@ export const RAMYUN_CSS = `
 }
 .rm-vt-logo { display: inline-flex; border-radius: 50%; }
 
-/* Fixed, so it fills the whole window even where the page itself is a centred column. */
-.rm-c-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(90% 55% at 50% 32%, #fff, rgba(255,255,255,0) 72%), var(--c-mist); }
-/* The cafe's cover, washed out behind the top of the page and fading into the mist, the place felt
-   rather than shown: softened, light enough for the header to read over it. */
-.rm-c-cover { position: absolute; inset: 0 0 auto; width: 100%; height: min(52vh, 440px); object-fit: cover; object-position: 50% 42%; opacity: .34; filter: saturate(.8) blur(1.5px); transform: scale(1.04); -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.6) 40%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.6) 40%, transparent 100%); }
+/* Fixed, so it stays put behind the phone-width column as the page scrolls. */
+.rm-c-bg { position: fixed; top: 0; bottom: 0; left: 50%; width: min(100%, 480px); transform: translateX(-50%); z-index: -1; pointer-events: none; background: radial-gradient(90% 55% at 50% 32%, #fff, rgba(255,255,255,0) 72%), var(--c-mist); }
+/* The cafe's cover in full colour behind the top of the page, fading into the mist at its foot. */
+.rm-c-cover { position: absolute; inset: 0 0 auto; width: 100%; height: auto; -webkit-mask-image: linear-gradient(180deg, #000 88%, transparent 100%); mask-image: linear-gradient(180deg, #000 88%, transparent 100%); }
 
 .rm-c-head { display: flex; align-items: center; gap: 11px; min-height: 48px; }
-.rm-c-brand { flex: 1; min-width: 0; display: grid; gap: 2px; text-shadow: 0 0 2px rgba(255,255,255,.7), 0 0 14px rgba(255,255,255,.9); }
+.rm-c-brand { min-width: 0; padding: 6px 12px; border-radius: 14px; background: rgba(255,255,255,.92); display: grid; gap: 2px; }
 .rm-c-brand h1 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.15; letter-spacing: -.015em; color: var(--c-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rm-c-status { display: inline-flex; align-items: center; gap: 6px; min-height: 17px; font-size: 12.5px; font-weight: 500; color: var(--c-muted); animation: rm-fade 400ms ease both; }
+.rm-c-status:empty { display: none; }
 .rm-c-status i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c-faint); }
 .rm-c-status i[data-open] { background: var(--c-blue); animation: rm-c-beacon 2.4s ease-out infinite; }
 
@@ -135,8 +135,8 @@ export const RAMYUN_CSS = `
 /* The host peeks over the Menu card: its box crops it at the chest, the box's foot on the card's top edge.
    Like a place's page bunny (.rm-place-bunny) the box keeps room over its ears, the same share of its width,
    so the bunny can jump and the card's transition flies one straight into the other. */
-/* Centred in the room the screen has to spare, between the header and the wordmark (whose auto margins share it). */
-.rm-hs { position: relative; flex: none; height: calc(var(--hw) * 222 / 240); margin-top: auto; }
+/* Starts where the cover (the column wide, its own shape: --cover-ratio) ends, so the photo stays clear and no gap opens under it. */
+.rm-hs { position: relative; flex: none; height: calc(var(--hw) * 222 / 240); margin-top: max(0px, calc(min(100vw, 480px) * var(--cover-ratio, .667) - 114px)); }
 .rm-hs-host { position: absolute; left: 16px; bottom: 0; width: var(--hw); aspect-ratio: 240 / 222; padding: 0; border: 0; background: none; cursor: pointer; overflow: hidden; -webkit-user-select: none; user-select: none; }
 .rm-hs-host:focus-visible { outline-offset: 2px; }
 :is(.rm-hs-host, .rm-place-bunny) { display: flow-root; }
@@ -152,10 +152,10 @@ export const RAMYUN_CSS = `
 .rm-hs-when { color: var(--c-muted); font-weight: 600; letter-spacing: 0; animation: rm-fade 500ms ease both; }
 .rm-hs-when::before { content: '·'; margin: 0 5px; color: var(--c-faint); }
 
-.rm-b-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.rm-b-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 /* A card opens its page wherever it is tapped: its main button (.rm-b-open) stretches over the whole card,
    and what else it holds (the section photos, Copy, the stars) sits above that. */
-.rm-b-card { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding: 12px 12px 13px; border-radius: 20px; background: #fff; box-shadow: var(--c-shadow); -webkit-user-select: none; user-select: none; transition: transform 220ms var(--rm-ease), box-shadow 220ms ease; }
+.rm-b-card { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 10px; border-radius: 20px; background: #fff; box-shadow: var(--c-shadow); -webkit-user-select: none; user-select: none; transition: transform 220ms var(--rm-ease), box-shadow 220ms ease; }
 .rm-b-card[data-hint] { transform: translateY(-3px); box-shadow: 0 0 0 1.5px rgba(0,85,212,.22), 0 2px 4px rgba(15,23,42,.04), 0 24px 36px -24px rgba(15,23,42,.4); transition: transform 520ms var(--c-spring), box-shadow 300ms ease; }
 .rm-b-card:has(.rm-b-open:active) { transform: scale(.98); transition-duration: 120ms; }
 .rm-b-head { align-self: stretch; display: flex; align-items: center; gap: 9px; min-width: 0; }
@@ -176,7 +176,7 @@ export const RAMYUN_CSS = `
 }
 
 /* Menu: across the top, a photo into each section and the button to the whole menu. */
-.rm-b-card-menu { grid-column: 1 / -1; gap: 12px; padding: 14px; border-radius: 24px; }
+.rm-b-card-menu { grid-column: 1 / -1; gap: 10px; padding: 12px; border-radius: 24px; }
 .rm-b-card-menu .rm-b-label { font-size: 18px; }
 .rm-b-meta { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--c-muted); white-space: nowrap; }
 .rm-b-tiles { align-self: stretch; list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
@@ -188,13 +188,13 @@ export const RAMYUN_CSS = `
 .rm-b-tiles .rm-b-tile:focus-visible { outline: none; }
 .rm-b-tile:focus-visible .rm-b-tile-ph { outline: 2.5px solid var(--c-blue); outline-offset: 2px; }
 .rm-b-tile-label { font-size: 12.5px; font-weight: 700; line-height: 1.2; color: var(--c-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rm-b-cta { align-self: stretch; margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 18px; border-radius: 14px; background: var(--c-blue); color: #fff; font-size: 15px; font-weight: 700; letter-spacing: -.005em; text-align: center; box-shadow: 0 10px 18px -12px rgba(0,85,212,.75); transition: background-color 200ms ease, box-shadow 200ms ease; }
+.rm-b-cta { align-self: stretch; margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 14px; background: var(--c-blue); color: #fff; font-size: 15px; font-weight: 700; letter-spacing: -.005em; text-align: center; box-shadow: 0 10px 18px -12px rgba(0,85,212,.75); transition: background-color 200ms ease, box-shadow 200ms ease; }
 .rm-b-cta:active { background: #0047B3; }
 .rm-b-card-menu[data-hint] .rm-b-cta { animation: rm-b-nudge 1.2s ease-out 2; }
 
 /* The other cards: a quieter button. Only Wi-Fi's (copy the password) is one; elsewhere it's the look of
    one (.rm-b-go), the card's name being the button. */
-.rm-b-act { align-self: stretch; margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 8px; border: 0; border-radius: 11px; background: var(--c-chip); color: var(--c-blue); font-size: 13px; font-weight: 700; white-space: nowrap; transition: background-color 200ms ease, color 200ms ease, transform 160ms var(--rm-ease); }
+.rm-b-act { align-self: stretch; margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 8px; border: 0; border-radius: 11px; background: var(--c-chip); color: var(--c-blue); font-size: 13px; font-weight: 700; white-space: nowrap; transition: background-color 200ms ease, color 200ms ease, transform 160ms var(--rm-ease); }
 .rm-b-copy { position: relative; z-index: 2; cursor: pointer; }
 .rm-b-copy:active { transform: scale(.96); }
 .rm-b-copy[data-done] { background: var(--c-blue); color: #fff; }
@@ -205,27 +205,22 @@ export const RAMYUN_CSS = `
 
 /* Feedback: the stars (a tap opens the form with them picked). */
 .rm-b-stars { position: relative; z-index: 2; align-self: stretch; max-width: 180px; margin: auto 0 0 -4px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.rm-b-star { height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: #CBD5E1; cursor: pointer; transition: color 160ms ease, transform 160ms var(--rm-ease); }
+.rm-b-star { height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: #CBD5E1; cursor: pointer; transition: color 160ms ease, transform 160ms var(--rm-ease); }
 .rm-b-star[data-on] { color: var(--c-blue); }
 .rm-b-star[data-on] .rm-ic { animation: rm-p-star 460ms var(--c-spring) backwards; animation-delay: calc(var(--n) * 40ms); }
 .rm-b-star:active { transform: scale(.88); }
 /* A card alone on the last row takes the whole row: its name on the left, its action on the right. */
-.rm-b-card[data-wide] { grid-column: span 2; flex-direction: row; align-items: center; gap: 12px; }
-.rm-b-card[data-wide] .rm-b-head { flex: 1; align-self: center; }
-.rm-b-card[data-wide] .rm-b-act { flex: none; align-self: center; margin: 0; padding: 0 16px; }
-.rm-b-card[data-wide] .rm-b-stars { flex: none; width: 180px; margin: 0 -4px 0 0; }
+.rm-b-card[data-wide] { grid-column: span 2; }
 
 /* At the foot of the screen, however tall it is (its auto margin takes the room left over), with Grabbit's
    own blue wordmark. */
-.rm-c-powered { display: flex; align-items: center; justify-content: center; gap: 6px; margin: auto 0 0; padding-top: 12px; font-size: 11.5px; font-weight: 500; color: var(--c-faint); }
+.rm-c-powered { display: flex; align-items: center; justify-content: center; gap: 6px; margin: auto 0 0; padding-top: 6px; font-size: 11.5px; font-weight: 500; color: var(--c-faint); }
 .rm-c-powered img { display: block; flex: none; height: 18px; width: auto; }
 
-@media (max-width: 859px) {
-  /* Four sections fit across a phone: the fifth is a scroll away, in the menu. */
-  .rm-b-tiles > li:nth-child(n+5) { display: none; }
-}
+/* Four sections fit across a phone: the fifth is a scroll away, in the menu. */
+.rm-b-tiles > li:nth-child(n+5) { display: none; }
 /* Short phones: tighter, so the whole bento still fits on one screen. */
-@media (max-width: 859px) and (max-height: 700px) {
+@media (max-height: 700px) {
   .rm-b { --hw: 66px; padding-top: 6px; }
   .rm-hs-say { bottom: 8px; }
   .rm-hs-bubble { padding: 7px 11px 8px; font-size: 13.5px; }
@@ -241,17 +236,6 @@ export const RAMYUN_CSS = `
   .rm-c-powered { padding-top: 10px; }
 }
 /* Tall phones: a bigger host, and more room around the cards. */
-@media (max-width: 859px) and (min-height: 820px) {
-  .rm-b { --hw: 94px; }
-  .rm-hs-say { bottom: 16px; }
-  .rm-hs-bubble { font-size: 15.5px; padding: 9px 15px 10px; }
-  .rm-hs-hi { font-size: 12px; }
-  .rm-b-grid { gap: 12px; }
-  .rm-b-card { gap: 10px; padding: 14px 14px 15px; }
-  .rm-b-card-menu { gap: 14px; padding: 16px; }
-  .rm-b-cta { height: 50px; }
-  .rm-b-act { height: 38px; }
-}
 @media (max-width: 374px) {
   .rm-b-act { font-size: 12.5px; gap: 5px; }
   .rm-b-meta { font-size: 12px; }
@@ -322,95 +306,14 @@ export const RAMYUN_CSS = `
 .rm-p-main > .rm-p-actions { margin-top: 22px; }
 
 /* Games: the games themselves, under the bunny. */
+/* Games: the bunny says its bit, then folds away so the board gets the screen. */
+.rm-p[data-place="games"] .rm-p-hero { overflow: hidden; animation: rm-p-fold 500ms var(--rm-ease) 3.5s forwards; }
+@keyframes rm-p-fold { from { max-height: 320px; } to { max-height: 0; padding-block: 0; opacity: 0; visibility: hidden; } }
 .rm-p-games { margin-top: 20px; }
 .rm-p-loading { height: 360px; border-radius: 22px; background: linear-gradient(100deg, var(--c-mist) 30%, #FBFCFE 50%, var(--c-mist) 70%) 0 0 / 300% 100%; animation: rm-p-shimmer 1.4s linear infinite; }
 
-/* Desktop: the greeting puts the bunny on the left and its welcome on the right; the bento puts the menu
-   on the left half and the other cards two by two on the right; a place's page puts its bunny on the left. */
-@media (min-width: 860px) {
-  .rm-c { padding: 22px clamp(24px, 5vw, 64px) 0; }
-  .rm-c-head, .rm-g, .rm-b { width: 100%; max-width: 1120px; margin-left: auto; margin-right: auto; }
-  .rm-c-head { min-height: 52px; }
-  .rm-c-brand h1 { font-size: 19px; }
-
-  .rm-g { flex-direction: row; align-items: center; gap: clamp(28px, 5vw, 80px); padding-bottom: 48px; }
-  .rm-c-stage { --scene-h: clamp(240px, calc(100cqh - 96px), 480px); flex: 1.1 1 0; align-self: stretch; min-height: 420px; max-height: none; justify-content: center; padding-top: 64px; }
-  .rm-c-bubble { font-size: 16.5px; padding: 13px 22px; border-radius: 20px; }
-  .rm-g-copy { flex: 1 1 0; max-width: 470px; margin-top: 0; text-align: left; }
-  .rm-g-copy h2 { font-size: clamp(38px, 3.7vw, 50px); line-height: 1.05; }
-  .rm-g-copy p { margin: 14px 0 0; font-size: 17px; -webkit-line-clamp: 4; }
-
-  .rm-b { --hw: 112px; justify-content: center; padding: 12px 0 28px; }
-  .rm-hs-host { left: 24px; }
-  .rm-hs-say { left: calc(24px + var(--hw) + 6px); bottom: 20px; }
-  .rm-hs-bubble { padding: 11px 18px 12px; border-radius: 20px; font-size: 17px; }
-  .rm-hs-bubble::before { left: -6px; bottom: 15px; width: 12px; height: 12px; }
-  .rm-hs-hi { margin-bottom: 3px; font-size: 13px; }
-  /* The menu takes the left half, as many rows tall as the other cards take two by two on the right
-     (--rows, from RamyunHome); they place themselves. The rows share one height budget, however many,
-     and are all as tall as the tallest. */
-  .rm-b-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(calc(clamp(300px, 34vh, 400px) / var(--rows, 2)), 1fr); gap: 16px; }
-  .rm-b-card { gap: 10px; padding: 18px; border-radius: 24px; }
-  .rm-b-card-menu { grid-column: 1 / span 2; grid-row: 1 / span var(--rows, 2); gap: 16px; padding: 20px; border-radius: 28px; }
-  /* Without the menu, the cards two by two, centred. */
-  .rm-b-grid:not(:has(> .rm-b-card-menu)) { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; max-width: 640px; margin-inline: auto; }
-  .rm-b-chip { width: 36px; height: 36px; border-radius: 12px; }
-  .rm-b-label { font-size: 18px; }
-  .rm-b-card-menu .rm-b-label { font-size: 22px; }
-  .rm-b-meta { font-size: 14px; }
-  /* The section photos take the height the card has: tall frames, five across. */
-  .rm-b-tiles { flex: 1; gap: 12px; }
-  .rm-b-tile { grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
-  .rm-b-tile-ph { aspect-ratio: auto; height: 100%; min-height: 96px; border-radius: 18px; }
-  .rm-b-tile-label { font-size: 14px; }
-  .rm-b-cta { height: 52px; border-radius: 16px; font-size: 16px; }
-  .rm-b-act { height: 40px; border-radius: 12px; font-size: 14px; }
-  .rm-b-stars { max-width: 220px; }
-  .rm-b-star { height: 40px; }
-  .rm-c-powered { padding-top: 18px; font-size: 12.5px; }
-  .rm-c-powered img { height: 21px; }
-
-  .rm-p { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.3fr); grid-template-rows: auto 1fr; column-gap: clamp(32px, 5vw, 88px); align-items: start; padding: 0 max(clamp(24px, 5vw, 64px), (100% - 1120px) / 2) 64px; }
-  .rm-p-bar { grid-column: 1 / -1; height: 80px; padding: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; position: relative; }
-  .rm-p-hero { position: sticky; top: 24px; padding: 12px 0 0; }
-  .rm-p-stage { --w: clamp(210px, 21vw, 290px); }
-  .rm-p-say .rm-c-bubble { font-size: 16.5px; }
-  .rm-p-main { max-width: 560px; padding: 64px 0 0; }
-  .rm-p-title, .rm-p-lead { text-align: left; }
-  .rm-p-title { font-size: clamp(36px, 3.4vw, 46px); }
-  .rm-p-lead { margin-left: 0; font-size: 16.5px; }
-  .rm-p-hours { justify-content: flex-start; }
-  .rm-p-steps { padding: 0; }
-  .rm-p-route { width: 180px; }
-}
-/* Between the phone and the wide layouts the menu is only half the width: four photos, in a steadier shape. */
-@media (min-width: 860px) and (max-width: 1099px) {
-  .rm-b-tiles { flex: none; margin-block: auto; }
-  .rm-b-tiles > li:nth-child(n+5) { display: none; }
-  .rm-b-tile-ph { height: auto; aspect-ratio: 2 / 3; }
-}
 /* Big screens: a wider bento, and everything in it a size up. */
-@media (min-width: 1600px) and (min-height: 940px) {
-  .rm-c-head, .rm-g, .rm-b { max-width: 1320px; }
-  .rm-b { --hw: 132px; }
-  .rm-hs-bubble { font-size: 18px; }
-  .rm-hs-hi { font-size: 13.5px; }
-  .rm-b-card { padding: 22px; gap: 12px; border-radius: 26px; }
-  .rm-b-card-menu { padding: 22px; gap: 18px; border-radius: 30px; }
-  .rm-b-chip { width: 40px; height: 40px; border-radius: 13px; }
-  .rm-b-label { font-size: 19px; }
-  .rm-b-card-menu .rm-b-label { font-size: 24px; }
-  .rm-b-meta { font-size: 14.5px; }
-  .rm-b-tile-label { font-size: 15px; }
-  .rm-b-cta { height: 56px; font-size: 17px; }
-  .rm-b-act { height: 44px; font-size: 15px; }
-  .rm-b-star { height: 44px; }
-}
 /* Wide enough for the menu to take more than half: it leads, and its photos keep a better shape. */
-@media (min-width: 1100px) {
-  .rm-b-grid { grid-template-columns: minmax(0, 2.8fr) repeat(2, minmax(0, 1fr)); }
-  .rm-b-card-menu { grid-column: 1; }
-}
 @media (hover: hover) and (pointer: fine) {
   .rm-b-card:hover { transform: translateY(-3px); box-shadow: 0 0 0 1px rgba(15,23,42,.06), 0 2px 4px rgba(15,23,42,.04), 0 24px 36px -24px rgba(15,23,42,.4); }
   .rm-b-card:hover:has(.rm-b-open:active) { transform: translateY(-1px) scale(.98); }
@@ -713,38 +616,6 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
 @keyframes rm-vt-swap-in { from { opacity: 0; transform: translateY(10px); } }
 @keyframes rm-vt-modal-in { from { opacity: 0; transform: translateY(28px) scale(.96); } }
 @keyframes rm-vt-modal-out { to { opacity: 0; transform: translateY(18px) scale(.97); } }
-/* ── Wider screens ───────────────────────────────────────── */
-@media (min-width: 640px) {
-  .rm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (min-width: 860px) {
-  .rm-banner-wrap, .rm-bar-row, .rm-tabs-rail, .rm-heat-wrap, .rm-sections, .rm-menu-foot { max-width: 1120px; margin-left: auto; margin-right: auto; }
-  .rm-banner-wrap { padding: 18px 24px 0; }
-  .rm-banner { min-height: 204px; border-radius: 22px; padding: 20px 26px 24px; }
-  .rm-banner-title { font-size: 34px; }
-  .rm-banner-bunny { right: 30px; width: 124px; }
-  .rm-banner-foot { padding-right: 130px; }
-  .rm-heat-wrap { padding: 18px 24px 0; }
-  .rm-heat-box { padding: 18px 20px; border-radius: 20px; }
-  .rm-heat-combo { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .rm-bar-row { height: 64px; padding: 0 20px; }
-  .rm-tabs-rail { padding: 0 20px; }
-  .rm-sections { padding: 26px 24px 0; gap: 34px; }
-  .rm-sec-head h2 { font-size: 23px; }
-  .rm-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
-  .rm-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
-  .rm-menu-foot { margin-top: 56px; }
-
-  .rm-layer { align-items: center; padding: 24px; }
-  .rm-sheet { max-width: 460px; max-height: calc(100dvh - 48px); border-radius: 22px; }
-  .rm-sheet-in { animation-name: rm-modal-in; animation-duration: 320ms; }
-  .rm-sheet-scroll { padding-bottom: 24px; }
-  html[data-rm-vt="sheet-open"]::view-transition-new(rm-sheet) { animation: 360ms cubic-bezier(.22,1,.36,1) both rm-vt-modal-in; }
-  html[data-rm-vt="sheet-close"]::view-transition-old(rm-sheet) { animation: 220ms ease-in both rm-vt-modal-out; }
-}
-@media (min-width: 1100px) {
-  .rm-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-}
 @media (hover: hover) and (pointer: fine) {
   .rm-card:hover, .rm-row:hover { box-shadow: 0 14px 28px -18px rgba(15,23,42,.4); }
   .rm-card:hover .rm-card-ph > img[data-ready] { transform: scale(1.045); }

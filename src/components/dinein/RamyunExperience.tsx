@@ -21,6 +21,7 @@ import { inr } from '@/components/gb/format';
 import { enrichRamyunItem } from '@/lib/ramyunCatalog';
 import { ramyunPhotoFor } from '@/lib/ramyunPhotos';
 import { SHEET_CSS } from './DineInParts';
+import { MOCKS_ALLOWED } from '@/lib/mockMode';
 import type { CafeHours } from './DineInLanding';
 import RamyunHome, { type Card, type HomeTalk, type MenuSection, type Place, type PlaceStart } from './RamyunHome';
 import { MASCOT_CSS, landBunny } from './GrabbitMascot';
@@ -478,8 +479,10 @@ export default function RamyunExperience({
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${cafeName} ${address}`)}`
     : null;
   // The landing's cards, in order. Any can go: the rest close up around the gap. ('directions' has its page
-  // too, should it come back.) Without a "write a review" link from Omega, Google reviews opens the cafe on
-  // Google Maps, where its reviews are.
+  // too, should it come back.) Google reviews only ever opens the "write a review" page:
+  // without that link (no Google place saved in Omega) the card is left out.
+  // Development with the mock catalog has no network to show: a sample one stands in (never in production).
+  const net = wifi ?? (MOCKS_ALLOWED ? { ssid: 'Sample-Cafe-WiFi', password: 'sample1234' } : null);
   const cards: Card[] = ['menu', 'wifi', 'games', 'feedback', 'instagram', 'google'];
 
   const sheetDish = layer?.kind === 'dish' ? layer : null;
@@ -495,9 +498,9 @@ export default function RamyunExperience({
           bio={bio}
           status={status}
           cards={cards}
-          links={{ instagram: insta ? `https://instagram.com/${encodeURIComponent(insta)}` : null, google: reviewUrl || mapsHref }}
+          links={{ instagram: insta ? `https://instagram.com/${encodeURIComponent(insta)}` : null, google: reviewUrl ?? null }}
           menu={{ count: dishes.length, from: fromPrice !== null ? inr(fromPrice) : null, sections }}
-          wifi={wifi ?? null}
+          wifi={net}
           intro={intro}
           onOpen={openPlace}
           talk={talk}
@@ -521,7 +524,7 @@ export default function RamyunExperience({
           place={view}
           cafeName={cafeName}
           onBack={goHome}
-          wifi={wifi ?? null}
+          wifi={net}
           address={address}
           hoursLine={dailyHours(hours)}
           mapsHref={mapsHref}
