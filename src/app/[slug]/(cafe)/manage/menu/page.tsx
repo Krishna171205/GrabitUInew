@@ -85,6 +85,16 @@ export default function MenuManagePage() {
     if (cafeId) loadItems(cafeId);
   }
 
+  // Hidden items stay off the customer menu, even after the POS pushes the menu again.
+  async function toggleHidden(itemId: number, currentValue: boolean) {
+    await fetch(`/api/proxy/grabit/menu/item/${itemId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ is_hidden: !currentValue }),
+    });
+    if (cafeId) loadItems(cafeId);
+  }
+
   async function deleteItem(itemId: number) {
     if (!confirm('Delete this item?')) return;
     await fetch(`/api/proxy/grabit/menu/item/${itemId}`, { method: 'DELETE' });
@@ -187,13 +197,14 @@ export default function MenuManagePage() {
   );
 
   const liveCount = items.filter(i => i.is_available).length;
+  const hiddenCount = items.filter(i => i.is_hidden).length;
 
   return (
     <StaffChrome
       slug={slug}
       active="menumgmt"
       title="Menu"
-      sub={`${liveCount} of ${items.length} items in stock`}
+      sub={`${liveCount} of ${items.length} items in stock${hiddenCount ? ` · ${hiddenCount} hidden` : ''}`}
       right={
         <Button size="md" icon={Icon.plus({ size: 18 })} onClick={() => { setShowAddForm(v => !v); setError(''); }}>
           {showAddForm ? 'Cancel' : 'Add item'}
@@ -298,12 +309,12 @@ export default function MenuManagePage() {
                       <div key={item.id} style={{
                         display: 'flex', alignItems: 'center', gap: 16, padding: '14px 18px',
                         borderTop: i ? '1px solid var(--hairline)' : 'none',
-                        opacity: item.is_available ? 1 : 0.62,
+                        opacity: item.is_available && !item.is_hidden ? 1 : 0.62,
                       }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <p className="t-label" style={{ fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</p>
                           <p className="t-caption tabular" style={{ marginTop: 3 }}>
-                            ₹{Number(item.price).toFixed(2)} · {item.prep_time_minutes ?? 5}m prep
+                            ₹{Number(item.price).toFixed(2)} · {item.prep_time_minutes ?? 5}m prep{item.is_hidden ? ' · Hidden from customers' : ''}
                           </p>
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, width: 76, flexShrink: 0 }}>
@@ -312,6 +323,11 @@ export default function MenuManagePage() {
                             {item.is_available ? 'In stock' : 'Sold out'}
                           </span>
                         </div>
+                        <button
+                          onClick={() => toggleHidden(item.id, !!item.is_hidden)}
+                          aria-pressed={!!item.is_hidden}
+                          style={{ height: 34, padding: '0 10px', borderRadius: 'var(--r-sm)', border: '1px solid var(--hairline-strong)', background: 'var(--surface-card)', cursor: 'pointer', fontSize: 12, fontWeight: 700, flexShrink: 0 }}
+                        >{item.is_hidden ? 'Show' : 'Hide'}</button>
                         <button
                           onClick={() => deleteItem(item.id)}
                           aria-label="Delete item"
