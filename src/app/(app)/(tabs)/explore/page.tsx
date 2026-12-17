@@ -2,10 +2,10 @@ import Link from 'next/link';
 import { MS, NavSpacer } from '@/components/gb/kit';
 import { type RealCafe } from '@/components/gb/cards';
 import { ExploreSearch } from '@/components/gb/ExploreSearch';
-import { apiJsonOr } from '@/lib/api';
+import { fetchCafesOrMock } from '@/lib/cafeFetch';
 
 async function getCafes(): Promise<RealCafe[]> {
-  return apiJsonOr<RealCafe[]>('/api/grabit/cafes', [], { next: { revalidate: 300 } });
+  return fetchCafesOrMock(false);
 }
 
 export default async function ExplorePage(

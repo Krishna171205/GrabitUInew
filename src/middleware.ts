@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { brandSlugForHost, brandRoute } from '@/lib/cafeSkin';
+import { brandSlugForHost, brandRoute, outletPath } from '@/lib/cafeSkin';
 
 interface StaffPayload {
   exp?: number;
@@ -84,6 +84,13 @@ export function middleware(req: NextRequest) {
       res.headers.set('Cache-Control', 'no-store');
       return res;
     }
+  }
+
+  const outlet = outletPath(req.headers.get('x-forwarded-host') ?? host, pathname);
+  if (outlet) {
+    const url = req.nextUrl.clone();
+    url.pathname = outlet;
+    return NextResponse.rewrite(url);
   }
 
   // The wallet routes used to be orphaned here while the backend was missing. The wallet is

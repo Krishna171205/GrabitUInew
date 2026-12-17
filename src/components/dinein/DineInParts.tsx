@@ -73,40 +73,44 @@ export function Sheet({ onClose, children, tall }: { onClose: () => void; childr
   );
 }
 
-export function WifiSheet({ cafeName, wifi, onClose }: { cafeName: string; wifi: { ssid: string; password: string | null }; onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
+export function WifiSheet({ wifi, onClose, justCopied = false }: { cafeName?: string; wifi: { ssid: string; password: string | null }; onClose: () => void; justCopied?: boolean }) {
+  // justCopied: the tap that opened the sheet already put the password on the clipboard.
+  const [copied, setCopied] = useState(justCopied);
   async function copy() {
     try {
       await navigator.clipboard.writeText(wifi.password!);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     } catch { /* clipboard unavailable: the password is shown, long-press to copy */ }
   }
-  const field = (label: string, value: string) => (
-    <div style={{ background: '#fff', border: '1px solid var(--gb-line)', borderRadius: 14, padding: '11px 14px', textAlign: 'left' }}>
-      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--gb-muted)' }}>{label}</div>
-      <div style={{ fontSize: 15.5, fontWeight: 700, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', overflowWrap: 'anywhere', color: 'var(--gb-text-strong)' }}>{value}</div>
-    </div>
-  );
   return (
     <Sheet onClose={onClose}>
-      <div style={{ display: 'grid', gap: 10, textAlign: 'center', justifyItems: 'center' }}>
-        <span style={{ width: 52, height: 52, borderRadius: 16, background: 'var(--gb-primary-soft)', display: 'grid', placeItems: 'center' }}>
-          <MS name="wifi" size={28} color="var(--gb-primary)" />
+      <style>{SHEET_CSS}</style>
+      <div style={{ display: 'grid', gap: 8, textAlign: 'center', justifyItems: 'center', paddingTop: 8 }}>
+        <span style={{ width: 60, height: 60, borderRadius: 16, background: 'var(--gb-primary-soft)', display: 'grid', placeItems: 'center' }}>
+          <MS name="wifi" size={32} color="var(--gb-primary)" />
         </span>
-        <b style={{ fontSize: 19, fontWeight: 800, color: 'var(--gb-text-strong)' }}>{cafeName} Wi-Fi</b>
-        <small style={{ fontSize: 13.5, color: 'var(--gb-muted)', marginTop: -6 }}>Free for guests at the cafe</small>
+        <b style={{ marginTop: 8, fontSize: 20, fontWeight: 800, color: 'var(--gb-text-strong)' }}>Connect to Wi-Fi</b>
+        <span style={{ fontSize: 14, color: 'var(--gb-muted)' }}>Switch to the cafe Wi-Fi for a faster experience</span>
       </div>
-      <div style={{ display: 'grid', gap: 8, marginTop: 16 }}>
-        {field('Network', wifi.ssid)}
-        {field('Password', wifi.password ?? 'Open network, no password')}
+      <div style={{ marginTop: 18, display: 'grid', gap: 12, justifyItems: 'center', background: 'var(--gb-line)', borderRadius: 14, padding: '16px 14px', textAlign: 'center' }}>
+        <b style={{ fontSize: 16, color: 'var(--gb-text-strong)', overflowWrap: 'anywhere' }}>{wifi.ssid}</b>
+        {wifi.password ? (
+          <button type="button" onClick={copy} className="gb-press" aria-label="Copy password" style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, maxWidth: '100%', padding: '0 16px', borderRadius: 10, border: '1px solid var(--gb-line-2)', background: '#fff', fontSize: 15, color: 'var(--gb-text-strong)', cursor: 'pointer' }}>
+            <span style={{ overflowWrap: 'anywhere' }}>Password - {wifi.password}</span>
+            <MS name={copied ? 'check' : 'content_copy'} size={18} color="var(--gb-primary)" />
+          </button>
+        ) : (
+          <span style={{ fontSize: 14, color: 'var(--gb-muted)' }}>Open network, no password</span>
+        )}
       </div>
       {wifi.password && (
-        <button type="button" onClick={copy} className="gb-press" style={{ marginTop: 16, minHeight: 50, borderRadius: 16, border: 'none', background: 'var(--gb-primary)', color: '#fff', fontSize: 15.5, fontWeight: 800, cursor: 'pointer' }}>
-          <span aria-live="polite">{copied ? 'Password copied' : 'Copy password'}</span>
-        </button>
+        <small aria-live="polite" style={{ marginTop: 12, textAlign: 'center', fontSize: 13, color: 'var(--gb-muted)' }}>
+          {copied ? 'Password copied. ' : ''}Open Wi-Fi settings, pick {wifi.ssid} and paste.
+        </small>
       )}
-      <small style={{ marginTop: 10, textAlign: 'center', fontSize: 12, color: 'var(--gb-muted)' }}>Open Wi-Fi settings, pick {wifi.ssid} and paste the password.</small>
+      <button type="button" onClick={onClose} className="gb-press" style={{ marginTop: 16, minHeight: 50, borderRadius: 14, border: 'none', background: 'var(--gb-primary)', color: '#fff', fontSize: 16, fontWeight: 800, cursor: 'pointer' }}>
+        Okay
+      </button>
     </Sheet>
   );
 }

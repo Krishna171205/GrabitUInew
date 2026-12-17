@@ -22,15 +22,34 @@ export function brandSlugForHost(host: string | null | undefined): string | null
   return (name && BRAND_HOSTS[name]) || null;
 }
 
+/**
+ * One address for a brand with several outlets, the outlet picked by the first path segment:
+ * cookiepookie.letsgrabbit.com/ashok-vihar. No skin or lockdown, only a shorter way in.
+ */
+const OUTLET_HOSTS: Record<string, Record<string, string>> = {
+  'cookiepookie.letsgrabbit.com': { 'ashok-vihar': 'cookiepookie-ashok-vihar', 'shalimar-bagh': 'cookiepookie-shalimar-bagh' },
+  'cookiepookie.localhost': { 'ashok-vihar': 'cookiepookie-ashok-vihar', 'shalimar-bagh': 'cookiepookie-shalimar-bagh' }, // local testing only
+};
+
+/** The /<slug>/... path to serve for an outlet's short path on its brand's address, or null. */
+export function outletPath(host: string | null | undefined, pathname: string): string | null {
+  const outlets = OUTLET_HOSTS[host?.split(':')[0].trim().toLowerCase() ?? ''];
+  const [, first = '', ...rest] = pathname.split('/');
+  const slug = outlets && Object.hasOwn(outlets, first) ? outlets[first] : null;
+  return slug && ['', slug, ...rest].join('/');
+}
+
 /** Tab / home-screen icon for a cafe's own address (replaces the Grabbit cup). */
 export const BRAND_FAVICON: Record<string, { svg: string; png: string }> = {
   'the-naked-bowl': { svg: '/cafes/the-naked-bowl-favicon.svg', png: '/cafes/the-naked-bowl-favicon.png' },
+  'the-ramyun-house': { svg: '/cafes/the-ramyun-house-favicon.svg', png: '/cafes/the-ramyun-house-favicon.png' },
 };
 
 /** Banner art, keyed by slug. Replaces the cover the cafe uploaded. */
 export const COVER_ART: Record<string, string> = {
   // Their own collage, with the cream background recoloured to brand green.
   'the-naked-bowl': '/cafes/the-naked-bowl-cover.jpg',
+  'the-ramyun-house': '/cafes/the-ramyun-house-cover.jpg',
 };
 
 export type FindUs = {
@@ -58,6 +77,17 @@ export const FIND_US: Record<string, FindUs> = {
     fssai: '23326005002987',
     mapsQuery: 'The Naked Bowl Model Town 2 New Delhi',
   },
+  'the-ramyun-house': {
+    photo: '/cafes/the-ramyun-house-cover.jpg',
+    logo: '/cafes/the-ramyun-house-logo.jpg',
+    area: 'Sector 7, Rohini',
+    address: '1st Floor, C9/23, Pocket 9, Sector 7, Rohini, Delhi 110085',
+    phone: '',
+    phoneDisplay: 'Dine-in Ramyun Bar',
+    amenities: ['Korean ramyun & bowls', 'Imported Korean drinks', 'Indoor seating', 'Table games'],
+    fssai: '',
+    mapsQuery: 'Ramyun House Sector 7 Rohini New Delhi',
+  },
 };
 
 /** Sign-in screen copy and logo for a cafe's own address (replaces the Grabbit cup). */
@@ -66,6 +96,11 @@ export const BRAND_LOGIN: Record<string, { name: string; logo: string; tagline: 
     name: 'The Naked Bowl',
     logo: '/cafes/the-naked-bowl-logo.svg',
     tagline: 'Order ahead and skip the queue.',
+  },
+  'the-ramyun-house': {
+    name: 'Ramyun House',
+    logo: '/cafes/the-ramyun-house-logo.jpg',
+    tagline: 'Ramyun, snacks & Korean drinks in Rohini.',
   },
 };
 
@@ -81,7 +116,7 @@ const BRAND_SHARED_PATHS = [
 // The customer pages under /<slug>/. On a cafe's own address they are reached without the cafe
 // name (/cart, not /the-naked-bowl/cart): the address already says whose it is. Staff pages
 // (manage) and the retired wallet stay on the main site, where their own checks apply.
-const BRAND_CAFE_ROUTES = ['cart', 'order', 'table', 'dues', 'booking'];
+const BRAND_CAFE_ROUTES = ['cart', 'order', 'table', 'dues', 'booking', 'play'];
 
 export type BrandRoute =
   | { action: 'pass' }

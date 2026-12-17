@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import { upstreamPath } from '@/lib/upstream-path';
+import { MOCKS_ALLOWED } from '@/lib/mockMode';
 
 // Only allow proxying to grabit/* routes, prevents this proxy from reaching
 // Gradient 365 portals, admin routes, or any non-grabit Express endpoints.
@@ -8,10 +9,64 @@ function isPathAllowed(pathParts: string[]): boolean {
   return pathParts[0] === 'grabit' && pathParts.length >= 2;
 }
 
+/**
+ * Read-only storefront mock data, for developing locally without the API (NEXT_PUBLIC_API_URL unset).
+ * Never in production (see mockMode): the catalog is loaded here, on first use, only where it's allowed.
+ */
+async function mockProxyGet(pathParts: string[], searchParams: URLSearchParams): Promise<NextResponse | null> {
+  const {
+    MOCK_CAFES,
+    getMockCafeMenu,
+    getMockOffers,
+    getMockReviews,
+    getMockSlots,
+    nearbyMockCafes,
+    searchMockCafes,
+    searchMockDishes,
+  } = await import('@/lib/mockCafes');
+  const [, section, slug, sub] = pathParts;
+  if (section === 'cafes') {
+    if (!slug) return NextResponse.json(MOCK_CAFES);
+    if (slug === 'search') return NextResponse.json(searchMockCafes(searchParams.get('q') ?? ''));
+    if (slug === 'nearby') {
+      const lat = Number(searchParams.get('lat'));
+      const lng = Number(searchParams.get('lng'));
+      const r = Number(searchParams.get('radiusKm') ?? 5);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return NextResponse.json([]);
+      return NextResponse.json(nearbyMockCafes(lat, lng, Number.isFinite(r) ? r : 5));
+    }
+    if (sub === 'status') return NextResponse.json({ acceptingOrders: true, reopensAt: null });
+    if (sub === 'reviews') return NextResponse.json(getMockReviews(slug));
+    if (sub === 'google-review') return NextResponse.json({ url: null });
+  }
+  if (section === 'menu') {
+    if (slug === 'search') return NextResponse.json(searchMockDishes(searchParams.get('q') ?? ''));
+    if (slug) {
+      const menu = getMockCafeMenu(slug);
+      return menu ? NextResponse.json(menu) : NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+  }
+  if (section === 'offers' && slug && !sub) {
+    return NextResponse.json(getMockOffers(slug));
+  }
+  if (section === 'slots' && slug && !sub) {
+    return NextResponse.json({ slots: getMockSlots(slug, searchParams.get('date')) });
+  }
+  return null;
+}
+
 async function proxyRequest(req: NextRequest, pathParts: string[], method: string) {
   const path = upstreamPath(pathParts);
   if (!isPathAllowed(pathParts) || path === null) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  if (!process.env.NEXT_PUBLIC_API_URL) {
+    if (method === 'GET' && MOCKS_ALLOWED) {
+      const mocked = await mockProxyGet(pathParts, req.nextUrl.searchParams);
+      if (mocked) return mocked;
+    }
+    return NextResponse.json({ error: 'Upstream unavailable' }, { status: 502 });
   }
 
   const cookieStore = await cookies();

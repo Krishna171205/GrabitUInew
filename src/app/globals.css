@@ -474,6 +474,66 @@ html.lenis, html.lenis body {
 }
 .gb-app[data-cafe="the-naked-bowl"] .gb-serif { font-weight: 800 !important; letter-spacing: -0.03em; }
 
+/* Ramyun House (ramyun.letsgrabbit.com): rice-paper cream, gochujang crimson, nori charcoal. */
+.gb-app[data-cafe="the-ramyun-house"] {
+  --gb-surface: #FAF4EC;
+  --gb-card: #FFFDF9;
+  --gb-ink: #191412;
+  --gb-text: #27201C;
+  --gb-text-strong: #140F0D;
+  --gb-primary: #D83A1E;
+  --gb-on-primary: #FFFFFF;
+  --gb-primary-soft: #FCE4DE;
+  --gb-primary-pale: #FFF1EE;
+  --gb-muted: #6E625B;
+  --gb-muted-2: #9A8B82;
+  --gb-line: #EADFD2;
+  --gb-line-2: #E4D7C7;
+  --gb-line-3: #D8C8B6;
+  --gb-gold: #C98A2C;
+  --gb-peach: #F9B8A6;
+  --gb-hero: linear-gradient(158deg, #140F0D 0%, #3E150E 55%, #D83A1E 120%);
+  /* Clash Display for headings, General Sans for text (src/fonts/fontshare.ts). */
+  --gb-serif: var(--font-clash), var(--font-archivo), var(--font-deva), system-ui, sans-serif;
+  --gb-sans: var(--font-general), var(--font-instrument), var(--font-deva), system-ui, -apple-system, sans-serif;
+}
+/* Its landing (the Grabbit mascot, .rm-c) is in Grabbit's own blues and Satoshi, and so are the pages
+   its cards open (.rm-p: Wi-Fi, feedback, games, directions): while either is up, the tokens go back to
+   Grabbit's. */
+.gb-app[data-cafe="the-ramyun-house"]:has(:is(.rm-c, .rm-p)) {
+  --gb-surface: #F8FAFC;
+  --gb-card: #ffffff;
+  --gb-ink: #0F172A;
+  --gb-text: #1E293B;
+  --gb-text-strong: #020617;
+  --gb-primary: #0055D4;
+  --gb-primary-soft: #CCE0FF;
+  --gb-primary-pale: #E6F0FF;
+  --gb-muted: #64748B;
+  --gb-muted-2: #94A3B8;
+  --gb-line: #E2E8F0;
+  --gb-line-2: #E2E8F0;
+  --gb-line-3: #CBD5E1;
+  --gb-gold: #0040A1;
+  --gb-peach: #99BBFF;
+  --gb-hero: linear-gradient(158deg, #050B14 0%, #003380 58%, #0055D4 116%);
+  --gb-serif: var(--font-ui), var(--font-deva), system-ui, sans-serif;
+  --gb-sans: var(--font-ui), var(--font-deva), system-ui, -apple-system, sans-serif;
+  background: #F4F6FA;
+}
+.gb-app[data-cafe="the-ramyun-house"]:has(.rm-p) { background: #fff; }
+/* The bunny landing (RamyunHome, .rm-c: Ramyun House, CookiePookie) is as tall as what's on it: the global
+   884px floor would let it scroll for nothing. */
+body:has(.rm-c) { min-height: 100dvh; }
+/* While the page loads: the landing's mist instead of the generic grey skeleton, which flashed first. */
+.gb-app[data-cafe="the-ramyun-house"] .gb-route-loading { background: #F4F6FA; animation: none; }
+.gb-app[data-cafe="the-ramyun-house"] .gb-route-loading > * { visibility: hidden; }
+/* On the bunny landing the mascot says hello and hands over to the cafe's cards (about 1.3s) before the
+   cookie sheet comes up over the bottom of it. Hidden, not just transparent, while it waits, so it can't take
+   a tap meant for the page. */
+body:has(.rm-c) .gb-consent { visibility: hidden; transition-property: opacity, transform, visibility; }
+body:has(.rm-c) .gb-consent[data-phase='in'] { visibility: visible; transition-delay: 1.8s; }
+
 /* Material Symbols Rounded glyph */
 .gb-ms {
   font-family: 'Material Symbols Rounded';

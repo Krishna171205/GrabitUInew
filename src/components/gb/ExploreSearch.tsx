@@ -90,18 +90,28 @@ export function ExploreSearch({ cafes, initialQuery }: { cafes: RealCafe[]; init
   const shownIds = new Set(nearbyShown.map((c) => c.id));
   const restResults = cafeResults.filter((c) => !shownIds.has(c.id));
 
-  // debounced server search — cafés matched by name/city, dishes matched by name/category
+  // debounced server search — cafés matched by name/city, dishes matched by name/category.
+  // While developing without the API, the mock catalog answers instead (loaded only then, never in
+  // production: there a failed search just keeps what's shown).
   useEffect(() => {
     if (!query) { setCafeResults(cafes); setDishResults([]); return; }
     const controller = new AbortController();
     const timer = setTimeout(() => {
       const qs = `q=${encodeURIComponent(query)}`;
       Promise.all([
-        fetch(`/api/proxy/grabit/cafes/search?${qs}`, { signal: controller.signal }).then((res) => (res.ok ? res.json() : [])),
-        fetch(`/api/proxy/grabit/menu/search?${qs}`, { signal: controller.signal }).then((res) => (res.ok ? res.json() : [])),
+        fetch(`/api/proxy/grabit/cafes/search?${qs}`, { signal: controller.signal })
+          .then((res) => (res.ok ? res.json() : Promise.reject(new Error('proxy')))),
+        fetch(`/api/proxy/grabit/menu/search?${qs}`, { signal: controller.signal })
+          .then((res) => (res.ok ? res.json() : Promise.reject(new Error('proxy')))),
       ])
         .then(([cafeRes, dishRes]) => { setCafeResults(cafeRes); setDishResults(dishRes); })
-        .catch(() => {});
+        .catch(async (err) => {
+          if (err?.name === 'AbortError' || process.env.NODE_ENV === 'production') return;
+          const { searchMockCafes, searchMockDishes } = await import('@/lib/mockCafes');
+          if (controller.signal.aborted) return;
+          setCafeResults(searchMockCafes(query));
+          setDishResults(searchMockDishes(query));
+        });
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query, cafes]);

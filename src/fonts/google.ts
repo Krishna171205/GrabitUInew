@@ -71,6 +71,35 @@ export const archivo = localFont({
   preload: false,
   declarations: [{ prop: 'unicode-range', value: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD' }],
 });
+// The table-side menu laid out like District's (DistrictMenu): its text face, a book serif for names and
+// headings, and a school-hand script for section titles. preload:false, so only that menu downloads them.
+export const beVietnam = localFont({
+  src: [
+    { path: './google/BeVietnamPro-latin-400.woff2', weight: '400', style: 'normal' },
+    { path: './google/BeVietnamPro-latin-500.woff2', weight: '500', style: 'normal' },
+    { path: './google/BeVietnamPro-latin-600.woff2', weight: '600', style: 'normal' },
+    { path: './google/BeVietnamPro-latin-700.woff2', weight: '700', style: 'normal' },
+  ],
+  variable: '--font-vietnam',
+  display: 'swap',
+  preload: false,
+  declarations: [{ prop: 'unicode-range', value: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD' }],
+});
+export const libreBaskerville = localFont({
+  src: [{ path: './google/LibreBaskerville-latin-400-700.woff2', weight: '400 700', style: 'normal' }],
+  variable: '--font-baskerville',
+  display: 'swap',
+  preload: false,
+  declarations: [{ prop: 'unicode-range', value: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD' }],
+});
+export const eduHand = localFont({
+  src: [{ path: './google/EduNSWACTFoundation-latin-400.woff2', weight: '400', style: 'normal' }],
+  variable: '--font-edu-hand',
+  display: 'swap',
+  preload: false,
+  declarations: [{ prop: 'unicode-range', value: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD' }],
+});
+
 export const instrumentSans = localFont({
   src: [{ path: './google/InstrumentSans-latin-400-600.woff2', weight: '400 600', style: 'normal' }],
   variable: '--font-instrument',
