@@ -99,6 +99,8 @@ type MenuItemWithRating = GrabbitMenuItem & { highly_reordered?: boolean };
 type CafeWithRating = GrabbitCafe & { avg_rating?: number | null; review_count?: number; logo_url?: string | null; bio?: string | null; brand_color?: string | null; instagram_handle?: string | null; cooking_request_enabled?: boolean; legal_name?: string | null; address?: string | null; fssai_number?: string | null; table_call_waiter?: boolean | null; table_call_water?: boolean | null; table_call_bill?: boolean | null; table_call_cutlery?: boolean | null; table_service_enabled?: boolean | null; quick_bite_ids?: number[] | null };
 
 interface Props {
+  /** Served on the brand's own outlet address (see cafeSkin OUTLET_HOSTS). */
+  outletSite?: boolean;
   slug: string;
   cafeList?: RealCafe[];
   cafe: CafeWithRating;
@@ -137,7 +139,7 @@ function TagBadges({ item }: { item: { allergens?: string[]; dietary?: string[] 
   );
 }
 
-export default function MenuClient({ slug, cafeList, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, tableCode = null, tableLinkInvalid = false, initialQuery = null, initialAcceptingOrders, initialReopensAt = null, browse }: Props) {
+export default function MenuClient({ slug, cafeList, cafe, items: initialItems, addons, variations = [], optionGroups = [], customerName, topItems = [], favorites = [], offers: initialOffers = [], isLoggedIn = false, table = null, tableCode = null, tableLinkInvalid = false, outletSite = false, initialQuery = null, initialAcceptingOrders, initialReopensAt = null, browse }: Props) {
   const skin = useSkin();
   const cafePath = useCafePath(slug);
   // On the cafe's own address there is no Grabbit home to go back to (/home redirects to the cafe
@@ -266,9 +268,11 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     }
   }
   const router = useRouter();
+  // Cookie Pookie's new landing is only for its own address; letsgrabbit.com/<slug> keeps the usual page.
+  const district = outletSite ? districtCafe(slug) : null;
   // At a table the page has its own back handling (menu page layer, table home); never the Grabbit-wide home.
   // The District-style cafes (lib/districtMenu) step back through their own landing, menu and sheets.
-  useBackTo(table || isBrowseOnly(slug) || districtCafe(slug) ? null : '/home'); // browser back matches the hero back arrow
+  useBackTo(table || isBrowseOnly(slug) || district ? null : '/home'); // browser back matches the hero back arrow
 
   // Dine-in tag entry (/{slug}?t=<code>): remember the table for this session so cart/checkout become
   // dine-in (no pickup slot), and for the visit so every screen leads back here. A plain visit with no
@@ -787,7 +791,6 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   }
 
   // Cookie Pookie: the Ramyun House landing, with its menu laid out like District's, ordering here.
-  const district = districtCafe(slug);
   if (district) {
     const plainAdd = (item: GrabbitMenuItem) =>
       guardedAdd(item.id, () =>

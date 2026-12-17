@@ -31,9 +31,14 @@ const OUTLET_HOSTS: Record<string, Record<string, string>> = {
   'cookiepookie.localhost': { 'ashok-vihar': 'cookiepookie-ashok-vihar', 'shalimar-bagh': 'cookiepookie-shalimar-bagh' }, // local testing only
 };
 
+const outletsOf = (host: string | null | undefined) => OUTLET_HOSTS[host?.split(':')[0].trim().toLowerCase() ?? ''];
+
+/** Whether this is a brand's outlet address, the only place the new outlet landing is shown. */
+export const isOutletHost = (host: string | null | undefined) => !!outletsOf(host);
+
 /** The /<slug>/... path to serve for an outlet's short path on its brand's address, or null. */
 export function outletPath(host: string | null | undefined, pathname: string): string | null {
-  const outlets = OUTLET_HOSTS[host?.split(':')[0].trim().toLowerCase() ?? ''];
+  const outlets = outletsOf(host);
   const [, first = '', ...rest] = pathname.split('/');
   const slug = outlets && Object.hasOwn(outlets, first) ? outlets[first] : null;
   return slug && ['', slug, ...rest].join('/');

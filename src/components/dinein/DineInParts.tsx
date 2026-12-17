@@ -73,7 +73,45 @@ export function Sheet({ onClose, children, tall }: { onClose: () => void; childr
   );
 }
 
-export function WifiSheet({ wifi, onClose, justCopied = false }: { cafeName?: string; wifi: { ssid: string; password: string | null }; onClose: () => void; justCopied?: boolean }) {
+export function WifiSheet({ cafeName, wifi, onClose }: { cafeName: string; wifi: { ssid: string; password: string | null }; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(wifi.password!);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard unavailable: the password is shown, long-press to copy */ }
+  }
+  const field = (label: string, value: string) => (
+    <div style={{ background: '#fff', border: '1px solid var(--gb-line)', borderRadius: 14, padding: '11px 14px', textAlign: 'left' }}>
+      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--gb-muted)' }}>{label}</div>
+      <div style={{ fontSize: 15.5, fontWeight: 700, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', overflowWrap: 'anywhere', color: 'var(--gb-text-strong)' }}>{value}</div>
+    </div>
+  );
+  return (
+    <Sheet onClose={onClose}>
+      <div style={{ display: 'grid', gap: 10, textAlign: 'center', justifyItems: 'center' }}>
+        <span style={{ width: 52, height: 52, borderRadius: 16, background: 'var(--gb-primary-soft)', display: 'grid', placeItems: 'center' }}>
+          <MS name="wifi" size={28} color="var(--gb-primary)" />
+        </span>
+        <b style={{ fontSize: 19, fontWeight: 800, color: 'var(--gb-text-strong)' }}>{cafeName} Wi-Fi</b>
+        <small style={{ fontSize: 13.5, color: 'var(--gb-muted)', marginTop: -6 }}>Free for guests at the cafe</small>
+      </div>
+      <div style={{ display: 'grid', gap: 8, marginTop: 16 }}>
+        {field('Network', wifi.ssid)}
+        {field('Password', wifi.password ?? 'Open network, no password')}
+      </div>
+      {wifi.password && (
+        <button type="button" onClick={copy} className="gb-press" style={{ marginTop: 16, minHeight: 50, borderRadius: 16, border: 'none', background: 'var(--gb-primary)', color: '#fff', fontSize: 15.5, fontWeight: 800, cursor: 'pointer' }}>
+          <span aria-live="polite">{copied ? 'Password copied' : 'Copy password'}</span>
+        </button>
+      )}
+      <small style={{ marginTop: 10, textAlign: 'center', fontSize: 12, color: 'var(--gb-muted)' }}>Open Wi-Fi settings, pick {wifi.ssid} and paste the password.</small>
+    </Sheet>
+  );
+}
+
+export function WifiConnectSheet({ wifi, onClose, justCopied = false }: { wifi: { ssid: string; password: string | null }; onClose: () => void; justCopied?: boolean }) {
   // justCopied: the tap that opened the sheet already put the password on the clipboard.
   const [copied, setCopied] = useState(justCopied);
   async function copy() {
