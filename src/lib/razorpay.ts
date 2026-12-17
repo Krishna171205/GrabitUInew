@@ -50,6 +50,25 @@ function loadSdk(): Promise<void> {
 }
 
 /**
+ * Has our server seen this order leave "pending" (paid, refunded or failed)? Asks
+ * verify-payment, which also covers a webhook that never arrived. False on any error.
+ */
+async function paymentSettled(orderId: number, returnPath: string): Promise<boolean> {
+  try {
+    const token = new URL(returnPath, window.location.origin).searchParams.get('t') ?? '';
+    const res = await fetch(`/api/proxy/grabit/orders/${orderId}/verify-payment?t=${encodeURIComponent(token)}`, { method: 'POST' });
+    if (!res.ok) return false;
+    const { payment_status } = await res.json();
+    return Boolean(payment_status) && payment_status !== 'pending';
+  } catch {
+    return false;
+  }
+}
+
+/** 5s apart, so ten minutes of polling: past that only a return to the tab checks again. */
+const MAX_STATUS_CHECKS = 120;
+
+/**
  * Opens Razorpay Checkout for an order that already exists. Same contract as
  * launchCashfreeCheckout: an error string when the customer is still on this page
  * (SDK failed, or they closed the modal), null when we are navigating to returnPath.
@@ -58,6 +77,10 @@ function loadSdk(): Promise<void> {
  * The order page this navigates to verifies server-side (webhook, then a Get-Order
  * poll), so nothing from the browser is trusted, including the signature Checkout
  * hands the handler.
+ *
+ * Checkout's callback cannot be relied on: it can sit on "Processing your payment"
+ * after the money has moved (seen on iPhone after the UPI app). So the server is
+ * asked too, while the sheet is open and when it is closed.
  */
 export async function launchRazorpayCheckout(
   session: RazorpaySession,
@@ -73,6 +96,28 @@ export async function launchRazorpayCheckout(
   const brand = checkoutBrand();
   const prefill = await customerPrefill();
   return new Promise<string | null>((resolve) => {
+    let finished = false;
+    let checks = 0;
+    const finish = (result: string | null) => {
+      if (finished) return;
+      finished = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      if (result === null) window.location.assign(`${window.location.origin}${returnPath}`);
+      resolve(result);
+    };
+    const check = async () => {
+      if (finished || document.visibilityState !== 'visible') return;
+      if (!(await paymentSettled(orderId, returnPath)) || finished) return;
+      finish(null);
+      rzp.close();
+    };
+    const onVisible = () => { check(); };
+    const timer = setInterval(() => {
+      if (++checks > MAX_STATUS_CHECKS) clearInterval(timer);
+      else check();
+    }, 5000);
+    document.addEventListener('visibilitychange', onVisible);
     // @ts-ignore - injected on window by the SDK script above
     const rzp = new window.Razorpay({
       key: session.key_id,
@@ -98,16 +143,17 @@ export async function launchRazorpayCheckout(
           preferences: { show_default_blocks: false },
         },
       },
-      handler: () => {
-        window.location.assign(`${window.location.origin}${returnPath}`);
-        resolve(null);
-      },
+      handler: () => finish(null),
       modal: {
         // Checkout's default pushes its own history entries and, on exit, pops back through
         // them and past this page (to the Grabbit home, cart state and all). Handle the
         // arrow inside the modal only, so exiting just closes it and leaves the cart as is.
         handleback: false,
-        ondismiss: () => resolve('Payment was not completed. Please try again.'),
+        // Closing a stuck sheet must not read as "not paid", or the customer pays twice.
+        ondismiss: async () => {
+          if (finished) return;
+          finish((await paymentSettled(orderId, returnPath)) ? null : 'Payment was not completed. Please try again.');
+        },
       },
     });
     rzp.on('payment.failed', (resp: { error?: unknown }) => {
