@@ -38,6 +38,7 @@ export interface GrabbitMenuItem {
   category: GrabbitMenuCategory;
   image_url: string | null;
   is_available: boolean;
+  is_hidden?: boolean;
   subcategory_id: number | null;
   subcategory_name: string | null;
   sort_order: number;
