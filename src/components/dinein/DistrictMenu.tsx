@@ -35,6 +35,8 @@ import { useSkin } from '@/lib/skinContext';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import { beVietnam, eduHand, libreBaskerville } from '@/fonts/google';
 import { FeedbackSheet, GoogleG, InstagramIcon, WifiSheet } from './DineInParts';
+import OutletLoginSheet from './OutletLoginSheet';
+import { isOutletHost } from '@/lib/cafeSkin';
 import type { MenuSlot } from './RamyunExperience';
 import type { Place } from './RamyunHome';
 import type { Dish } from './ramyunKit';
@@ -934,7 +936,11 @@ export default function DistrictMenu({
 
   const offer = offers[0];
   const insta = instagramHandle?.trim().replace(/^@/, '');
-  const login = () => router.push(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  const [signingIn, setSigningIn] = useState(false);
+  const login = () => {
+    if (isOutletHost(window.location.host)) setSigningIn(true);
+    else router.push(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  };
   /** Another of the landing's places: a sheet open over the menu closes first, its history entry with it. */
   const goPlace = (p: Place) => {
     if (!live.current.layer || !entry().dmSheet) return onPlace(p);
@@ -1090,6 +1096,8 @@ export default function DistrictMenu({
       )}
 
       {dock}
+
+      {signingIn && <OutletLoginSheet onClose={() => setSigningIn(false)} onDone={() => { setSigningIn(false); router.refresh(); }} />}
 
       {layer?.kind === 'dish' && <DishSheet key={layer.item.id} item={layer.item} cart={cart} onClose={closeLayer} />}
 

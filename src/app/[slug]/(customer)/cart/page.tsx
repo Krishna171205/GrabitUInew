@@ -23,6 +23,8 @@ import { useOfferRotation, OFFER_SLIDE_MS } from '@/components/gb/useOfferRotati
 import { useBackTo } from '@/lib/useBackTo';
 import { menuImageSrc } from '@/lib/menu-image';
 import { useSkin, useCafePath } from '@/lib/skinContext';
+import { isOutletHost } from '@/lib/cafeSkin';
+import OutletLoginSheet from '@/components/dinein/OutletLoginSheet';
 import { AddressSheet } from '@/components/gb/AddressSheet';
 import { getPickedAddress, listAddresses, quoteDelivery, saveAddress, setPickedAddress, shortAddress, type DeliveryQuote, type DraftAddress } from '@/components/gb/delivery';
 import { useBrandOutlets } from '@/components/gb/OutletSwitch';
@@ -589,6 +591,7 @@ export default function CartPage() {
   const [slotsData, setSlotsData] = useState<SlotsData | null>(null);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
+  const [showLoginSheet, setShowLoginSheet] = useState(false); // outlet addresses sign in on this page
   const [showOfflineModal, setShowOfflineModal] = useState(false);
   // Only known when the pre-flight status check below catches it - the order-creation
   // CAFE_OFFLINE path (further down) has no timer info to offer, so this stays null there.
@@ -1247,7 +1250,11 @@ export default function CartPage() {
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
     setCheckingAuth(false);
-    if (!me) { setShowLoginPrompt(true); return; }
+    if (!me) {
+      if (isOutletHost(window.location.host)) setShowLoginSheet(true);
+      else setShowLoginPrompt(true);
+      return;
+    }
     setName(me.name ?? '');
     setPhone(me.phone ?? '');
     await createOrder();
@@ -2172,6 +2179,11 @@ export default function CartPage() {
 
       </aside>
       </div>
+
+      {showLoginSheet && (
+        // Signed in: carry on with the order they just tapped.
+        <OutletLoginSheet onClose={() => setShowLoginSheet(false)} onDone={() => { setShowLoginSheet(false); placeOrder(); }} />
+      )}
 
       {showLoginPrompt && (
         <div
