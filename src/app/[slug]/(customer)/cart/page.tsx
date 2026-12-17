@@ -593,6 +593,22 @@ export default function CartPage() {
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   const [showLoginSheet, setShowLoginSheet] = useState(false); // outlet addresses sign in on this page
   const [onOutlet, setOnOutlet] = useState(false);
+  // "Complete your meal" turns by itself on outlet addresses, like Quick Bites on the menu: one card every
+  // 3.4s, waiting 7s after a touch. Still for anyone who asks for reduced motion.
+  const recRail = useRef<HTMLDivElement>(null);
+  const recPausedUntil = useRef(0);
+  const holdRecs = () => { recPausedUntil.current = Date.now() + 7000; };
+  useEffect(() => {
+    if (!onOutlet || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = window.setInterval(() => {
+      const el = recRail.current;
+      const card = el?.firstElementChild as HTMLElement | null;
+      if (!el || !card || document.hidden || Date.now() < recPausedUntil.current) return;
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+      el.scrollTo({ left: atEnd ? 0 : el.scrollLeft + card.offsetWidth + 10, behavior: 'smooth' });
+    }, 3400);
+    return () => window.clearInterval(t);
+  }, [onOutlet]);
   // Outlets have plain seating, no numbered tables: "Dine In" there is a choice told to the cafe in the
   // order note. The order itself stays a pickup one, as the API takes dine_in only with a table's code.
   const [eatHere, setEatHere] = useState(false);
@@ -1922,7 +1938,7 @@ export default function CartPage() {
               ))}
             </div>
           )}
-          <div className="gb-scroll" style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '0 14px 2px' }}>
+          <div ref={recRail} onPointerDown={holdRecs} onTouchMove={holdRecs} onWheel={holdRecs} className="gb-scroll" style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '0 14px 2px' }}>
             {shownRecs.map(r => (
               <div key={r.id} className="gb-rec-item" style={{ flex: 'none', width: 116, background: 'var(--gb-card)', border: '1px solid var(--gb-line-2)', borderRadius: 15, overflow: 'hidden', boxShadow: 'var(--gb-shadow-soft)' }}>
                 <div className="gb-rec-photo" style={{ position: 'relative', height: 84 }}>
