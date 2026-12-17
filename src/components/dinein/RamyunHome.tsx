@@ -18,7 +18,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { MS } from '@/components/gb/kit';
-import { GoogleG, InstagramIcon, Logo, WifiSheet } from './DineInParts';
+import { GoogleG, InstagramIcon, Logo, WifiConnectSheet } from './DineInParts';
 import GrabbitMascot, { landBunny, type MascotHandle } from './GrabbitMascot';
 import {
   DishPhoto,
@@ -647,7 +647,7 @@ export default function RamyunHome({
           </p>
         </main>
       )}
-      {wifiSheet && wifi && <WifiSheet wifi={wifi} justCopied={wifiSheet.copied} onClose={() => setWifiSheet(null)} />}
+      {wifiSheet && wifi && <WifiConnectSheet wifi={wifi} justCopied={wifiSheet.copied} onClose={() => setWifiSheet(null)} />}
     </div>
   );
 }

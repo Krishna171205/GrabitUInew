@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import { isOutletHost } from '@/lib/cafeSkin';
 import Link from 'next/link';
 import MenuClient from './MenuClient';
 import { MS } from '@/components/gb/kit';
@@ -157,6 +158,7 @@ export default async function HomePage(
 ) {
   const { slug } = await params;
   const { t, craving } = await searchParams;
+  const reqHeaders = await headers();
   const cookieStore = await cookies();
   const token = cookieStore.get('grabbit_customer_token')?.value ?? null;
 
@@ -191,6 +193,7 @@ export default async function HomePage(
       <>
         <h1 className="sr-only">{cafe.name}: menu{cafe.city ? ` in ${cafe.city}` : ''}</h1>
         <MenuClient
+          outletSite={isOutletHost(reqHeaders.get('x-forwarded-host') ?? reqHeaders.get('host'))}
           slug={slug} cafeList={[]} cafe={cafe} items={items} addons={[]} variations={[]} optionGroups={[]}
           customerName={null} topItems={[]} favorites={[]} offers={[]} isLoggedIn={false}
           table={null} tableCode={null} tableLinkInvalid={false} initialQuery={null}
@@ -234,6 +237,7 @@ export default async function HomePage(
       {/* The visible cafe name is not a heading element; this gives the page its H1. */}
       <h1 className="sr-only">{cafe.name}: {isBrowseOnly(slug) ? 'menu' : 'order ahead and pick up'}{cafe.city ? ` in ${cafe.city}` : ''}</h1>
     <MenuClient
+      outletSite={isOutletHost(reqHeaders.get('x-forwarded-host') ?? reqHeaders.get('host'))}
       slug={slug}
       cafeList={cafeList}
       // Wi-Fi password must not reach server HTML (indexed); WifiCard fetches it client-side.
