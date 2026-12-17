@@ -795,6 +795,17 @@ export default function CartPage() {
   }, [selectedSlot, prepMinutes, asapChosen, asapSlot?.slot_start]);
 
   const delivering = mode === 'delivery' && !dineInTable && deliveryEnabled;
+  // Eating in, there is no time to pick: take the earliest one. Not when the only times left are another
+  // day's (slotsData.label) or full - then the picker stays, so nobody is booked for later unawares.
+  const earliest = eatHere && !dineInTable && !delivering && !slotsData?.label && bookableSlots[0]?.available_count !== 0
+    ? bookableSlots[0]?.slot_start ?? null : null;
+  useEffect(() => {
+    if (!earliest) return;
+    setSelectedSlot(earliest);
+    setAsapChosen(true);
+    setShowCustomTime(false);
+    setCustomTimeIso(null);
+  }, [earliest]);
   // Cash on delivery means nothing at a table; pay-at-counter means nothing anywhere else.
   // And with the cafe's cash switch off, neither is on offer at all.
   useEffect(() => {
@@ -1796,7 +1807,7 @@ export default function CartPage() {
           </div>
         )}
       </div>
-      ) : (
+      ) : earliest ? null : (
       /* pickup slot */
       <div ref={slotRef} className={`gb-cart-card${shakeSlot ? ' gb-shake' : ''}`} style={{ margin: '22px 16px 0', background: '#fff', border: `1px solid ${shakeSlot ? 'var(--gb-primary)' : 'var(--gb-line-2)'}`, borderRadius: 20, padding: 18, boxShadow: '0 12px 26px -20px rgba(15,23,42,.4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
