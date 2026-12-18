@@ -88,6 +88,10 @@ const nextConfig: NextConfig = {
     // marketing pages' stock photos.
     remotePatterns: [
       'd1k5bio7n5wlqi.cloudfront.net',
+      // Hims Cafe's menu photos are still pointed at the CloudFront distribution of the
+      // site they were imported from. Not allowlisted means next/image answers 400
+      // ("url parameter is not allowed") and the card renders a broken-image icon.
+      'd3d6xjnqepzgsw.cloudfront.net',
       'gradient-cafe-assets-676591241313.s3.ap-south-1.amazonaws.com',
       'images.unsplash.com',
       'images.pexels.com',
