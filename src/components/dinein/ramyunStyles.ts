@@ -235,6 +235,24 @@ export const RAMYUN_CSS = `
   .rm-b-star { height: 30px; }
   .rm-c-powered { padding-top: 10px; }
 }
+/* Outlet pages in Safari: the toolbar floats over the bottom ~95px, so the whole bento has to fit above it on one screen. */
+@media (max-height: 900px) {
+  .gb-edges .rm-c-cover { height: calc(min(100vw, 480px) * .5); object-fit: cover; object-position: center 40%; }
+  .gb-edges .rm-b { --hw: 66px; padding-top: 6px; }
+  .gb-edges .rm-hs { margin-top: max(0px, calc(min(100vw, 480px) * .5 - 98px)); }
+  .gb-edges .rm-hs-say { bottom: 8px; }
+  .gb-edges .rm-hs-bubble { padding: 7px 11px 8px; font-size: 13.5px; }
+  .gb-edges .rm-hs-hi { font-size: 11px; }
+  .gb-edges .rm-b-card { gap: 5px; padding: 8px 10px 9px; }
+  .gb-edges .rm-b-card-menu { gap: 8px; padding: 10px 12px; }
+  .gb-edges .rm-b-chip { width: 28px; height: 28px; border-radius: 9px; }
+  .gb-edges .rm-b-tile { gap: 4px; }
+  .gb-edges .rm-b-tile-ph { aspect-ratio: 1.25; }
+  .gb-edges .rm-b-cta { height: 40px; }
+  .gb-edges .rm-b-act { height: 30px; }
+  .gb-edges .rm-b-star { height: 26px; }
+  .gb-edges .rm-c-powered { padding-top: 6px; }
+}
 /* Tall phones: a bigger host, and more room around the cards. */
 @media (max-width: 374px) {
   .rm-b-act { font-size: 12.5px; gap: 5px; }
