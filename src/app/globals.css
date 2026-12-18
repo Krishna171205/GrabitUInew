@@ -1261,3 +1261,10 @@ body:has(.rm-c) .gb-consent[data-phase='in'] { visibility: visible; transition-d
 @media (prefers-reduced-motion: reduce) {
   .gb-consent, .gb-consent[data-phase='out'] { transform: none; }
 }
+
+/* Safari's status bar and toolbar colour: see components/gb/SafariEdges.tsx. Safari needs 5px of each strip showing. */
+.gb-edges .edge-top::after, .gb-edges .edge-bottom::after { content: ""; position: fixed; left: 0; right: 0; height: 12px; z-index: 2147483000; pointer-events: none; }
+.gb-edges .edge-top::after { top: -7px; background: var(--edge-top-background); }
+.gb-edges .edge-bottom::after { bottom: -7px; background: var(--edge-bottom-background); }
+/* the viewport now runs under the home indicator: keep the last of the page clear of it */
+.gb-edges .gb-cust-shell { padding-bottom: env(safe-area-inset-bottom); }
