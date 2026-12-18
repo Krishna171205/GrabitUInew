@@ -59,10 +59,21 @@ export function Sheet({ onClose, children, tall }: { onClose: () => void; childr
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  // iOS Safari doesn't shrink the page for the keyboard: lift the sheet by what the keyboard covers, and cap it to what is left.
+  const [kb, setKb] = useState(0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const sync = () => setKb(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    sync();
+    vv.addEventListener('resize', sync);
+    vv.addEventListener('scroll', sync);
+    return () => { vv.removeEventListener('resize', sync); vv.removeEventListener('scroll', sync); };
+  }, []);
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 90, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+    <div style={{ position: 'fixed', inset: `0 0 ${kb}px`, zIndex: 90, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
       <div className="gb-tt-fade" onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(15,23,42,.45)' }} />
-      <div role="dialog" aria-modal="true" className="gb-tt-sheet" style={{ position: 'relative', width: '100%', maxWidth: 480, minHeight: tall ? '78dvh' : undefined, maxHeight: '92dvh', overflowY: 'auto', background: tall ? 'var(--gb-surface)' : '#fff', borderRadius: '24px 24px 0 0', padding: '10px 20px calc(24px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column' }}>
+      <div role="dialog" aria-modal="true" className="gb-tt-sheet" style={{ position: 'relative', width: '100%', maxWidth: 480, minHeight: tall ? '78dvh' : undefined, maxHeight: kb ? '100%' : '92dvh', overflowY: 'auto', background: tall ? 'var(--gb-surface)' : '#fff', borderRadius: '24px 24px 0 0', padding: '10px 20px calc(24px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column' }}>
         <span aria-hidden style={{ alignSelf: 'center', width: 38, height: 4, borderRadius: 2, background: 'var(--gb-line-2)', marginBottom: 10 }} />
         <button type="button" onClick={onClose} aria-label="Close" style={{ position: 'absolute', top: 12, right: 12, width: 36, height: 36, borderRadius: '50%', border: 'none', background: 'var(--gb-line)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
           <MS name="close" size={18} color="var(--gb-text)" />
