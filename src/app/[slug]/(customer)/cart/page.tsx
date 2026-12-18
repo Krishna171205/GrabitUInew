@@ -1297,7 +1297,7 @@ export default function CartPage() {
     }
     setName(me.name ?? '');
     setPhone(me.phone ?? '');
-    await createOrder();
+    await createOrder(undefined, undefined, { name: me.name ?? '', phone: me.phone ?? '' });
   }
 
   // Loads and launches the payment SDK (Cashfree or Razorpay, whichever the server
@@ -1317,7 +1317,7 @@ export default function CartPage() {
   // dropOffer/dropLoyalty: pass null to force a retry with that discount dropped
   // after the server rejects it (offer claimed by someone else, points spent on
   // another order since this cart was opened, cap hit, window closed).
-  async function createOrder(dropOffer?: null, dropLoyalty?: null) {
+  async function createOrder(dropOffer?: null, dropLoyalty?: null, who?: { name: string; phone: string }) {
     if (!cafeId) { setError('Could not load the café. Please try again.'); return; }
     if (submitting.current) return;
     setStrandedOrderUrl(null);
@@ -1331,8 +1331,8 @@ export default function CartPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-grabbit-actor': 'customer' },
         body: JSON.stringify({
-          customer_name: name.trim() || undefined,
-          customer_phone: phone,
+          customer_name: (who?.name ?? name).trim() || undefined,
+          customer_phone: who?.phone ?? phone, // `who`: just read from /me; the state set from it has not rendered yet
           cafe_id: cafeId,
           ...(dineInTable
             ? { order_type: 'dine_in', table_code: dineInTableCode() }
