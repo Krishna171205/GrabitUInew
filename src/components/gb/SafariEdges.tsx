@@ -47,6 +47,13 @@ function photoColor(img: HTMLImageElement, y: number, ready: () => void): string
   } catch { return null; }
 }
 
+/** One colour for the whole edge, or null when it isn't one (two books on white, say): a flat strip would show as a line then. */
+function colorAt(y: number, ready: () => void): string | null {
+  const w = window.innerWidth;
+  const cols = [0.06, 0.2, 0.35, 0.5, 0.65, 0.8, 0.94].map((f) => colorAtX(w * f, y, ready));
+  return cols.every((c) => c === cols[0]) ? cols[0] : null;
+}
+
 const opaque = (el: Element) => {
   const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
   return !!m && (m.length < 4 || Number(m[3]) === 1);
@@ -54,8 +61,7 @@ const opaque = (el: Element) => {
 
 /** What is painted at the edge: a photo covering the point (decorative photos ignore hits, so look them up by
  *  position), else the first opaque background under it, front to back. Our own strips don't take part. */
-function colorAt(y: number, ready: () => void): string {
-  const x = window.innerWidth / 2;
+function colorAtX(x: number, y: number, ready: () => void): string {
   const hits = document.elementsFromPoint(x, y);
   const photo = Array.from(document.images).reverse().find((i) => {
     const r = i.getBoundingClientRect();
@@ -89,11 +95,11 @@ export default function SafariEdges() {
       raf = 0;
       const top = colorAt(8, queue);
       const bottom = colorAt(window.innerHeight - 8, queue);
-      root.style.setProperty('--edge-top-background', top);
-      root.style.setProperty('--edge-bottom-background', bottom);
-      root.style.background = top;
-      document.body.style.background = bottom;
-      if (theme) theme.content = top;
+      root.style.setProperty('--edge-top-background', top ?? 'transparent');
+      root.style.setProperty('--edge-bottom-background', bottom ?? 'transparent');
+      root.style.background = top ?? FALLBACK;
+      document.body.style.background = bottom ?? FALLBACK;
+      if (theme) theme.content = top ?? FALLBACK;
     };
     const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
     paint();
