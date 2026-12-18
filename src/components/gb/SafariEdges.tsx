@@ -3,8 +3,8 @@
  * Seamless colour behind Safari's status bar and bottom toolbar (technique: joshpuckett.me/seamless-mobile-safari).
  * Safari paints the colour of thin fixed strips on each edge behind its chrome, so two 12px strips (5px of each
  * showing) carry the page's real top and bottom colours, read off the page as it scrolls. The same two colours go
- * on <html> (top) and <body> (bottom) and the theme-color tag, and the viewport reaches under the chrome
- * (viewport-fit=cover). Phones only, and only mounted for the outlet addresses.
+ * on <html> (top) and <body> (bottom) and the theme-color tag. The page does NOT run under the chrome
+ * (no viewport-fit=cover): Safari's toolbar floats over whatever is there, so text and fixed bars would hide behind it. Phones only, and only mounted for the outlet addresses.
  */
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,13 +12,65 @@ import { usePathname } from 'next/navigation';
 
 const FALLBACK = '#ffffff';
 
-/** The first opaque background under the point, front to back; our own strips don't take part (pointer-events: none). */
-function colorAt(y: number): string {
-  for (const el of document.elementsFromPoint(window.innerWidth / 2, y)) {
-    const c = getComputedStyle(el).backgroundColor;
-    const m = c.match(/[\d.]+/g);
-    if (m && (m.length < 4 || Number(m[3]) === 1)) return c;
+/** Same-origin copies of photos hosted elsewhere (their CDN sends no CORS headers, so the canvas could not be read),
+ *  fetched small through next/image. Cached per photo; `ready` runs when one arrives. */
+const copies = new Map<string, HTMLImageElement>();
+function readable(img: HTMLImageElement, ready: () => void): HTMLImageElement | null {
+  const src = img.currentSrc || img.src;
+  if (!src || src.startsWith('data:') || new URL(src, location.href).origin === location.origin) return img;
+  let c = copies.get(src);
+  if (!c) {
+    c = new Image();
+    c.onload = ready;
+    c.src = `/_next/image?url=${encodeURIComponent(src)}&w=64&q=40`;
+    copies.set(src, c);
   }
+  return c.complete && c.naturalWidth ? c : null;
+}
+
+/** A photo at the edge: its average colour along the row under the point. */
+function photoColor(img: HTMLImageElement, y: number, ready: () => void): string | null {
+  const from = readable(img, ready);
+  if (!from || !from.naturalWidth) return null;
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 16;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    if (!g) return null;
+    g.drawImage(from, 0, 0, 16, 16);
+    const r = img.getBoundingClientRect();
+    const row = Math.max(0, Math.min(15, Math.round(((y - r.top) / Math.max(r.height, 1)) * 15)));
+    const d = g.getImageData(0, row, 16, 1).data;
+    let R = 0, G = 0, B = 0;
+    for (let i = 0; i < 64; i += 4) { R += d[i]; G += d[i + 1]; B += d[i + 2]; }
+    return `rgb(${Math.round(R / 16)}, ${Math.round(G / 16)}, ${Math.round(B / 16)})`;
+  } catch { return null; }
+}
+
+const opaque = (el: Element) => {
+  const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+  return !!m && (m.length < 4 || Number(m[3]) === 1);
+};
+
+/** What is painted at the edge: a photo covering the point (decorative photos ignore hits, so look them up by
+ *  position), else the first opaque background under it, front to back. Our own strips don't take part. */
+function colorAt(y: number, ready: () => void): string {
+  const x = window.innerWidth / 2;
+  const hits = document.elementsFromPoint(x, y);
+  const photo = Array.from(document.images).reverse().find((i) => {
+    const r = i.getBoundingClientRect();
+    return r.width > 0 && r.top <= y && r.bottom > y && r.left <= x && r.right > x && getComputedStyle(i).visibility !== 'hidden' && Number(getComputedStyle(i).opacity) > 0.5;
+  });
+  for (const el of hits) {
+    // Hits come front to back but photos ignore hits, so an element listed before the photo in the page is behind it.
+    if (photo && (el.contains(photo) || photo.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)) continue;
+    if (opaque(el)) return getComputedStyle(el).backgroundColor;
+  }
+  if (photo) {
+    const p = photoColor(photo, y, ready);
+    if (p) return p;
+  }
+  for (const el of hits) if (opaque(el)) return getComputedStyle(el).backgroundColor;
   return FALLBACK;
 }
 
@@ -28,17 +80,15 @@ export default function SafariEdges() {
   useEffect(() => {
     if (!window.matchMedia('(max-width: 820px)').matches) return;
     const root = document.documentElement;
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
     const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    const was = { viewport: meta?.content, theme: theme?.content, html: root.style.background, body: document.body.style.background };
-    if (meta && !meta.content.includes('viewport-fit')) meta.content += ', viewport-fit=cover';
+    const was = { theme: theme?.content, html: root.style.background, body: document.body.style.background };
     root.classList.add('gb-edges');
 
     let raf = 0;
     const paint = () => {
       raf = 0;
-      const top = colorAt(8);
-      const bottom = colorAt(window.innerHeight - 8);
+      const top = colorAt(8, queue);
+      const bottom = colorAt(window.innerHeight - 8, queue);
       root.style.setProperty('--edge-top-background', top);
       root.style.setProperty('--edge-bottom-background', bottom);
       root.style.background = top;
@@ -61,7 +111,6 @@ export default function SafariEdges() {
       root.style.removeProperty('--edge-bottom-background');
       root.style.background = was.html;
       document.body.style.background = was.body;
-      if (meta && was.viewport !== undefined) meta.content = was.viewport;
       if (theme && was.theme !== undefined) theme.content = was.theme;
     };
   }, [path]);
