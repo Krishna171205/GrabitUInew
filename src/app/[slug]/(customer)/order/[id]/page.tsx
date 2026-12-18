@@ -64,6 +64,23 @@ function PayHereOnlyNote({ style }: { style?: React.CSSProperties }) {
   );
 }
 
+// One-line "17 Dec, 3:04 pm" for the facts card on the cancelled-order screen.
+function whenLabel(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return null;
+  return d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+}
+
+function OrderFactRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
+      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--gb-muted-2)', flex: 'none' }}>{label}</span>
+      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--gb-text)', textAlign: 'right', minWidth: 0 }}>{value}</span>
+    </div>
+  );
+}
+
 type NodeState = 'done' | 'current' | 'upcoming';
 function TimelineNode({ state, icon, title, sub, last }: { state: NodeState; icon: string; title: string; sub: string; last?: boolean }) {
   const bg = state === 'done' ? 'var(--gb-green)' : state === 'current' ? 'var(--gb-primary)' : '#fff';
@@ -518,6 +535,9 @@ export default function OrderPage() {
   if (order.status === 'cancelled') {
     const refunding = order.payment_method === 'online'
       && ['paid', 'refund_initiated', 'refunded'].includes(order.payment_status);
+    const orderCode = order.public_code ?? `GB-${order.id}`;
+    const placedAt = whenLabel(order.created_at);
+    const pickupAt = whenLabel(pickupBasis);
     return (
       <div style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: 32 }}>
         <div style={{ background: 'linear-gradient(158deg,#9E2A2B 0%,#C13B3C 100%)', paddingTop: 'calc(32px + env(safe-area-inset-top))', paddingLeft: 20, paddingRight: 20, paddingBottom: 26, color: '#fff', textAlign: 'center', position: 'relative' }}>
@@ -529,6 +549,36 @@ export default function OrderPage() {
           <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.82)', fontWeight: 500, marginTop: 3 }}>
             {cafeName} couldn&apos;t accept this order.
             {refunding && ' Your payment is being refunded and should reach you within 5-7 business days.'}
+          </div>
+        </div>
+        {/* The cancelled screen used to be just the red header and three buttons, so a
+            customer (or support) had no order ID, date or items to refer to. */}
+        <div style={{ margin: '16px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 18, padding: 16 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--gb-muted-2)', marginBottom: 10 }}>Order details</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+            <OrderFactRow label="Order ID" value={orderCode} />
+            <OrderFactRow label="Cafe" value={cafeName} />
+            {placedAt && <OrderFactRow label="Placed" value={placedAt} />}
+            {pickupAt && <OrderFactRow label="Pickup time" value={pickupAt} />}
+          </div>
+          {order.items.length > 0 && (
+            <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed var(--gb-line-2)' }}>
+              {order.items.map((item) => (
+                <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginBottom: 7 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--gb-text)' }}>{item.quantity}× {item.menu_item_name}</div>
+                    {item.addons && item.addons.length > 0 && (
+                      <div style={{ fontSize: 12, color: 'var(--gb-muted-2)', marginTop: 1 }}>+ {item.addons.map((a) => a.name).join(', ')}</div>
+                    )}
+                  </div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--gb-text)', flex: 'none' }}>{inr(item.unit_price * item.quantity + (item.addons_total ?? 0))}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10, paddingTop: 12, borderTop: '1px solid var(--gb-line-2)' }}>
+            <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--gb-text)' }}>Order total</div>
+            <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--gb-text)' }}>{inr(order.total_amount)}</div>
           </div>
         </div>
         <button
