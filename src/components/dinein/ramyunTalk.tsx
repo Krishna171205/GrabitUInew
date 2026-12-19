@@ -9,6 +9,8 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 export const TYPE_MS = 26;
 /** How long the bunny's mouth moves while a line types out. */
 export const talkMs = (line: string) => [...line].length * TYPE_MS + 300;
+/** What it says when it's flicked round in a spin (GrabbitMascot's onGrab), in turn. */
+export const SPUN = ['Wheee!', 'Again! Again!', 'Whoa… I’m dizzy!'];
 
 const v = (vars: Record<string, string | number>) => vars as CSSProperties;
 

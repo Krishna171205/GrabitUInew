@@ -5,6 +5,7 @@
  */
 import type { RealCafe } from '@/components/gb/cards';
 import type { GrabbitOffer } from '@/components/gb/offers';
+import type { BookingInfo } from '@/lib/booking';
 import type {
   GrabbitAvailableSlot,
   GrabbitCafe,
@@ -441,4 +442,36 @@ export function getMockSlots(slug: string, dateParam?: string | null): GrabbitAv
     });
   }
   return slots;
+}
+
+/**
+ * Table bookings, per outlet: off, as they are live, except where a page's booking is being tried out here.
+ * The Hims Cafe, Knowledge Park takes no bookings live; on here, so its landing's Book button can be tried.
+ */
+const MOCK_BOOKING: Record<string, BookingInfo> = {
+  'the-hims-cafe-knowledge-park': {
+    bookings_open: true,
+    waitlist_open: true,
+    max_party: 8,
+    days_ahead: 6,
+    timezone: 'Asia/Kolkata',
+  },
+};
+
+export function getMockBookingInfo(slug: string): BookingInfo {
+  return MOCK_BOOKING[slug] ?? { bookings_open: false, waitlist_open: false, max_party: 0, days_ahead: 0, timezone: 'Asia/Kolkata' };
+}
+
+/** A day's free booking times: on the hour and the half hour, while the outlet is open (India time). */
+export function getMockBookingSlots(slug: string, dateParam?: string | null): string[] {
+  if (!MOCK_BOOKING[slug]?.bookings_open) return [];
+  const cafe = MOCK_CAFES.find((c) => c.slug === slug);
+  const opens = cafe?.opening_time?.slice(0, 5) ?? '00:00';
+  const closes = cafe?.closing_time?.slice(0, 5) ?? '23:59';
+  return getMockSlots(slug, dateParam)
+    .map((s) => s.slot_start)
+    .filter((iso) => {
+      const at = new Date(Date.parse(iso) + IST_OFFSET_MS).toISOString().slice(11, 16);
+      return (at.endsWith(':00') || at.endsWith(':30')) && at >= opens && at < closes;
+    });
 }

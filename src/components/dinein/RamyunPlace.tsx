@@ -5,15 +5,26 @@
  * Wi-Fi: the network and the password, each a tap to copy. Feedback: a rating and a note for the team, the
  * bunny reacting to the stars. Games: the games themselves. Directions: the address, the hours and the
  * way there. The menu is a place too, with a page of its own (RamyunMenu).
+ * A Grabbit cafe has three more (GrabbitPlaces): Rewards, the guest's coins and stamps there once logged in;
+ * Offers, its live offers and a way to bring a friend (with the guest's referral code, where the cafe's
+ * wallet pays a bonus for one); and Book a table, its booking form or its waitlist.
  */
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useBookingForm, type BookingMode } from '@/components/gb/BookingSheet';
+import { inr } from '@/components/gb/format';
 import { MS } from '@/components/gb/kit';
+import { offerHeadline, offerTerms, type GrabbitOffer } from '@/components/gb/offers';
+import { StampCard } from '@/components/gb/StampCard';
+import { fmtDay, fmtTime, type BookingInfo } from '@/lib/booking';
+import type { LoyaltyBalance, StampStatus } from '@/lib/loyalty';
+import { formatPaise } from '@/lib/utils';
 import { GoogleG } from './DineInParts';
 import GrabbitMascot, { MascotRoute, type MascotHandle } from './GrabbitMascot';
 import type { Place } from './RamyunHome';
-import { copyText, reducedMotion, useFlash } from './ramyunKit';
-import { Said, Swap, talkMs } from './ramyunTalk';
+import { copyText, reducedMotion, shareLink, useFlash } from './ramyunKit';
+import { SPUN, Said, Swap, talkMs } from './ramyunTalk';
 
 /** The games come with their page; RamyunExperience fetches them early, once the landing has settled. */
 const GameDeck = dynamic(() => import('@/components/games/TableGames').then((m) => m.GameDeck), {
@@ -23,12 +34,33 @@ const GameDeck = dynamic(() => import('@/components/games/TableGames').then((m) 
 
 export type PagePlace = Exclude<Place, 'menu'>;
 
+/**
+ * What a Grabbit cafe's own places work from: the cafe (coins, stamps and a referral bonus are each per cafe),
+ * whether the guest is logged in and where logging in starts, its live offers, the path of the page a guest
+ * shares with a friend, and its bookings (null when it takes none).
+ */
+export type GrabbitPlaces = {
+  slug: string;
+  cafeId: number;
+  isLoggedIn: boolean;
+  loginHref: string;
+  offers: GrabbitOffer[];
+  sharePath: string;
+  booking: BookingInfo | null;
+};
+
 const COPY: Record<PagePlace, { title: string; line: string }> = {
   wifi: { title: 'Free Wi-Fi', line: "It's on the house. Copy and connect!" },
   feedback: { title: 'Tell us how it was', line: 'How was everything? Be honest!' },
   games: { title: 'Play while you wait', line: "Bet you can't beat my score!" },
   directions: { title: 'Come find us', line: "Follow me, it's this way!" },
+  rewards: { title: 'Your rewards', line: 'Ooh, rewards! Let’s take a look.' },
+  offers: { title: 'Offers & refer a friend', line: 'Bring a friend along next time!' },
+  book: { title: 'Book a table', line: 'How many of you are coming?' },
 };
+/** The customer's token, not a staff one, for what a guest fetches here (a staff member can be a guest too). */
+const AS_GUEST = { 'x-grabbit-actor': 'customer' };
+const count = (n: number) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 /** What the bunny says to each rating. */
 const RATED = ['', 'Oh no. What went wrong?', 'We can do better. What should we fix?', 'Okay! What would make it great?', 'Yay! Good to hear!', 'You made my day!'];
 const GIGGLES = ['Hehe, that tickles!', 'Boing!', 'Again! Again!'];
@@ -253,6 +285,393 @@ function DirectionsBody({
   );
 }
 
+type Rewards = { coins: LoyaltyBalance | null; stamps: StampStatus | null };
+
+/** The guest's coins and stamps at the cafe: 'login' until they're logged in (or once their login has lapsed). */
+function useRewards(g: GrabbitPlaces, tries: number) {
+  const [got, setGot] = useState<Rewards | 'login' | 'loading' | 'error'>(g.isLoggedIn ? 'loading' : 'login');
+  useEffect(() => {
+    if (!g.isLoggedIn) return;
+    let live = true;
+    setGot('loading');
+    const get = async <T,>(path: string) => {
+      const r = await fetch(`/api/proxy/grabit/${path}?cafeId=${g.cafeId}`, { headers: AS_GUEST });
+      if (r.status === 401) throw new Error('login');
+      if (!r.ok) throw new Error(String(r.status));
+      return (await r.json()) as T;
+    };
+    void Promise.allSettled([get<LoyaltyBalance>('loyalty'), get<StampStatus>('loyalty/stamps')]).then(([c, s]) => {
+      if (!live) return;
+      const failed = [c, s].flatMap((x) => (x.status === 'rejected' ? [(x.reason as Error).message] : []));
+      if (failed.includes('login')) return setGot('login');
+      if (failed.length === 2) return setGot('error');
+      const coins = c.status === 'fulfilled' ? c.value : null;
+      const stamps = s.status === 'fulfilled' ? s.value : null;
+      setGot({ coins: coins?.active ? coins : null, stamps: stamps?.active ? stamps : null });
+    });
+    return () => {
+      live = false;
+    };
+  }, [g.isLoggedIn, g.cafeId, tries]);
+  return got;
+}
+
+function RewardsBody({ g, cafeName }: { g: GrabbitPlaces; cafeName: string }) {
+  const [tries, setTries] = useState(0);
+  const got = useRewards(g, tries);
+  if (got === 'login') {
+    return (
+      <>
+        <p className="rm-p-lead">Log in with your phone number to see the coins and stamps you collect at {cafeName}.</p>
+        <div className="rm-p-actions">
+          <Link className="rm-p-btn" href={g.loginHref}>
+            <Ic name="login" size={20} />
+            Log in
+          </Link>
+        </div>
+      </>
+    );
+  }
+  if (got === 'loading') {
+    return (
+      <>
+        <p className="sr-only" role="status">
+          Loading your rewards
+        </p>
+        <div className="rm-p-card rm-p-skel" aria-hidden="true" />
+      </>
+    );
+  }
+  if (got === 'error') {
+    return (
+      <>
+        <p className="rm-p-lead">Couldn&apos;t load your rewards just now.</p>
+        <div className="rm-p-actions">
+          <button type="button" className="rm-p-btn" onClick={() => setTries((n) => n + 1)}>
+            Try again
+          </button>
+        </div>
+      </>
+    );
+  }
+  const { coins, stamps } = got;
+  if (!coins && !stamps) {
+    return <p className="rm-p-lead">{cafeName} hasn&apos;t started rewards yet. Check back on your next visit!</p>;
+  }
+  const worth = coins ? Math.floor(Number(coins.points) * Number(coins.redeem_value_per_point)) : 0;
+  return (
+    <>
+      {coins && (
+        <div className="rm-p-card rm-p-coins">
+          <p className="rm-p-coins-n">
+            <b>{count(coins.points)}</b> coins
+          </p>
+          {worth > 0 && (
+            <p className="rm-p-coins-worth">
+              Worth {inr(worth)} at {cafeName}
+            </p>
+          )}
+          {(Number(coins.earn_pct) > 0 || Number(coins.min_points_to_redeem) > 0) && (
+            <ul className="rm-p-facts">
+              {Number(coins.earn_pct) > 0 && (
+                <li>
+                  <Ic name="redeem" size={18} />
+                  Earn {count(coins.earn_pct)}% back as coins on every order
+                </li>
+              )}
+              {Number(coins.min_points_to_redeem) > 0 && (
+                <li>
+                  <Ic name="check" size={18} />
+                  Spend them once you have {count(coins.min_points_to_redeem)}
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      )}
+      {stamps && (
+        <div className="rm-p-stamps">
+          <StampCard stamp={stamps} cafeName={cafeName} slug={g.slug} />
+        </div>
+      )}
+      {coins && (
+        <div className="rm-p-actions">
+          <Link className="rm-p-btn rm-p-btn-quiet" href={`/coins/${encodeURIComponent(g.slug)}`}>
+            See your coin history
+          </Link>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The guest's referral code at the cafe and the bonus it brings both sides, where its wallet pays one. */
+function useReferral(g: GrabbitPlaces) {
+  const [ref, setRef] = useState<{ code: string; bonusPaise: number } | null>(null);
+  useEffect(() => {
+    if (!g.isLoggedIn) return;
+    let live = true;
+    const get = async <T,>(path: string): Promise<T | null> => {
+      const r = await fetch(`/api/proxy/grabit/${path}`, { headers: AS_GUEST });
+      return r.ok ? ((await r.json()) as T) : null;
+    };
+    (async () => {
+      const me = await get<{ id?: number }>('auth/me');
+      if (!me?.id) return;
+      const wallet = await get<{ config?: { enabled?: boolean; referral_bonus_paise?: number } }>(
+        `wallet/${me.id}?cafeId=${g.cafeId}`,
+      );
+      const bonusPaise = wallet?.config?.enabled ? Number(wallet.config.referral_bonus_paise) : 0;
+      if (!(bonusPaise > 0)) return;
+      const r = await get<{ referralCode?: string }>(`wallet/referral/${me.id}?cafeId=${g.cafeId}`);
+      if (live && r?.referralCode) setRef({ code: r.referralCode, bonusPaise });
+    })().catch(() => {
+      /* no code: sharing the page still works */
+    });
+    return () => {
+      live = false;
+    };
+  }, [g.isLoggedIn, g.cafeId]);
+  return ref;
+}
+
+function OffersBody({ g, cafeName, say }: { g: GrabbitPlaces; cafeName: string; say: Say }) {
+  const referral = useReferral(g);
+  const [copied, flash] = useFlash();
+  const copyCode = async () => {
+    if (!referral || !(await copyText(referral.code))) return;
+    flash('code');
+    say('Copied! Now send it to a friend.', 'hop');
+  };
+  const share = async () => {
+    const text = referral
+      ? `Use my code ${referral.code} at ${cafeName}: we both get ${formatPaise(referral.bonusPaise)} when you first add money to your wallet there.`
+      : `Have a look at ${cafeName}:`;
+    const done = await shareLink({ title: cafeName, text, url: new URL(g.sharePath, window.location.origin).href });
+    if (done === 'copied') say('Link copied! Send it to a friend.', 'hop');
+    else if (done === 'shared') say('Yay! Thanks for spreading the word.', 'hearts');
+  };
+  return (
+    <>
+      {g.offers.length > 0 ? (
+        <>
+          <p className="rm-p-lead">What&apos;s on at {cafeName} right now.</p>
+          <ul className="rm-p-offers">
+            {g.offers.map((o) => {
+              // The terms worked out from the offer's own fields read better than its free-text description.
+              const terms = offerTerms(o).join(' · ') || o.description;
+              return (
+                <li key={o.id} className="rm-p-card rm-p-offer">
+                  <span className="rm-p-offer-ic" aria-hidden="true">
+                    <MS name="local_offer" size={20} />
+                  </span>
+                  <span className="rm-p-offer-text">
+                    <b>{offerHeadline(o)}</b>
+                    {terms && <small>{terms}</small>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : (
+        <p className="rm-p-lead">No offers on right now. Check back on your next visit!</p>
+      )}
+
+      <section className="rm-p-refer" aria-labelledby="rm-refer-title">
+        <h2 id="rm-refer-title" className="rm-p-sub">
+          Refer a friend
+        </h2>
+        {referral ? (
+          <>
+            <p className="rm-p-lead">
+              When a friend first adds money to their wallet here with your code, you both get{' '}
+              {formatPaise(referral.bonusPaise)}.
+            </p>
+            <div className="rm-p-card rm-p-ticket">
+              <div className="rm-p-row">
+                <div className="rm-p-row-text">
+                  <small>Your code</small>
+                  <b className="rm-p-mono">{referral.code}</b>
+                </div>
+                <button type="button" className="rm-p-copy" data-done={copied ? '' : undefined} onClick={() => void copyCode()}>
+                  <Ic name={copied ? 'check' : 'content_copy'} size={18} />
+                  {copied ? 'Copied' : 'Copy'}
+                  <span className="sr-only"> your code</span>
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <p className="rm-p-lead">Know someone who&apos;d love it here? Send them our page.</p>
+        )}
+        <button type="button" className="rm-p-btn" onClick={() => void share()}>
+          <Ic name="share" size={20} />
+          {referral ? 'Share your code' : 'Share with a friend'}
+        </button>
+      </section>
+    </>
+  );
+}
+
+/** The booking form or the waitlist, laid out like the rest of these pages (BookingSheet's, on the plain one). */
+function BookForm({ slug, info, mode, say }: { slug: string; info: BookingInfo; mode: BookingMode; say: Say }) {
+  const f = useBookingForm(slug, info, mode);
+  if (f.needLogin) {
+    return (
+      <>
+        <p className="rm-p-lead">Log in first, so the cafe can reach you about your table.</p>
+        <div className="rm-p-actions">
+          <Link className="rm-p-btn" href={f.loginHref}>
+            <Ic name="login" size={20} />
+            Log in
+          </Link>
+        </div>
+      </>
+    );
+  }
+  const booking = mode === 'booking';
+  return (
+    <form
+      className="rm-p-form rm-p-book"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (f.ready) void f.submit();
+      }}
+    >
+      <p className="rm-p-lead">
+        {booking ? 'Pick a day and a time: the cafe confirms your table.' : 'Join the queue: the cafe calls you when your table is ready.'}
+      </p>
+      <div className="rm-p-card rm-p-fields">
+        {booking && (
+          <fieldset className="rm-p-field">
+            <legend>Day</legend>
+            <div className="gb-scroll rm-p-chips">
+              {f.days.map((d, i) => (
+                <button key={d} type="button" className="rm-p-chip" aria-pressed={d === f.date} onClick={() => f.setDate(d)}>
+                  {i === 0 ? 'Today' : fmtDay(`${d}T12:00:00Z`, 'UTC')}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <fieldset className="rm-p-field">
+          <legend>Guests</legend>
+          <div className="rm-p-stepper">
+            <button type="button" aria-label="Fewer guests" disabled={f.party <= 1} onClick={() => f.setParty((p) => p - 1)}>
+              <Ic name="remove" size={20} />
+            </button>
+            <output aria-live="polite">{f.party}</output>
+            <button
+              type="button"
+              aria-label="More guests"
+              disabled={f.party >= info.max_party}
+              onClick={() => f.setParty((p) => p + 1)}
+            >
+              <Ic name="add" size={20} />
+            </button>
+          </div>
+        </fieldset>
+        {booking && (
+          <fieldset className="rm-p-field">
+            <legend>Time</legend>
+            {f.slots === null ? (
+              <p className="rm-p-fine">Checking tables…</p>
+            ) : f.slots.length === 0 ? (
+              <p className="rm-p-fine">No tables free that day.</p>
+            ) : (
+              <div className="rm-p-times">
+                {f.slots.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className="rm-p-chip"
+                    aria-pressed={s === f.slot}
+                    onClick={() => {
+                      f.setSlot(s);
+                      say(`${fmtTime(s, f.tz)}? Lovely!`, 'hop');
+                    }}
+                  >
+                    {fmtTime(s, f.tz)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </fieldset>
+        )}
+        <label className="rm-p-field">
+          <span>Name</span>
+          <input
+            className="rm-p-input"
+            value={f.name}
+            onChange={(e) => f.setName(e.target.value)}
+            placeholder="Your name"
+            autoComplete="name"
+          />
+        </label>
+        {!booking && (
+          <label className="rm-p-field">
+            <span>Phone</span>
+            <input
+              className="rm-p-input"
+              value={f.phone}
+              onChange={(e) => f.setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+              placeholder="10-digit mobile number"
+              inputMode="numeric"
+              autoComplete="tel"
+            />
+          </label>
+        )}
+        {booking && (
+          <label className="rm-p-field">
+            <span>Note (optional)</span>
+            <input
+              className="rm-p-input"
+              value={f.note}
+              onChange={(e) => f.setNote(e.target.value)}
+              placeholder="Birthday, window seat…"
+              maxLength={200}
+            />
+          </label>
+        )}
+      </div>
+      {f.error && (
+        <p role="alert" className="rm-p-error">
+          {f.error}
+        </p>
+      )}
+      <button type="submit" className="rm-p-btn" disabled={!f.ready}>
+        {f.busy ? 'Sending…' : booking ? 'Request table' : 'Join waitlist'}
+      </button>
+    </form>
+  );
+}
+
+function BookBody({ g, say }: { g: GrabbitPlaces; say: Say }) {
+  const info = g.booking;
+  const modes: BookingMode[] = [];
+  if (info?.bookings_open) modes.push('booking');
+  if (info?.waitlist_open) modes.push('waitlist');
+  const [picked, setPicked] = useState<BookingMode | null>(null);
+  const mode = picked && modes.includes(picked) ? picked : modes[0];
+  if (!info || !mode) return <p className="rm-p-lead">Tables aren&apos;t being booked right now: just walk in.</p>;
+  return (
+    <>
+      {modes.length > 1 && (
+        <div className="rm-p-seg" role="group" aria-label="How to get a table">
+          {modes.map((m) => (
+            <button key={m} type="button" aria-pressed={m === mode} onClick={() => setPicked(m)}>
+              <Ic name={m === 'booking' ? 'event_seat' : 'hourglass_top'} size={18} />
+              {m === 'booking' ? 'Book ahead' : 'Join the waitlist'}
+            </button>
+          ))}
+        </div>
+      )}
+      <BookForm key={mode} slug={g.slug} info={info} mode={mode} say={say} />
+    </>
+  );
+}
+
 export default function RamyunPlace({
   place,
   cafeName,
@@ -265,6 +684,7 @@ export default function RamyunPlace({
   feedbackEndpoint,
   feedbackExtra,
   initialRating,
+  grabbit,
 }: {
   place: PagePlace;
   cafeName: string;
@@ -279,12 +699,14 @@ export default function RamyunPlace({
   feedbackExtra?: Record<string, string | null>;
   /** Feedback opened from a star on the landing's card: that rating, already picked. */
   initialRating?: number;
+  /** A Grabbit cafe's own places (rewards, offers, booking): what they work from. */
+  grabbit?: GrabbitPlaces;
 }) {
   const bunny = useRef<MascotHandle>(null);
   const [line, setLine] = useState(
     place === 'feedback' && initialRating ? RATED[initialRating] : COPY[place].line,
   );
-  // A giggle, in place of the line for a moment, when the bunny is tapped.
+  // A giggle, in place of the line for a moment, when the bunny is tapped or spun.
   const [aside, setAside] = useState<string | null>(null);
   const [drawn, setDrawn] = useState(false);
   const giggle = useRef(0);
@@ -313,12 +735,21 @@ export default function RamyunPlace({
     if (mood) bunny.current?.hop('small');
     if (mood === 'hearts') bunny.current?.hearts();
   };
+  /** Says `text` in place of the page's line for `ms`. */
+  const quip = (text: string, ms: number) => {
+    setAside(text);
+    window.clearTimeout(asideTimer.current);
+    asideTimer.current = window.setTimeout(() => setAside(null), ms);
+  };
   const tickle = () => {
     bunny.current?.hop('small');
     bunny.current?.hearts();
-    setAside(GIGGLES[giggle.current++ % GIGGLES.length]);
-    window.clearTimeout(asideTimer.current);
-    asideTimer.current = window.setTimeout(() => setAside(null), 2400);
+    quip(GIGGLES[giggle.current++ % GIGGLES.length], 2400);
+  };
+  /** Flicked round in a spin: hearts, and a whee. */
+  const spun = () => {
+    bunny.current?.hearts();
+    quip(SPUN[giggle.current++ % SPUN.length], 2200);
   };
 
   return (
@@ -340,8 +771,8 @@ export default function RamyunPlace({
         </div>
         <div className="rm-p-stage">
           {place === 'directions' && <MascotRoute className="rm-p-route" drawn={drawn} />}
-          <button type="button" className="rm-p-mascot rm-place-bunny" onClick={tickle} aria-label="Say hi to the Grabbit bunny">
-            <GrabbitMascot ref={bunny} pose={place} />
+          <button type="button" className="rm-p-mascot rm-place-bunny" onClick={tickle} aria-label="Say hi to Grabbit">
+            <GrabbitMascot ref={bunny} pose={place} onGrab={(what) => what === 'spin' && spun()} />
           </button>
         </div>
       </div>
@@ -371,6 +802,16 @@ export default function RamyunPlace({
           </>
         )}
         {place === 'directions' && <DirectionsBody address={address} hoursLine={hoursLine} mapsHref={mapsHref} say={say} />}
+        {(place === 'rewards' || place === 'offers' || place === 'book') &&
+          (!grabbit ? (
+            <p className="rm-p-lead">Ask at the counter.</p>
+          ) : place === 'rewards' ? (
+            <RewardsBody g={grabbit} cafeName={cafeName} />
+          ) : place === 'offers' ? (
+            <OffersBody g={grabbit} cafeName={cafeName} say={say} />
+          ) : (
+            <BookBody g={grabbit} say={say} />
+          ))}
       </main>
     </div>
   );

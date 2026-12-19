@@ -16,6 +16,8 @@ function isPathAllowed(pathParts: string[]): boolean {
 async function mockProxyGet(pathParts: string[], searchParams: URLSearchParams): Promise<NextResponse | null> {
   const {
     MOCK_CAFES,
+    getMockBookingInfo,
+    getMockBookingSlots,
     getMockCafeMenu,
     getMockOffers,
     getMockReviews,
@@ -24,7 +26,7 @@ async function mockProxyGet(pathParts: string[], searchParams: URLSearchParams):
     searchMockCafes,
     searchMockDishes,
   } = await import('@/lib/mockCafes');
-  const [, section, slug, sub] = pathParts;
+  const [, section, slug, sub, leaf] = pathParts;
   if (section === 'cafes') {
     if (!slug) return NextResponse.json(MOCK_CAFES);
     if (slug === 'search') return NextResponse.json(searchMockCafes(searchParams.get('q') ?? ''));
@@ -38,6 +40,11 @@ async function mockProxyGet(pathParts: string[], searchParams: URLSearchParams):
     if (sub === 'status') return NextResponse.json({ acceptingOrders: true, reopensAt: null });
     if (sub === 'reviews') return NextResponse.json(getMockReviews(slug));
     if (sub === 'google-review') return NextResponse.json({ url: null });
+    if (sub === 'booking' && !leaf) return NextResponse.json(getMockBookingInfo(slug));
+    if (sub === 'booking' && leaf === 'slots') {
+      const date = searchParams.get('date');
+      return NextResponse.json({ date, slots: getMockBookingSlots(slug, date) });
+    }
   }
   if (section === 'menu') {
     if (slug === 'search') return NextResponse.json(searchMockDishes(searchParams.get('q') ?? ''));

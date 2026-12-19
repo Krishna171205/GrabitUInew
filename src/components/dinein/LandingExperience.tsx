@@ -1,0 +1,151 @@
+'use client';
+/**
+ * A Grabbit cafe on the Ramyun House site (RamyunExperience), per lib/cafeLanding: the Grabbit bunny's landing
+ * in its studio look, its places and the photo menu, browse only (guests order and pay at the counter), fed
+ * by the cafe's own Grabbit listing. Its cards: the menu (the hero), then the guest's rewards there (coins
+ * and stamps) and its offers with a way to bring a friend, the games and rating the visit, and the cafe's
+ * Instagram and the way there. Under them the round buttons, each only when it can work: a call, sharing the
+ * page, and booking a table while the cafe takes bookings.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import type { GrabbitCafe, GrabbitMenuItem } from '@gradient365/gradient-commons';
+import type { GrabbitOffer } from '@/components/gb/offers';
+import { fetchBookingInfo, type BookingInfo } from '@/lib/booking';
+import type { LandingCafe } from '@/lib/cafeLanding';
+import { hasRealPhoto } from '@/lib/menu-image';
+import type { RamyunGlyph } from '@/lib/ramyunCatalog';
+import { useCafePath } from '@/lib/skinContext';
+import { useGoogleReviewUrl } from './DineInParts';
+import type { CafeHours } from './DineInLanding';
+import RamyunExperience from './RamyunExperience';
+import type { Card } from './RamyunHome';
+import type { Dish } from './ramyunKit';
+
+/** The menu first, as the hero; then the rest, in the studio look's sections (RamyunHome). */
+const CARDS: Card[] = ['menu', 'rewards', 'offers', 'games', 'feedback', 'instagram', 'directions'];
+
+type Cafe = GrabbitCafe & {
+  logo_url?: string | null;
+  cover_url?: string | null;
+  bio?: string | null;
+  instagram_handle?: string | null;
+  hours?: CafeHours[] | null;
+};
+
+/** The drawn tile for a dish without a photo, by what it is: a hot drink or a cold one, momos, pasta, fries, else a wrap. */
+function glyphFor(i: GrabbitMenuItem): RamyunGlyph {
+  const what = `${i.subcategory_name ?? ''} ${i.name}`.toLowerCase();
+  if (i.category === 'drinks') return /\bhot\b/.test(what) ? 'cup' : 'iced';
+  if (/momo|dumpling/.test(what)) return 'dumpling';
+  if (/pasta|noodle/.test(what)) return 'bowl';
+  if (/fries|bites/.test(what)) return 'snackbag';
+  return 'roll';
+}
+
+/** The listing's opening and closing times as every day's hours, where it has no week of hours. */
+const everyDay = (opens?: string | null, closes?: string | null): CafeHours[] | undefined =>
+  opens && closes ? [1, 2, 3, 4, 5, 6, 7].map((day_of_week) => ({ day_of_week, opens, closes })) : undefined;
+
+export default function LandingExperience({
+  slug,
+  cafe: given,
+  items,
+  offers,
+  isLoggedIn,
+  tableCode,
+  config,
+}: {
+  slug: string;
+  cafe: GrabbitCafe;
+  items: GrabbitMenuItem[];
+  offers: GrabbitOffer[];
+  isLoggedIn: boolean;
+  tableCode: string | null;
+  config: LandingCafe;
+}) {
+  const cafe = given as Cafe;
+  const cafePath = useCafePath(slug);
+  const reviewUrl = useGoogleReviewUrl(slug);
+
+  // Whether the cafe takes bookings or keeps a waitlist. Fails closed: no answer, no Book button.
+  const [booking, setBooking] = useState<BookingInfo | null>(null);
+  useEffect(() => {
+    let live = true;
+    void fetchBookingInfo(slug).then((r) => {
+      if (live && r.data) setBooking(r.data);
+    });
+    return () => {
+      live = false;
+    };
+  }, [slug]);
+
+  const toDish = useCallback(
+    (i: GrabbitMenuItem): Dish => ({
+      ...i,
+      group: i.subcategory_name || (i.category === 'drinks' ? 'Drinks' : 'Food'),
+      // No heat marks (nothing here is rated for heat): the menu's own description is the note.
+      meta: { kind: 'dessert', spice: 0, note: i.description ?? '', art: { glyph: glyphFor(i), tint: '#1B4575' } },
+      photo: hasRealPhoto(i.image_url, slug) && i.image_url ? { kind: 'own', src: i.image_url } : null,
+    }),
+    [slug],
+  );
+
+  const name = config.displayName ?? cafe.name;
+  const home = cafePath('');
+  const instagram = (cafe.instagram_handle || config.instagramHandle)?.trim().replace(/^@/, '');
+  const phone = (cafe as { phone?: string | null }).phone?.trim() || config.phone;
+  const live = offers.length;
+  // Till the cafe's handle is known: on localhost only, Instagram's search for the cafe, so the card can be
+  // seen there; the live site leaves the card out.
+  const instagramUrl = instagram
+    ? `https://instagram.com/${encodeURIComponent(instagram)}`
+    : process.env.NODE_ENV === 'development'
+      ? `https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(name)}`
+      : null;
+
+  return (
+    <RamyunExperience
+      slug={slug}
+      cafeName={name}
+      logoUrl={cafe.logo_url}
+      coverUrl={cafe.cover_url || config.coverUrl}
+      bio={cafe.bio}
+      address={cafe.address}
+      hours={cafe.hours?.length ? cafe.hours : everyDay(cafe.opening_time, cafe.closing_time)}
+      reviewUrl={reviewUrl}
+      items={items}
+      talk={config.talk}
+      toDish={toDish}
+      groupOrder={config.groupOrder ?? []}
+      shortcuts={config.shortcuts}
+      menuLook={{ heatGuide: false, searchHint: config.searchHint }}
+      look="studio"
+      cards={CARDS.filter((c) => c !== 'directions' || !!cafe.address)}
+      instagramUrl={instagramUrl}
+      acts={{
+        rewards: isLoggedIn ? 'Your rewards' : 'Start earning',
+        offers: live ? `${live} live · Refer a friend` : 'Refer a friend',
+      }}
+      // Instagram and the way there are cards here, not round buttons.
+      reach={{
+        phone: phone || null,
+        share: { title: name, path: home },
+        book: !!(booking?.bookings_open || booking?.waitlist_open),
+      }}
+      grabbit={{
+        slug,
+        cafeId: cafe.id,
+        isLoggedIn,
+        loginHref: `/login?next=${encodeURIComponent(home)}`,
+        offers,
+        sharePath: home,
+        booking,
+      }}
+      // Feedback goes to Grabbit's table feedback, as the cafe's own menu page sends it.
+      feedback={{
+        endpoint: `/api/proxy/grabit/cafes/${encodeURIComponent(slug)}/table-feedback`,
+        extra: { table_code: tableCode },
+      }}
+    />
+  );
+}

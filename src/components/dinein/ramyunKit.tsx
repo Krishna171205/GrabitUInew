@@ -122,6 +122,23 @@ export async function copyText(text: string) {
   }
 }
 
+/**
+ * Shares a link through the phone's share sheet, else copies it (with the text, for pasting into a chat):
+ * 'shared', 'copied', or null when the guest backed out or nothing worked.
+ */
+export async function shareLink(data: { title: string; text?: string; url: string }): Promise<'shared' | 'copied' | null> {
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share(data);
+      return 'shared';
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return null;
+      // Not allowed here (an in-app browser, say): copy it instead.
+    }
+  }
+  return (await copyText(data.text ? `${data.text} ${data.url}` : data.url)) ? 'copied' : null;
+}
+
 /** Which thing was just copied, for a moment after the copy ("Copied"). */
 export function useFlash(ms = 2200) {
   const [on, setOn] = useState<string | null>(null);

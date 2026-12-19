@@ -4,8 +4,10 @@
  * do here, each card no more than its name and its action. The menu comes first and biggest, with a way
  * straight into each of its sections; then the rest two by two, in the order they're given: the Wi-Fi (a
  * tap copies the password), the games, feedback (the stars, right on the card), and the links out to the
- * cafe's Instagram and its Google reviews. Leave a card out and the rest close up: one left alone on the
- * last row takes the whole row.
+ * cafe's Instagram and its Google reviews; a Grabbit cafe adds its rewards and its offers. Leave a card out
+ * and the rest close up: one left alone on the last row takes the whole row. Under the cards a cafe can have
+ * a row of round buttons, its ways to be reached (Reach): Instagram, the map (the directions page), a call,
+ * sharing the page with a friend, and booking a table (its page), each there only when it can work.
  *
  * On a first visit the bunny pops up, raises a paw and waves while it says hi (typed into its speech bubble
  * as its mouth moves). Under a second later a circle opens out from it with the bento inside (a view
@@ -16,10 +18,11 @@
  * While the guest looks around, the bunny now and then points out a place (HINTS): it says so and looks
  * over, and that card lifts, its action lit up.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { MS } from '@/components/gb/kit';
-import { GoogleG, InstagramIcon, Logo } from './DineInParts';
-import GrabbitMascot, { landBunny, type MascotHandle } from './GrabbitMascot';
+import { GoogleG, InstagramIcon } from './DineInParts';
+import GrabbitMascot, { Prop3D, landBunny, type MascotHandle } from './GrabbitMascot';
+import type { PropIcon } from './mascot3d';
 import {
   DishPhoto,
   canTransition,
@@ -27,13 +30,14 @@ import {
   preloadPhoto,
   reducedMotion,
   runTransition,
+  shareLink,
   useFlash,
   type Dish,
 } from './ramyunKit';
-import { Said, Swap, talkMs } from './ramyunTalk';
+import { SPUN, Said, Swap, talkMs } from './ramyunTalk';
 
-/** A place with its own page here, which its card grows into. */
-export type Place = 'menu' | 'wifi' | 'feedback' | 'games' | 'directions';
+/** A place with its own page here, which its card (or its round button, under the cards) grows into. */
+export type Place = 'menu' | 'wifi' | 'feedback' | 'games' | 'directions' | 'rewards' | 'offers' | 'book';
 /** A card that links out instead, opening in a new tab. */
 export type Out = 'instagram' | 'google';
 /** A card on the landing. */
@@ -42,6 +46,18 @@ export type Card = Place | Out;
 export type MenuSection = { group: string; label: string; dish: Dish };
 /** Where a place's page starts: the menu at a section, the feedback with a rating already picked. */
 export type PlaceStart = { group?: string; rating?: number };
+/**
+ * The round buttons under the cards, in this order: Instagram (its link), the map (the directions page), a
+ * call (the number), sharing the page (its title and path here) and booking a table (its page). One left out
+ * or empty isn't shown.
+ */
+export type Reach = {
+  instagram?: string | null;
+  directions?: boolean;
+  phone?: string | null;
+  share?: { title: string; path: string } | null;
+  book?: boolean;
+};
 
 const LABEL: Record<Card, string> = {
   menu: 'Menu',
@@ -49,6 +65,9 @@ const LABEL: Record<Card, string> = {
   games: 'Games',
   feedback: 'Feedback',
   directions: 'Directions',
+  rewards: 'Rewards',
+  offers: 'Offers',
+  book: 'Book a table',
   instagram: 'Instagram',
   google: 'Google reviews',
 };
@@ -58,9 +77,46 @@ const ICON: Record<Place, string> = {
   games: 'sports_esports',
   feedback: 'chat_bubble',
   directions: 'location_on',
+  rewards: 'workspace_premium',
+  offers: 'local_offer',
+  book: 'event_seat',
 };
+/** A card's action where the cafe doesn't say it (acts). */
+const ACT: Partial<Record<Place, string>> = { rewards: 'See rewards', offers: 'See offers', book: 'Book now' };
 /** The links out wear their own marks, in their own colours. */
 const BRAND: Record<Out, ReactNode> = { instagram: InstagramIcon, google: GoogleG };
+
+/*
+ * The studio look (look="studio", a Grabbit cafe's): the menu a dark hero card, the rest in titled sections
+ * under it, two big tiles first, then rows (an icon, a name in bold capitals, a grey line, a square button).
+ */
+/** Its sections, in this order: what each holds (in the order the cards are given), and whether as tiles.
+    A card in none of them joins the middle one; a section left empty isn't shown. */
+const SECTIONS: { title: string; cards: Card[]; tiles?: boolean }[] = [
+  { title: 'Earn & save', cards: ['rewards', 'offers'], tiles: true },
+  { title: 'While you’re here', cards: ['games', 'feedback', 'wifi'] },
+  { title: 'Find us', cards: ['instagram', 'directions', 'google', 'book'] },
+];
+const sectionOf = (c: Card) => {
+  const i = SECTIONS.findIndex((s) => s.cards.includes(c));
+  return i < 0 ? 1 : i;
+};
+/** Its names, where they say more than the cards' own. */
+const S_LABEL: Partial<Record<Card, string>> = { rewards: 'Earn rewards', games: 'Play a game', feedback: 'Rate your visit' };
+/** The grey line under a name, where the cafe doesn't say it (acts). */
+const S_SUB: Partial<Record<Card, string>> = {
+  games: 'Play while you wait',
+  feedback: 'Tap a star',
+  directions: 'Get directions',
+  instagram: 'Follow us',
+  google: 'Review us',
+  wifi: 'Free for guests',
+  book: 'Book now',
+};
+/** Its icons in 3D: the mascot's own props (the flat icon stands in till three.js is in, its own where the
+    card's would say otherwise: a star for rating the visit). */
+const S_ICON: Partial<Record<Card, PropIcon>> = { rewards: 'coin', offers: 'tag', games: 'pad', feedback: 'star', directions: 'pin' };
+const S_FLAT: Partial<Record<Place, string>> = { feedback: 'star' };
 const isOut = (c: Card): c is Out => c === 'instagram' || c === 'google';
 const glyph = (c: Card, size: number) => (isOut(c) ? BRAND[c] : <MS name={ICON[c]} size={size} />);
 
@@ -82,8 +138,15 @@ const giggles = (talk: HomeTalk) => ['Hehe, that tickles!', 'Boing!', 'Again! Ag
 /** Once the password is copied: the network to join, which the card itself leaves out. */
 const copiedLine = (ssid: string) => `Copied! Now join ${ssid} in your Wi-Fi settings.`;
 
-/** The greeting, in ms from the moment the bunny starts popping up: then it hands over to the bento. */
-const GREET_MS = 600;
+/**
+ * The welcome, on a first visit: the 3D bunny alone, which pops up out of the floor as soon as three.js is in
+ * and jumps for joy, turning right round in the air, quick (joy() in mascot3d, about 0.9s); LANDED_MS after
+ * it's down, long enough to see it land, the bento. Till then its shadow waits on the floor where it'll pop
+ * up (ramyunStyles). Without three.js by WAIT_3D from the first paint (a slow line, no WebGL), straight to
+ * the bento: no flat stand-in here.
+ */
+const WAIT_3D = 2000;
+const LANDED_MS = 220;
 /** Over the bento the bunny waves for a moment, then rests its paw for a good while before waving again. */
 const WAVE_MS = 2600;
 const REST_MS = [12000, 18000];
@@ -130,6 +193,10 @@ const HINT_MS = 3800;
 const hinted = new Set<Card>();
 const visited = new Set<Card>();
 
+/** The round buttons under the cards, in this order. */
+const WAYS = ['instagram', 'directions', 'phone', 'share', 'book'] as const;
+type Way = (typeof WAYS)[number];
+
 const v = (vars: Record<string, string | number>) => vars as CSSProperties;
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -140,42 +207,38 @@ const Ic = (props: { name: string; size?: number; fill?: boolean }) => (
   </span>
 );
 
-/** When the entrance began: its own animation's start, else the first paint (it starts with the page), else now. */
-function entranceStart(root: HTMLElement | null) {
-  const enter = root
-    ?.querySelector('.rm-c-mascot')
-    ?.getAnimations()
-    .find((a) => (a as CSSAnimation).animationName === 'rm-c-enter');
-  if (typeof enter?.startTime === 'number') return enter.startTime;
-  return performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? performance.now();
-}
+/** When the page first painted (the welcome with it), else now. */
+const firstPaint = () => performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? performance.now();
 
 export default function RamyunHome({
   cafeName,
-  logoUrl,
   coverUrl,
-  bio,
-  status,
   cards: given,
   links,
+  acts = {},
+  reach,
   menu,
   wifi,
   intro,
   onOpen,
   talk = RAMYUN_TALK,
+  look = 'classic',
 }: {
   /** The bunny's lines that belong to the cafe. */
   talk?: HomeTalk;
+  /** The cards as a bento (Ramyun House's), or the studio look: the menu a dark hero, the rest in sections. */
+  look?: 'classic' | 'studio';
   cafeName: string;
-  logoUrl?: string | null;
-  /** The cafe's cover photo, washed in behind the top of the page. */
+  /** The cafe's cover photo, in full colour across the top of the page, from its top edge. */
   coverUrl?: string | null;
-  bio?: string | null;
-  status?: { open: boolean; text: string } | null;
   /** The cards, in the grid's order: the menu first. A link out without its link is left out. */
   cards: Card[];
   /** Where the links out go. */
   links: Partial<Record<Out, string | null>>;
+  /** What a card says it does, where that's the cafe's to say: Rewards' "Start earning", Offers' "2 offers live". */
+  acts?: Partial<Record<Place, string>>;
+  /** The round buttons under the cards; none without it. */
+  reach?: Reach;
   /** The Menu card: how many dishes, the lowest price, and a way into each section. */
   menu: { count: number; from: string | null; sections: MenuSection[] };
   /** The Wi-Fi card's network and password; null where the cafe hasn't given them. */
@@ -203,6 +266,9 @@ export default function RamyunHome({
   const [hint, setHint] = useState<Card | null>(null);
   // The stars tapped on the Feedback card, lit while the card grows into the form.
   const [rated, setRated] = useState(0);
+  // A cover that won't load leaves no empty band: the page lays out as it would without one.
+  const [coverFailed, setCoverFailed] = useState(false);
+  const cover = coverFailed ? null : coverUrl;
   const [copied, flash] = useFlash();
   const timers = useRef<{ aside?: number; move?: number; open?: number }>({});
   const giggle = useRef(0);
@@ -239,8 +305,9 @@ export default function RamyunHome({
     };
   });
 
-  // The greeting runs on the clock of the bunny's entrance, which starts with the first paint, not with
-  // hydration: a slow phone shouldn't keep the guest waiting for longer.
+  // The welcome: the 3D bunny pops up as soon as it's in and jumps for joy, and once it's down, the bento.
+  // Its wait for three.js runs from the first paint, not from hydration: a slow phone shouldn't keep the
+  // guest waiting for longer.
   useEffect(() => {
     const t = timers.current;
     if (!intro) return;
@@ -249,10 +316,13 @@ export default function RamyunHome({
       setAsked(true);
       return;
     }
-    const t0 = entranceStart(root.current);
-    const after = (ms: number) => Math.max(0, t0 + ms - performance.now());
-    t.move = window.setTimeout(() => settle.current(), Math.max(300, after(GREET_MS)));
+    let gone = false;
+    const wait = Math.max(0, firstPaint() + WAIT_3D - performance.now());
+    void (host.current?.joy(wait) ?? Promise.resolve(false)).then((jumped) => {
+      if (!gone) t.move = window.setTimeout(() => settle.current(), jumped ? LANDED_MS : 0);
+    });
     return () => {
+      gone = true;
       window.clearTimeout(t.move);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
@@ -333,13 +403,22 @@ export default function RamyunHome({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cards by value
   }, [phase, cardsKey]);
 
-  const line = aside ?? (phase === 'greet' ? talk.hi : asked ? ASK : null);
+  // The welcome is the bunny alone: it says nothing till it's over the bento.
+  const line = phase === 'greet' ? null : (aside ?? (asked ? ASK : null));
   const bubbleKey = line ?? '';
   // The bunny's mouth moves for as long as the line takes to type out.
   useEffect(() => {
     if (line) host.current?.talk(talkMs(line));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- on each new line
   }, [bubbleKey]);
+
+  // Picked up, it stops pointing a place out; flicked round in a spin, it giggles, with hearts.
+  const grabbed = (what: 'start' | 'end' | 'spin') => {
+    if (what === 'start') setHint(null);
+    if (what !== 'spin') return;
+    host.current?.hearts();
+    say(SPUN[giggle.current++ % SPUN.length], 2200);
+  };
 
   const tickle = () => {
     const t = timers.current;
@@ -356,12 +435,12 @@ export default function RamyunHome({
   };
 
   /**
-   * Opens a card's page from `el`, anything on the card: the bunny looks over and jumps, and just after it
-   * leaves the ground the card starts growing into the page.
+   * Opens a card's page from `el`, anything on the card (or a round button under the cards): the bunny looks
+   * over and jumps, and just after it leaves the ground the card starts growing into the page.
    */
   const open = (p: Place, el: HTMLElement, from?: PlaceStart, wait = 140) => {
     const t = timers.current;
-    const card = el.closest<HTMLElement>('.rm-b-card');
+    const card = el.closest<HTMLElement>('.rm-b-card, .rm-x-btn');
     if (t.open !== undefined || !card) return;
     visited.add(p);
     setHint(null);
@@ -392,6 +471,23 @@ export default function RamyunHome({
     host.current?.look(el.closest('.rm-b-card'), 700);
     host.current?.hop('small');
     if (c === 'google') host.current?.hearts();
+  };
+
+  /** A round button that does its thing right here (Instagram, a call): the bunny looks over and jumps. */
+  const wave = (el: HTMLElement) => {
+    setHint(null);
+    host.current?.look(el, 700);
+    host.current?.hop('small');
+  };
+
+  /** Shares the cafe's page (not this visit's: no table in it), or copies its link where there's no share sheet. */
+  const sharePage = async (el: HTMLElement) => {
+    if (!reach?.share) return;
+    wave(el);
+    const { title, path } = reach.share;
+    const done = await shareLink({ title, url: new URL(path, window.location.origin).href });
+    if (done === 'copied') say('Link copied! Send it to a friend.', 3200);
+    else if (done === 'shared') host.current?.hearts();
   };
 
   /** A star on the Feedback card: it lights up to there, and the card opens into the form with it picked. */
@@ -533,6 +629,15 @@ export default function RamyunHome({
             {act('Get directions')}
           </>
         );
+      case 'rewards':
+      case 'offers':
+      case 'book':
+        return (
+          <>
+            {head(c)}
+            {act(acts[c] ?? ACT[c] ?? 'Open')}
+          </>
+        );
       case 'instagram':
         return (
           <>
@@ -550,103 +655,287 @@ export default function RamyunHome({
     }
   };
 
+  /** A round button under the cards: an icon and its name, which opens a page, a link or the share sheet. */
+  const way = (w: Way) => {
+    const inner = (icon: ReactNode, label: string) => (
+      <>
+        <span className="rm-x-ic" aria-hidden="true">
+          {icon}
+        </span>
+        <span className="rm-x-label">{label}</span>
+      </>
+    );
+    switch (w) {
+      case 'instagram':
+        return (
+          <a className="rm-x-btn" data-brand="" href={reach?.instagram ?? undefined} target="_blank" rel="noopener noreferrer" onClick={(e) => wave(e.currentTarget)}>
+            {inner(InstagramIcon, 'Instagram')}
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        );
+      case 'directions':
+        return (
+          <button type="button" className="rm-x-btn" data-place="directions" onClick={(e) => open('directions', e.currentTarget)}>
+            {inner(<MS name="location_on" size={22} />, 'Map')}
+          </button>
+        );
+      case 'phone':
+        return (
+          <a className="rm-x-btn" href={`tel:${reach?.phone}`} onClick={(e) => wave(e.currentTarget)}>
+            {inner(<MS name="call" size={22} />, 'Call')}
+          </a>
+        );
+      case 'share':
+        return (
+          <button type="button" className="rm-x-btn" onClick={(e) => void sharePage(e.currentTarget)}>
+            {inner(<MS name="share" size={22} />, 'Share')}
+          </button>
+        );
+      case 'book':
+        return (
+          <button type="button" className="rm-x-btn" data-place="book" onClick={(e) => open('book', e.currentTarget)}>
+            {inner(<MS name="event_seat" size={22} />, 'Book')}
+          </button>
+        );
+    }
+  };
+  const ways = WAYS.filter((w) => (w === 'directions' || w === 'book' ? reach?.[w] === true : !!reach?.[w]));
+
   // Two cards to a row after the menu: one left alone on the last row takes the whole row (data-wide).
   const rest = cards.filter((c) => c !== 'menu');
   const wide = rest.length % 2 ? rest[rest.length - 1] : null;
+
+  /* ── The studio look ── */
+  const studio = look === 'studio';
+  /** A card in the studio look: its place on the page, its hint, and the bunny looking over at the mouse. */
+  const cardProps = (c: Card) => ({
+    'data-place': c,
+    'data-hint': hint === c ? '' : undefined,
+    style: v({ '--i': cards.indexOf(c) }),
+    onPointerEnter: (e: ReactPointerEvent<HTMLElement>) => {
+      if (e.pointerType === 'mouse') host.current?.look(e.currentTarget, 1400);
+    },
+  });
+  /** A card's name, which opens its page (or its link, in a new tab) wherever the card is tapped. */
+  const opener = (c: Card) => {
+    const label = S_LABEL[c] ?? LABEL[c];
+    return isOut(c) ? (
+      <a className="rm-b-open" href={links[c] ?? undefined} target="_blank" rel="noopener noreferrer" onClick={(e) => leave(c, e.currentTarget)}>
+        {label}
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
+    ) : (
+      <button type="button" className="rm-b-open" onClick={(e) => open(c, e.currentTarget)}>
+        {label}
+      </button>
+    );
+  };
+  const studioIcon = (c: Card, size = 24) => {
+    const prop = S_ICON[c];
+    return prop && !isOut(c) ? (
+      <Prop3D name={prop} fallback={<MS name={S_FLAT[c] ?? ICON[c]} size={size} />} spin={hint === c} />
+    ) : (
+      glyph(c, size)
+    );
+  };
+  const sub = (c: Card) => (isOut(c) ? S_SUB[c] : (acts[c] ?? S_SUB[c] ?? ACT[c])) ?? '';
+  const stars = (
+    <div className="rm-b-stars" role="group" aria-label="Rate your visit">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          className="rm-b-star"
+          data-on={n <= rated ? '' : undefined}
+          style={v({ '--n': n })}
+          aria-label={`Rate ${n} star${n > 1 ? 's' : ''}`}
+          onClick={(e) => rate(n, e.currentTarget)}
+        >
+          <Ic name="star" size={22} fill />
+        </button>
+      ))}
+    </div>
+  );
+  /** The menu, as the hero: how many dishes, a way into each section, and the one filled button. */
+  const hero = (
+    <div className="rm-b-card rm-b-card-menu rm-s-hero" {...cardProps('menu')}>
+      <div className="rm-s-hero-head">
+        {menu.count > 0 && (
+          <p className="rm-s-eyebrow">
+            {menu.count} dishes{menu.from && ` · from ${menu.from}`}
+          </p>
+        )}
+        <h2 className="rm-s-hero-title">The menu</h2>
+      </div>
+      {menu.sections.length > 0 && (
+        <ul className="rm-b-tiles" aria-label="Jump to a section">
+          {menu.sections.slice(0, 5).map((s) => (
+            <li key={s.group}>
+              <button type="button" className="rm-b-tile" onClick={(e) => open('menu', e.currentTarget, { group: s.group })}>
+                <DishPhoto dish={s.dish} variant="thumb" className="rm-b-tile-ph" eager />
+                <span className="rm-b-tile-label">{s.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className="rm-b-open rm-b-cta rm-s-cta" onClick={(e) => open('menu', e.currentTarget)}>
+        See the full menu
+        <span className="rm-s-cta-go" aria-hidden="true">
+          <Ic name="arrow_forward" size={20} />
+        </span>
+      </button>
+    </div>
+  );
+  /** A big tile: its icon and a round arrow over its name and its grey line. */
+  const tile = (c: Card) => (
+    <div key={c} className={`rm-b-card rm-s-tile rm-b-card-${c}`} {...cardProps(c)}>
+      <span className="rm-s-ic" aria-hidden="true">
+        {studioIcon(c, 30)}
+      </span>
+      <span className="rm-s-go" aria-hidden="true">
+        <Ic name={isOut(c) ? 'arrow_outward' : 'arrow_forward'} size={18} />
+      </span>
+      <h3 className="rm-s-name">{opener(c)}</h3>
+      <p className="rm-s-sub">{sub(c)}</p>
+    </div>
+  );
+  /** A row: its icon, its name and grey line (Feedback: its stars), and its action (the copy, else a square arrow). */
+  const row = (c: Card) => (
+    <li key={c} className={`rm-b-card rm-s-row rm-b-card-${c}`} {...cardProps(c)}>
+      <span className="rm-s-ic" data-brand={isOut(c) ? '' : undefined} aria-hidden="true">
+        {studioIcon(c)}
+      </span>
+      <div className="rm-s-txt">
+        <h3 className="rm-s-name">{opener(c)}</h3>
+        {c === 'feedback' ? stars : <p className="rm-s-sub">{sub(c)}</p>}
+      </div>
+      {c === 'feedback' ? null : c === 'wifi' && wifi?.password ? (
+        <button
+          type="button"
+          className="rm-b-act rm-b-copy rm-s-copy"
+          data-done={copied ? '' : undefined}
+          onClick={() => void copyPassword()}
+        >
+          <Ic name={copied ? 'check' : 'content_copy'} size={17} />
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      ) : (
+        <span className="rm-s-sq" aria-hidden="true">
+          <Ic name={isOut(c) ? 'arrow_outward' : 'arrow_forward'} size={20} />
+        </span>
+      )}
+    </li>
+  );
+  const sections = SECTIONS.map((s, i) => ({ ...s, cards: rest.filter((c) => sectionOf(c) === i) })).filter((s) => s.cards.length);
+
+  /** The bunny, peeking over the menu, and what it says beside it. */
+  const hostAndSay = (
+    <div className="rm-hs">
+      <button type="button" className="rm-hs-host" onClick={tickle} aria-label="Say hi to Grabbit">
+        <GrabbitMascot ref={host} pose="hello" still={still} uid="rmm-host" onGrab={grabbed} />
+      </button>
+      <div className="rm-hs-say" aria-live="polite">
+        <Swap k={line ?? ''} kind="pop">
+          {line && (
+            <p className="rm-hs-bubble">
+              {!aside && (
+                <span className="rm-hs-hi">
+                  <span lang={talk.hiLang}>{talk.hi}</span>
+                  {when && <span className="rm-hs-when">{GREETING[when]}</span>}
+                </span>
+              )}
+              <Said text={line} />
+            </p>
+          )}
+        </Swap>
+      </div>
+    </div>
+  );
 
   return (
     <div
       ref={root}
       className={`gb-wide rm-root rm-c${phase === 'greet' ? ' rm-intro' : ''}`}
       data-phase={phase}
+      data-look={look === 'studio' ? 'studio' : undefined}
+      data-cover={cover ? '' : undefined}
     >
-      <div className="rm-c-bg" aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {coverUrl && <img src={coverUrl} alt="" className="rm-c-cover" decoding="async" />}
-      </div>
+      <div className="rm-c-bg" aria-hidden="true" />
+      {/* Part of the page rather than the fixed backdrop, so it scrolls away with the header. The ref catches
+          a photo that failed before hydration, which onError would miss. */}
+      {cover && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          ref={(img) => {
+            if (img?.complete && !img.naturalWidth) setCoverFailed(true);
+          }}
+          src={cover}
+          alt=""
+          className="rm-c-cover"
+          decoding="async"
+          onError={() => setCoverFailed(true)}
+        />
+      )}
 
-      <header className="rm-c-head">
-        <Logo cafeName={cafeName} logoUrl={logoUrl} size={38} ring="#fff" />
-        <div className="rm-c-brand">
-          <h1>{cafeName}</h1>
-          {/* Its row is kept while the status is worked out (client-side), so the name doesn't jump. */}
-          <span className="rm-c-status">
-            {status && (
-              <>
-                <i data-open={status.open ? '' : undefined} />
-                {status.text}
-              </>
-            )}
-          </span>
-        </div>
-      </header>
+      {/* No header over the page: the cover takes the top. The cafe's name is still the page's heading. */}
+      <h1 className="sr-only">{cafeName}</h1>
 
       {phase === 'greet' ? (
-        <main className="rm-g">
-          <div className="rm-c-stage">
-            <div className="rm-c-scene">
-              <span className="rm-c-floor" aria-hidden="true" />
-              <div className="rm-c-move">
-                <div className="rm-c-say">
-                  <Swap k={bubbleKey} kind="pop">
-                    <p className="rm-c-bubble">
-                      <Said text={line ?? talk.hi} />
-                    </p>
-                  </Swap>
-                </div>
-                <button type="button" className="rm-c-mascot" onClick={tickle} aria-label="Say hi to the Grabbit bunny">
-                  <GrabbitMascot ref={host} pose="hello" />
-                </button>
-              </div>
-            </div>
-          </div>
-          <div className="rm-g-copy">
-            <h2 className="rm-g-title">Welcome to {cafeName}</h2>
-            <p>{bio || talk.blurb}</p>
+        // The welcome: the 3D bunny alone, jumping for joy (no flat stand-in, nothing else on the screen).
+        <main className="rm-g" aria-label={`Welcome to ${cafeName}`}>
+          <div className="rm-c-mascot" aria-hidden="true">
+            <GrabbitMascot ref={host} pose="hello" only3d />
           </div>
         </main>
       ) : (
-        <main className={`rm-b${enter ? ' rm-b-enter' : ''}`}>
+        <main className={`rm-b${studio ? ' rm-s' : ''}${enter ? ' rm-b-enter' : ''}`}>
           {/* The bunny peeks over the Menu card, saying what it has to say beside it. */}
-          <div className="rm-hs">
-            <button type="button" className="rm-hs-host" onClick={tickle} aria-label="Say hi to the Grabbit bunny">
-              <GrabbitMascot ref={host} pose="hello" still={still} />
-            </button>
-            <div className="rm-hs-say" aria-live="polite">
-              <Swap k={line ?? ''} kind="pop">
-                {line && (
-                  <p className="rm-hs-bubble">
-                    {!aside && (
-                      <span className="rm-hs-hi">
-                        <span lang={talk.hiLang}>{talk.hi}</span>
-                        {when && <span className="rm-hs-when">{GREETING[when]}</span>}
-                      </span>
-                    )}
-                    <Said text={line} />
-                  </p>
-                )}
-              </Swap>
-            </div>
-          </div>
+          {hostAndSay}
 
-          {/* --rows: how many rows the cards after the menu take, for the menu beside them (desktop). */}
-          <nav className="rm-b-grid" aria-label="Explore the cafe" style={v({ '--rows': Math.ceil(rest.length / 2) || 1 })}>
-            {cards.map((c, i) => (
-              <div
-                key={c}
-                data-place={c}
-                data-hint={hint === c ? '' : undefined}
-                data-wide={c === wide ? '' : undefined}
-                className={`rm-b-card rm-b-card-${c}`}
-                style={v({ '--i': i })}
-                onPointerEnter={(e) => {
-                  if (e.pointerType === 'mouse') host.current?.look(e.currentTarget, 1400);
-                }}
-              >
-                {body(c)}
-              </div>
-            ))}
-          </nav>
+          {studio ? (
+            // The menu the hero; the rest in sections beside it (desktop) or under it.
+            <nav className="rm-s-grid" aria-label="Explore the cafe">
+              {cards.includes('menu') && hero}
+              {sections.length > 0 && (
+                <div className="rm-s-side">
+                  {sections.map((s) => (
+                    <section key={s.title} className="rm-s-sec" aria-label={s.title}>
+                      <h2 className="rm-s-title">{s.title}</h2>
+                      {s.tiles ? <div className="rm-s-tiles">{s.cards.map(tile)}</div> : <ul className="rm-s-rows">{s.cards.map(row)}</ul>}
+                    </section>
+                  ))}
+                </div>
+              )}
+            </nav>
+          ) : (
+            // --rows: how many rows the cards after the menu take, for the menu beside them (desktop).
+            <nav className="rm-b-grid" aria-label="Explore the cafe" style={v({ '--rows': Math.ceil(rest.length / 2) || 1 })}>
+              {cards.map((c, i) => (
+                <div
+                  key={c}
+                  data-place={c}
+                  data-hint={hint === c ? '' : undefined}
+                  data-wide={c === wide ? '' : undefined}
+                  className={`rm-b-card rm-b-card-${c}`}
+                  style={v({ '--i': i })}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === 'mouse') host.current?.look(e.currentTarget, 1400);
+                  }}
+                >
+                  {body(c)}
+                </div>
+              ))}
+            </nav>
+          )}
+
+          {ways.length > 0 && (
+            <ul className="rm-x" aria-label={`Reach ${cafeName}`}>
+              {ways.map((w) => (
+                <li key={w}>{way(w)}</li>
+              ))}
+            </ul>
+          )}
 
           <p className="rm-c-powered">
             Powered by

@@ -40,12 +40,15 @@ import { useBrandOutlets } from '@/components/gb/OutletSwitch';
 import type { RealCafe } from '@/components/gb/cards';
 import TablePage from '@/components/dinein/TablePage';
 import DineInLanding, { type CafeHours } from '@/components/dinein/DineInLanding';
-// Only a few cafes' pages use these (browse-only cafes, the District-style menu), so they're split out of
-// the bundle every other cafe page loads. Still rendered on the server.
+// Only a few cafes' pages use these (browse-only cafes, the District-style menu, the Ramyun House-style
+// landing on a Grabbit listing), so they're split out of the bundle every other cafe page loads. Still
+// rendered on the server.
 const RamyunExperience = dynamic(() => import('@/components/dinein/RamyunExperience'));
 const DistrictExperience = dynamic(() => import('@/components/dinein/DistrictExperience'));
+const LandingExperience = dynamic(() => import('@/components/dinein/LandingExperience'));
 import { isBrowseOnly } from '@/lib/browseOnly';
 import { districtCafe } from '@/lib/districtMenu';
+import { landingCafe } from '@/lib/cafeLanding';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 /** The shared mascot illustration is portrait - cropping it with object-fit: cover lops
@@ -268,7 +271,7 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   const router = useRouter();
   // At a table the page has its own back handling (menu page layer, table home); never the Grabbit-wide home.
   // The District-style cafes (lib/districtMenu) step back through their own landing, menu and sheets.
-  useBackTo(table || isBrowseOnly(slug) || districtCafe(slug) ? null : '/home'); // browser back matches the hero back arrow
+  useBackTo(table || isBrowseOnly(slug) || districtCafe(slug) || landingCafe(slug) ? null : '/home'); // browser back matches the hero back arrow
 
   // Dine-in tag entry (/{slug}?t=<code>): remember the table for this session so cart/checkout become
   // dine-in (no pickup slot), and for the visit so every screen leads back here. A plain visit with no
@@ -780,6 +783,23 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
         instagramHandle={cafe.instagram_handle} table={table} tableCode={tableCode} stamp={null} skipSplash={landed}
         reviewUrl={browse?.reviewUrl} wifi={browse?.wifi} items={items} hours={(c as { hours?: CafeHours[] }).hours} address={cafe.address} lat={(c as { latitude?: number | null }).latitude} lng={(c as { longitude?: number | null }).longitude}
         onMenu={() => { setLanded(true); window.history.pushState({ browseMenu: 1 }, ''); window.scrollTo(0, 0); setBrowseMenu(true); }} />
+    );
+  }
+
+  // The Hims Cafe, Knowledge Park: the Ramyun House landing and photo menu on its own Grabbit listing, with
+  // its rewards, offers and bookings. Browse only: guests order and pay at the counter.
+  const landing = landingCafe(slug);
+  if (landing) {
+    return (
+      <LandingExperience
+        slug={slug}
+        cafe={cafe}
+        items={items}
+        offers={offers}
+        isLoggedIn={isLoggedIn}
+        tableCode={tableCode}
+        config={landing}
+      />
     );
   }
 

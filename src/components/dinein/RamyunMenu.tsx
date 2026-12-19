@@ -4,7 +4,8 @@
  * landing's Menu card lands, bowl in hand), a sticky bar (cafe brand, Veg switch, search, and section
  * tabs that follow the scroll), an interactive heat suggestion guide with tap-to-open combo pairings,
  * and sectioned photo cards / drink rows. It looks like Grabbit's own menu: its colours, its type, its
- * section headings and cards.
+ * section headings and cards. Another cafe's menu on this page leaves the heat guide out (`heatGuide`) and
+ * suggests its own dishes in the search box (`searchHint`).
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -66,6 +67,8 @@ export default function RamyunMenu({
   groups,
   onBack,
   onOpen,
+  heatGuide = true,
+  searchHint = 'Search Buldak, Ramen, Corn Dog...',
 }: {
   cafeName: string;
   logoUrl?: string | null;
@@ -75,6 +78,10 @@ export default function RamyunMenu({
   groups: string[];
   onBack: () => void;
   onOpen: OpenDish;
+  /** Ramyun House's heat guide and pairings, which name its own dishes. */
+  heatGuide?: boolean;
+  /** The search box's placeholder: a few of the cafe's own dishes. */
+  searchHint?: string;
 }) {
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -283,7 +290,7 @@ export default function RamyunMenu({
                     closeSearch();
                   }
                 }}
-                placeholder="Search Buldak, Ramen, Corn Dog..."
+                placeholder={searchHint}
                 aria-label="Search the menu"
                 enterKeyHint="search"
                 autoComplete="off"
@@ -334,7 +341,7 @@ export default function RamyunMenu({
       </div>
 
       {/* Integrated Heat Suggestion & Pairing Guide */}
-      {!q && (
+      {heatGuide && !q && (
         <section className="rm-heat-wrap" aria-label="Heat suggestion and pairing guide">
           <div className="rm-heat-box">
             <div className="rm-heat-head">
@@ -409,7 +416,11 @@ export default function RamyunMenu({
         <div className="rm-empty">
           <MS name="search_off" size={30} />
           <b>{q ? `Nothing called “${query.trim()}”` : 'Nothing here'}</b>
-          <p>{vegOnly || heatFilterOn ? 'Try turning off Veg or Heat filters.' : 'Try another word.'}</p>
+          <p>
+            {vegOnly || heatFilterOn
+              ? `Try turning off ${heatGuide ? 'Veg or Heat filters' : 'Veg'}.`
+              : 'Try another word.'}
+          </p>
           <button type="button" onClick={showAll} className="rm-pill-btn">
             Show all dishes
           </button>

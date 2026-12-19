@@ -46,7 +46,7 @@ export function Logo({ cafeName, logoUrl, size, ring }: { cafeName: string; logo
       {logoUrl
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={logoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        : <span style={{ fontSize: size * 0.42, fontWeight: 800, color: 'var(--gb-primary)' }}>{cafeName.trim().charAt(0).toUpperCase()}</span>}
+        : <span style={{ fontSize: size * 0.42, fontWeight: 800, color: 'var(--gb-primary)' }}>{cafeName.trim().replace(/^the\s+/i, '').charAt(0).toUpperCase()}</span>}
     </span>
   );
 }

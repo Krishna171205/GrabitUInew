@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   MOCK_BRAND_SHOWCASES,
   MOCK_CAFES,
+  getMockBookingInfo,
+  getMockBookingSlots,
   getMockCafeMenu,
   getMockOffers,
   getMockReviews,
@@ -17,11 +19,12 @@ import { RAMYUN_PHOTOS, ramyunPhotoFor, ramyunPhotoKey, ramyunPhotoPath } from '
 import { brandRoute } from './cafeSkin';
 
 describe('mockCafes', () => {
-  it('provides full live-matched menu payloads for all 10 current Grabit outlets', () => {
-    expect(MOCK_CAFES).toHaveLength(10);
+  it('provides full live-matched menu payloads for all 11 current Grabit outlets', () => {
+    expect(MOCK_CAFES).toHaveLength(11);
     const expectedCounts: Record<string, number> = {
       raydee: 72,
       'the-hims-cafe': 98,
+      'the-hims-cafe-knowledge-park': 64,
       'the-naked-bowl': 22,
       'tee-cafe': 79,
       'know-your-coffee': 60,
@@ -65,6 +68,20 @@ describe('mockCafes', () => {
     expect(searchMockCafes('dtu').map((c) => c.slug)).toEqual(['the-hims-cafe', 'raydee']);
     expect(searchMockDishes('coffee').length).toBeGreaterThan(0);
     expect(nearbyMockCafes(28.75, 77.11, 10).length).toBeGreaterThan(0);
+  });
+
+  it('has table bookings on only where a page tries them out, with free times while the outlet is open', () => {
+    expect(getMockBookingInfo('raydee').bookings_open).toBe(false);
+    const hims = getMockBookingInfo('the-hims-cafe-knowledge-park');
+    expect(hims.bookings_open && hims.waitlist_open).toBe(true);
+    const tomorrow = new Date(Date.now() + 86_400_000 + 330 * 60_000).toISOString().slice(0, 10);
+    const times = getMockBookingSlots('the-hims-cafe-knowledge-park', tomorrow).map((iso) =>
+      new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(11, 16),
+    );
+    expect(times[0]).toBe('11:00');
+    expect(times.at(-1)).toBe('21:30');
+    expect(times.every((t) => t.endsWith(':00') || t.endsWith(':30'))).toBe(true);
+    expect(getMockBookingSlots('raydee', tomorrow)).toEqual([]);
   });
 
   it('generates future-dated IST pickup slots for any valid mock cafe slug', () => {
