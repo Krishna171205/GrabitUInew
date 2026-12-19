@@ -862,8 +862,9 @@ export default function RamyunHome({
       data-cover={cover ? '' : undefined}
     >
       <div className="rm-c-bg" aria-hidden="true" />
-      {/* Part of the page rather than the fixed backdrop, so it scrolls away with the header. The ref catches
-          a photo that failed before hydration, which onError would miss. */}
+      {/* Part of the page rather than the fixed backdrop, so it scrolls away with the cards (in the studio look
+          it stays put and the cards slide up over it). The ref catches a photo that failed before hydration,
+          which onError would miss. */}
       {cover && (
         // eslint-disable-next-line @next/next/no-img-element
         <img

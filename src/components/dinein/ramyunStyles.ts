@@ -828,6 +828,16 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
   --cover-h: min(52vw, 230px);
 }
 .rm-c[data-look="studio"] .rm-c-bg { background: radial-gradient(circle, rgba(18,20,24,.07) 1px, transparent 1.4px) 0 0 / 18px 18px, var(--s-paper); }
+/* The cover stays put at the top of the screen, and the page slides up over it: the cards ride on a sheet of
+   the same dotted paper (its dots fixed like the backdrop's, so the two line up), whose top edge fades in the
+   way the photo's foot fades out. It runs from just above the menu to the foot of the page, which clips it. */
+.rm-c[data-look="studio"][data-cover] .rm-c-cover { position: fixed; }
+.rm-c[data-look="studio"][data-cover] .rm-s-grid { position: relative; }
+.rm-c[data-look="studio"][data-cover] .rm-s-grid::before { content: ''; position: absolute; z-index: -1; top: -56px; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw); pointer-events: none; background: radial-gradient(circle, rgba(18,20,24,.07) 1px, transparent 1.4px) 0 0 / 18px 18px fixed, var(--s-paper); -webkit-mask-image: linear-gradient(180deg, transparent, #000 56px); mask-image: linear-gradient(180deg, transparent, #000 56px); }
+@supports (overflow: clip) {
+  .rm-c[data-look="studio"][data-cover] { overflow-y: clip; }
+  .rm-c[data-look="studio"][data-cover] .rm-s-grid::before { bottom: -100vh; }
+}
 .rm-c[data-look="studio"] .rm-b-card { border-radius: 24px; background: var(--s-card); box-shadow: var(--s-shadow); }
 .rm-c[data-look="studio"] .rm-b-card[data-hint] { box-shadow: 0 0 0 1.5px rgba(0,85,212,.32), 0 22px 34px -24px rgba(18,20,24,.45); }
 .rm-s-grid { display: grid; gap: 4px; }
