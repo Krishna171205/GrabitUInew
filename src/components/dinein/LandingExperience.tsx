@@ -25,7 +25,7 @@ import type { Card } from './RamyunHome';
 import type { Dish } from './ramyunKit';
 
 /** The menu first, as the hero; then the rest, in the studio look's sections (RamyunHome). */
-const CARDS: Card[] = ['menu', 'rewards', 'offers', 'games', 'feedback', 'instagram'];
+const CARDS: Card[] = ['menu', 'rewards', 'offers', 'games', 'feedback', 'instagram', 'google'];
 
 type Cafe = GrabbitCafe & {
   logo_url?: string | null;
@@ -108,6 +108,11 @@ export default function LandingExperience({
   const hours = cafe.hours?.length ? cafe.hours : everyDay(cafe.opening_time, cafe.closing_time);
   const instagram = (cafe.instagram_handle || config.instagramHandle)?.trim().replace(/^@/, '');
   const phone = (cafe as { phone?: string | null }).phone?.trim() || config.phone;
+  const googleUrl =
+    reviewUrl ||
+    (cafe.address
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name} ${cafe.address}`)}`
+      : null);
   const footerPhoto = cafe.cover_url || config.coverUrl;
   const live = offers.length;
   const offerSlide = offers[0]
@@ -140,7 +145,7 @@ export default function LandingExperience({
       address={cafe.address}
       hours={hours}
       wifi={wifi}
-      reviewUrl={reviewUrl}
+      reviewUrl={googleUrl}
       items={items}
       talk={config.talk}
       toDish={toDish}
@@ -199,7 +204,7 @@ export default function LandingExperience({
           offers={offers}
           isLoggedIn={isLoggedIn}
           wifi={wifi}
-          reviewUrl={reviewUrl}
+          reviewUrl={googleUrl}
           instagramHandle={instagram}
           rails={config.rails ?? []}
           cart={cart}

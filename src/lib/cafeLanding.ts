@@ -41,7 +41,7 @@ const HIMS_KNOWLEDGE_PARK: LandingCafe = {
     hi: 'Namaste!',
     tip: 'Psst… don’t skip the momos!',
     lateNight: 'Up late? Peek at the menu!',
-    blurb: 'Mountain burgers, wraps, momos and pasta, with frappes, iced coffees and mocktails.',
+    blurb: 'Mountain burgers, momos, wraps & brews.',
   },
   shortcuts: {
     'Himalayan Dumplings': 'Momos',
@@ -51,6 +51,7 @@ const HIMS_KNOWLEDGE_PARK: LandingCafe = {
     'Glacier Coolers': 'Iced coffee',
   },
   searchHint: 'Search momos, burgers, frappes...',
+  instagramHandle: 'thehimscafe',
   rails: ['Himalayan Dumplings', 'Peak Brew Frappe'],
   amenities: ['Dine-in', 'Takeaway', 'Freshly brewed', 'Student hangout'],
   vibeSlides: [

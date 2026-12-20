@@ -1138,17 +1138,17 @@ export default function DistrictMenu({
           <h3 className="dm-grp-title">At the cafe</h3>
           <div className="dm-tiles">
             <button type="button" className="dm-tile" onClick={openWifi}>
-              {I.wifi(22)}Wi-Fi
+              {I.wifi(20)}Wi-Fi
             </button>
             <button type="button" className="dm-tile" onClick={() => goPlace('games')}>
-              {I.games(22)}Play a game
+              {I.games(20)}Play a game
             </button>
             <button type="button" className="dm-tile" onClick={() => openLayer({ kind: 'feedback' })}>
-              {I.chat(22)}Share feedback
+              {I.chat(20)}Feedback
             </button>
             {reviewUrl && (
               <a className="dm-tile" href={reviewUrl} target="_blank" rel="noopener noreferrer">
-                {GoogleG}Rate us on Google
+                {GoogleG}Google reviews
               </a>
             )}
             {insta && (

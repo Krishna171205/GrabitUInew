@@ -914,7 +914,13 @@ export default function RamyunHome({
                   {sections.map((s) => (
                     <section key={s.title} className="rm-s-sec" aria-label={s.title}>
                       <h2 className="rm-s-title">{s.title}</h2>
-                      {s.tiles ? <div className="rm-s-tiles">{s.cards.map(tile)}</div> : <ul className="rm-s-rows">{s.cards.map(row)}</ul>}
+                      {s.tiles ? (
+                        <div className="rm-s-tiles">{s.cards.map(tile)}</div>
+                      ) : (
+                        <ul className={`rm-s-rows${s.cards.length === 2 && s.cards.every(isOut) ? ' rm-s-rows-pair' : ''}`}>
+                          {s.cards.map(row)}
+                        </ul>
+                      )}
                     </section>
                   ))}
                 </div>
