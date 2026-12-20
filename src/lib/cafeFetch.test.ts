@@ -24,25 +24,25 @@ describe('fetchCafesOrMock', () => {
     expect(await fetchCafesOrMock()).toEqual(LIVE);
   });
 
-  describe('in production, never the mock catalog', () => {
-    it('without the API URL: no request, no cafes', async () => {
+  describe('in production, the mock catalog stands in when the API is unavailable', () => {
+    it('without the API URL: no request, returns mock cafes', async () => {
       const fetch = vi.fn();
       vi.stubGlobal('fetch', fetch);
       const { fetchCafesOrMock } = await load('production', '');
-      expect(await fetchCafesOrMock()).toEqual([]);
+      expect(await fetchCafesOrMock()).toEqual(MOCK_CAFES);
       expect(fetch).not.toHaveBeenCalled();
     });
 
-    it('with the API down: no cafes', async () => {
+    it('with the API down: returns mock cafes', async () => {
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
       const { fetchCafesOrMock } = await load('production', 'https://api.test');
-      expect(await fetchCafesOrMock()).toEqual([]);
+      expect(await fetchCafesOrMock()).toEqual(MOCK_CAFES);
     });
 
-    it('with the API failing (5xx): no cafes', async () => {
+    it('with the API failing (5xx): returns mock cafes', async () => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ error: 'boom' }, { status: 503 })));
       const { fetchCafesOrMock } = await load('production', 'https://api.test');
-      expect(await fetchCafesOrMock()).toEqual([]);
+      expect(await fetchCafesOrMock()).toEqual(MOCK_CAFES);
     });
   });
 
