@@ -261,17 +261,20 @@ export function StudioShowcase({
         )}
 
         <button type="button" className="rm-b-open rm-b-cta rm-s-cta" onClick={(e) => onOpen('menu', e.currentTarget)}>
+          <span className="rm-s-cta-ic" aria-hidden="true">
+            <MS name="restaurant_menu" size={15} />
+          </span>
           <span className="rm-s-cta-main">
             <span className="rm-s-cta-label">Explore menu</span>
             {menu.count > 0 && (
               <span className="rm-s-cta-pill">
-                {menu.count} dishes{menu.from && ` · from ${menu.from}`}
+                {menu.count} dishes{menu.from && ` · ${menu.from}+`}
               </span>
             )}
           </span>
           <span className="rm-s-cta-go" aria-hidden="true">
             <span className="rm-ic" aria-hidden="true">
-              <MS name="arrow_forward" size={20} />
+              <MS name="arrow_forward" size={15} />
             </span>
           </span>
         </button>
