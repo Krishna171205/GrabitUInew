@@ -528,10 +528,11 @@ body:has(.rm-c) { min-height: 100dvh; }
 /* While the page loads: the landing's mist instead of the generic grey skeleton, which flashed first. */
 .gb-app[data-cafe="the-ramyun-house"] .gb-route-loading { background: #F4F6FA; animation: none; }
 .gb-app[data-cafe="the-ramyun-house"] .gb-route-loading > * { visibility: hidden; }
-/* A cafe's own landing in the studio look (cafeLanding: The Hims Cafe) loads on its dotted paper, the dots
-   fixed as the page's own backdrop's are (ramyunStyles: .rm-c[data-look="studio"] .rm-c-bg), so the two
-   line up; and the app's ground is that paper too, should the backdrop come a frame after the page. */
-.gb-landing-loading { min-height: 100dvh; background: radial-gradient(circle, rgba(18,20,24,.07) 1px, transparent 1.4px) 0 0 / 18px 18px fixed, #F3F1EC; }
+/* A cafe's own landing in the studio look (cafeLanding: The Hims Cafe) loads on the same solid warm paper
+   as its backdrop (ramyunStyles: .rm-c[data-look="studio"] .rm-c-bg), so there is no flash or dotted jump. */
+.gb-landing-loading { min-height: 100dvh; background: #F3F1EC; }
+.gb-landing-loading::after { content: ''; position: fixed; left: 50%; top: 52%; width: 120px; height: 14px; border-radius: 50%; background: radial-gradient(closest-side, rgba(15,42,102,.18), rgba(15,42,102,0)); transform: translate(-50%, -50%); animation: gb-landing-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes gb-landing-pulse { from { opacity: .45; transform: translate(-50%, -50%) scale(.86); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 .gb-app:has(.gb-landing-loading, .rm-c[data-look="studio"]) { background: #F3F1EC; }
 /* On the bunny landing the mascot says hello and hands over to the cafe's cards (about 1.3s) before the
    cookie sheet comes up over the bottom of it. Hidden, not just transparent, while it waits, so it can't take

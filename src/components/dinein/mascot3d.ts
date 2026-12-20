@@ -677,28 +677,28 @@ function kit(): Kit {
     }
     return a;
   });
-  g.ear = shade(new SphereGeometry(1, 40, 28).scale(0.152, 0.146, 0.118), (p) => 1 - 0.32 * smooth(0, -0.13, p.y));
+  g.ear = shade(new SphereGeometry(1, 24, 18).scale(0.152, 0.146, 0.118), (p) => 1 - 0.32 * smooth(0, -0.13, p.y));
   // A round tail, shaded where it meets the body (its front) and underneath.
-  g.tail = shade(new SphereGeometry(1, 36, 26).scale(0.185, 0.175, 0.15), (p) => (1 - 0.34 * smooth(0.02, 0.14, p.z)) * (1 - 0.22 * smooth(0.02, -0.16, p.y)));
+  g.tail = shade(new SphereGeometry(1, 22, 16).scale(0.185, 0.175, 0.15), (p) => (1 - 0.34 * smooth(0.02, 0.14, p.z)) * (1 - 0.22 * smooth(0.02, -0.16, p.y)));
   g.arm = shade(
-    lathe([[0, -0.362], [0.045, -0.357], [0.09, -0.34], [0.122, -0.31], [0.136, -0.265], [0.138, -0.2], [0.132, -0.1], [0.125, 0], [0.118, 0.06], [0.096, 0.1], [0.056, 0.12], [0, 0.124]], 40, 48).scale(1, 1, 0.9),
+    lathe([[0, -0.362], [0.045, -0.357], [0.09, -0.34], [0.122, -0.31], [0.136, -0.265], [0.138, -0.2], [0.132, -0.1], [0.125, 0], [0.118, 0.06], [0.096, 0.1], [0.056, 0.12], [0, 0.124]], 28, 32).scale(1, 1, 0.9),
     (p) => 1 - 0.28 * smooth(-0.06, 0.1, p.y),
   );
   {
     // Feet: rounded, flat underneath where they stand.
-    const f = new SphereGeometry(1, 40, 28);
+    const f = new SphereGeometry(1, 24, 18);
     const p = f.attributes.position;
     for (let i = 0; i < p.count; i++) if (p.getY(i) < -0.8) p.setY(i, -0.8);
     f.computeVertexNormals();
     f.scale(0.168, 0.15, 0.215);
     g.foot = shade(f, (q) => 1 - 0.38 * smooth(0.02, 0.13, q.y));
   }
-  g.sclera = shade(new SphereGeometry(1, 64, 48), (p) => lerp(0.78, 1, smooth(0.55, 0.92, p.z)), 0.55);
-  g.iris = new SphereGeometry(1.008, 48, 14, 0, TAU, 0, 0.5).rotateX(Math.PI / 2);
+  g.sclera = shade(new SphereGeometry(1, 32, 24), (p) => lerp(0.78, 1, smooth(0.55, 0.92, p.z)), 0.55);
+  g.iris = new SphereGeometry(1.008, 28, 10, 0, TAU, 0, 0.5).rotateX(Math.PI / 2);
   // The lids reach right round to the eyeball's rim: where the face curves away, its side stands out of the
   // skin, and shut eyes would show it white there, side on.
-  g.lid = shade(new SphereGeometry(1.022, 48, 32, 0, TAU, 0, 0.5 * Math.PI).rotateX(Math.PI / 2), (p) => lerp(0.62, 0.97, smooth(0.3, 0.97, p.z / 1.022)));
-  g.lash = new SphereGeometry(1.032, 48, 32, 0, TAU, 0, 0.5 * Math.PI).rotateX(Math.PI / 2);
+  g.lid = shade(new SphereGeometry(1.022, 28, 18, 0, TAU, 0, 0.5 * Math.PI).rotateX(Math.PI / 2), (p) => lerp(0.62, 0.97, smooth(0.3, 0.97, p.z / 1.022)));
+  g.lash = new SphereGeometry(1.032, 28, 18, 0, TAU, 0, 0.5 * Math.PI).rotateX(Math.PI / 2);
   g.catch = new CircleGeometry(1, 24);
   g.shadow = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   {
@@ -995,6 +995,7 @@ function frame(now: number) {
 let mascotsWarm = false;
 let iconsWarm = false;
 let warming: Promise<void> | null = null;
+let iconsWarming: Promise<void> | null = null;
 
 /** Resolves once every shader the renderer has been given is compiled (at once where it can't tell). The
     typings leave out isReady(), which three.js has had since r158 (what compileAsync() waits on). */
@@ -1085,29 +1086,50 @@ export function pageStill(): Promise<void> {
 }
 
 /**
- * Compiles the first mascot's shaders (as its camera sees it) and the card icons', then draws each whole once
- * (drawAll). Once per page load: a mascot or icon coming meanwhile waits for the first one's.
+ * Compiles and warms up the card icons separately so they never block the welcome screen's 3D bunny hop.
+ */
+function warmIcons() {
+  iconsWarming ??= (async () => {
+    await pageStill();
+    const e = engine();
+    if (!e) return;
+    const { renderer } = e;
+    const icons = iconScene();
+    renderer.compile(icons.scene, icons.camera);
+    await shadersReady(renderer);
+    await pageStill();
+    if (!E) return;
+    drawAll(renderer, icons.scene, icons.camera);
+    icons.scene.clear();
+    iconsWarm = true;
+  })().catch(() => undefined);
+  return iconsWarming;
+}
+
+/**
+ * Compiles only the first mascot's shaders (as its camera sees it), then draws it whole once (drawAll) so
+ * the welcome 3D bunny hop starts as early as possible. Card icons warm up lazily in the background right after.
  */
 function warmUp(first: Mascot) {
   warming ??= (async () => {
     const e = engine();
     if (!e) return;
     const { renderer } = e;
-    const icons = iconScene();
     renderer.compile(first.scene, first.camera);
     compileCut(renderer, first.scene, first.camera);
-    renderer.compile(icons.scene, icons.camera);
     await shadersReady(renderer);
     // Should the welcome have gone on without it (its wait ran out), not in the middle of its transition.
     await pageStill();
     if (!E) return;
-    drawAll(renderer, icons.scene, icons.camera);
-    icons.scene.clear();
-    iconsWarm = true;
     // That one may have gone meanwhile (the welcome's, in its transition): another drawn in its place.
     const m = first.gone ? [...live].find((d): d is Mascot => d instanceof Mascot && !d.gone) : first;
     if (m) drawAll(renderer, m.scene, m.camera);
     mascotsWarm = true;
+    // Defer card icon warm-up until after the 3D bunny is already ready to hop.
+    const schedule = typeof window.requestIdleCallback === 'function'
+      ? (fn: () => void) => window.requestIdleCallback(fn, { timeout: 600 })
+      : (fn: () => void) => window.setTimeout(fn, 120);
+    schedule(() => void warmIcons());
   })().catch(() => undefined);
   return warming;
 }
@@ -2483,13 +2505,9 @@ class Icon implements Drawable, IconView {
       this.ready = Promise.resolve();
       this.step(performance.now());
     } else {
-      // Its shaders aren't in yet. The first mascot's warm-up compiles them and draws it once (warmUp): it
-      // waits for that, or with none on its way, compiles its own. Then it draws, though not in the middle of
-      // a view transition.
+      // Its shaders aren't in yet. Start/wait on the dedicated icon warm-up so it never stalled the welcome hop.
       this.cold = true;
-      const { renderer } = engine() as Engine;
-      if (!warming) renderer.compile(this.scene, this.camera);
-      this.ready = (warming ?? shadersReady(renderer)).then(pageStill).then(() => {
+      this.ready = warmIcons().then(pageStill).then(() => {
         if (!live.has(this)) return;
         this.cold = false;
         this.dirty = true;

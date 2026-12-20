@@ -147,7 +147,7 @@ const copiedLine = (ssid: string) => `Copied! Now join ${ssid} in your Wi-Fi set
  * up (ramyunStyles). Without three.js by WAIT_3D from the first paint (a slow line, no WebGL), straight to
  * the bento: no flat stand-in here.
  */
-const WAIT_3D = 2000;
+const WAIT_3D = 1800;
 const LANDED_MS = 220;
 /** Over the bento the bunny waves for a moment, then rests its paw for a good while before waving again. */
 const WAVE_MS = 2600;
@@ -872,7 +872,7 @@ export default function RamyunHome({
       <h1 className="sr-only">{cafeName}</h1>
 
       {phase === 'greet' ? (
-        // The welcome: the 3D bunny alone, jumping for joy (no flat stand-in, nothing else on the screen).
+        // The welcome: pure 3D bunny alone, jumping for joy (no flat-to-3D snap transition).
         <main className="rm-g" aria-label={`Welcome to ${cafeName}`}>
           <div className="rm-c-mascot" aria-hidden="true">
             <GrabbitMascot ref={host} pose="hello" only3d />

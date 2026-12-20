@@ -96,8 +96,7 @@ export const RAMYUN_CSS = `
 .rm-c[data-phase="greet"] .rm-c-cover { visibility: hidden; }
 .rm-c-mascot { --g-h: clamp(190px, 36vh, 330px); position: relative; width: calc(var(--g-h) * 240 / 260); height: var(--g-h); -webkit-user-select: none; user-select: none; }
 .rm-c-mascot .rm-m3-gl { transition: none; }
-/* Till three.js is in, the bunny's shadow waits on the floor where it'll pop up, breathing; the 3D one's own
-   takes over as it does. */
+/* Till the 3D bunny is ready, its shadow waits on the floor breathing; the 3D one's own takes over as it pops up. */
 .rm-c-mascot::after { content: ''; position: absolute; left: 16%; right: 16%; top: 92%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(15,42,102,.2), rgba(15,42,102,0)); animation: rm-g-wait 1.6s ease-in-out infinite alternate; transition: opacity 240ms ease; pointer-events: none; }
 .rm-c-mascot:has(.rm-m3[data-live])::after { opacity: 0; animation: none; }
 @keyframes rm-g-wait { from { transform: scale(.82); opacity: .55; } to { transform: scale(1); opacity: 1; } }
