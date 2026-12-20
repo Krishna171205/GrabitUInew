@@ -19,10 +19,12 @@
  * over, and that card lifts, its action lit up.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { getImageProps } from 'next/image';
 import { MS } from '@/components/gb/kit';
 import { GoogleG, InstagramIcon } from './DineInParts';
 import GrabbitMascot, { Prop3D, landBunny, type MascotHandle } from './GrabbitMascot';
 import type { PropIcon } from './mascot3d';
+import { StudioShowcase, type ShowcaseConfig } from './StudioShowcase';
 import {
   DishPhoto,
   canTransition,
@@ -210,6 +212,13 @@ const Ic = (props: { name: string; size?: number; fill?: boolean }) => (
 /** When the page first painted (the welcome with it), else now. */
 const firstPaint = () => performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? performance.now();
 
+/** The cover cut to the screen's width by Next's optimiser, as the cafe's menu page has it: the photo
+    itself can be 1440px across and 400KB, loading alongside three.js for the welcome. */
+function coverSources(src: string) {
+  const { props } = getImageProps({ src, alt: '', fill: true, sizes: '100vw' });
+  return { src: props.src, srcSet: props.srcSet, sizes: props.sizes };
+}
+
 export default function RamyunHome({
   cafeName,
   coverUrl,
@@ -223,11 +232,14 @@ export default function RamyunHome({
   onOpen,
   talk = RAMYUN_TALK,
   look = 'classic',
+  showcase,
 }: {
   /** The bunny's lines that belong to the cafe. */
   talk?: HomeTalk;
-  /** The cards as a bento (Ramyun House's), or the studio look: the menu a dark hero, the rest in sections. */
+  /** The cards as a bento (Ramyun House's), or the studio look: light showcase carousel, the rest in sections. */
   look?: 'classic' | 'studio';
+  /** Automatic food, drinks, offer & cafe vibe showcase carousel for the studio hero card. */
+  showcase?: ShowcaseConfig;
   cafeName: string;
   /** The cafe's cover photo, in full colour across the top of the page, from its top edge. */
   coverUrl?: string | null;
@@ -273,7 +285,7 @@ export default function RamyunHome({
   const timers = useRef<{ aside?: number; move?: number; open?: number }>({});
   const giggle = useRef(0);
 
-  const settle = useRef(() => {});
+  const settle = useRef(() => { });
   useIsoLayoutEffect(() => {
     settle.current = () => {
       timers.current.move = undefined;
@@ -756,36 +768,13 @@ export default function RamyunHome({
       ))}
     </div>
   );
-  /** The menu, as the hero: how many dishes, a way into each section, and the one filled button. */
+  /** The studio showcase card: automatic carousel of food, drinks, offers & vibe + Explore menu button. */
   const hero = (
-    <div className="rm-b-card rm-b-card-menu rm-s-hero" {...cardProps('menu')}>
-      <div className="rm-s-hero-head">
-        {menu.count > 0 && (
-          <p className="rm-s-eyebrow">
-            {menu.count} dishes{menu.from && ` · from ${menu.from}`}
-          </p>
-        )}
-        <h2 className="rm-s-hero-title">The menu</h2>
-      </div>
-      {menu.sections.length > 0 && (
-        <ul className="rm-b-tiles" aria-label="Jump to a section">
-          {menu.sections.slice(0, 5).map((s) => (
-            <li key={s.group}>
-              <button type="button" className="rm-b-tile" onClick={(e) => open('menu', e.currentTarget, { group: s.group })}>
-                <DishPhoto dish={s.dish} variant="thumb" className="rm-b-tile-ph" eager />
-                <span className="rm-b-tile-label">{s.label}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <button type="button" className="rm-b-open rm-b-cta rm-s-cta" onClick={(e) => open('menu', e.currentTarget)}>
-        See the full menu
-        <span className="rm-s-cta-go" aria-hidden="true">
-          <Ic name="arrow_forward" size={20} />
-        </span>
-      </button>
-    </div>
+    <StudioShowcase
+      menu={menu}
+      showcase={showcase}
+      onOpen={(place, el, from) => open(place, el, from)}
+    />
   );
   /** A big tile: its icon and a round arrow over its name and its grey line. */
   const tile = (c: Card) => (
@@ -871,7 +860,7 @@ export default function RamyunHome({
           ref={(img) => {
             if (img?.complete && !img.naturalWidth) setCoverFailed(true);
           }}
-          src={cover}
+          {...coverSources(cover)}
           alt=""
           className="rm-c-cover"
           decoding="async"

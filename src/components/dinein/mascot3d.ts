@@ -985,6 +985,133 @@ function frame(now: number) {
   if (again) kick();
 }
 
+/* ── Shaders, compiled ahead ─────────────────────────────────────────────────────────────────────── */
+/* three.js compiles a material's shaders when a frame first shows it, and that frame waits for the GPU:
+   with a mascot's thirty-odd materials, a stall of a second or more (on the welcome's jump, or in the middle
+   of the handover to the cards). So the first mascot put on the page compiles every shader it or a card's
+   icon can show before it draws: all at once, on the browser's own threads where it can do that
+   (KHR_parallel_shader_compile), the page carrying on meanwhile. Every mascot after it is drawn with the same
+   materials and lights, so its shaders are in already and it draws at once; the icons likewise. */
+let mascotsWarm = false;
+let iconsWarm = false;
+let warming: Promise<void> | null = null;
+
+/** Resolves once every shader the renderer has been given is compiled (at once where it can't tell). The
+    typings leave out isReady(), which three.js has had since r158 (what compileAsync() waits on). */
+function shadersReady(r: WebGLRenderer) {
+  const programs = () => (r.info.programs ?? []) as unknown as { isReady?: () => boolean }[];
+  return new Promise<void>((done) => {
+    const check = () => (programs().every((p) => p.isReady?.() !== false) ? done() : void window.setTimeout(check, 16));
+    check();
+  });
+}
+
+/**
+ * Compiles, ahead, the shaders of `scene`'s materials cut by planes of their own (the eyelids, and the iris
+ * and catchlights under them). compile() alone builds them uncut: it takes the count of planes from whatever
+ * was drawn last. So each count is put in place first, as planes over everything drawing nothing, and the
+ * count is put back to none after.
+ */
+function compileCut(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
+  const byCount = new Map<number, Scene>();
+  scene.traverse((o) => {
+    const mat = (o as Mesh).material;
+    const n = mat && !Array.isArray(mat) ? (mat.clippingPlanes?.length ?? 0) : 0;
+    if (!n || !(o as Mesh).isMesh) return;
+    let s = byCount.get(n);
+    if (!s) byCount.set(n, (s = new Scene()));
+    s.add(new Mesh((o as Mesh).geometry, mat));
+  });
+  if (!byCount.size) return;
+  const empty = new Scene();
+  const cuts = (n: number) => {
+    renderer.clippingPlanes = Array.from({ length: n }, () => new Plane());
+    renderer.setViewport(0, 0, 1, 1);
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.setScissorTest(true);
+    renderer.render(empty, camera);
+  };
+  try {
+    byCount.forEach((meshes, n) => {
+      cuts(n);
+      // Lit and surrounded as `scene` is, so the shaders are the ones its frames will ask for.
+      renderer.compile(meshes, camera, scene);
+    });
+  } finally {
+    cuts(0);
+  }
+}
+
+/**
+ * Draws `scene` once with everything in it shown (every prop, face, heart and sparkle, whatever its size),
+ * where no one sees it (the shared renderer's canvas isn't on the page). That's each shader's first use,
+ * with the textures and shapes sent to the GPU, and it compiles the one compiling ahead can't: the shadow's.
+ */
+function drawAll(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
+  const shown: Object3D[] = [];
+  const culled: Object3D[] = [];
+  scene.traverse((o) => {
+    if (!o.visible) shown.push(o);
+    if (o.frustumCulled) culled.push(o);
+    o.visible = true;
+    o.frustumCulled = false;
+  });
+  renderer.setViewport(0, 0, 64, 64);
+  renderer.setScissor(0, 0, 64, 64);
+  renderer.setScissorTest(true);
+  renderer.render(scene, camera);
+  shown.forEach((o) => (o.visible = false));
+  culled.forEach((o) => (o.frustumCulled = true));
+}
+
+/**
+ * Settles once none of the page's view transitions is playing (html[data-rm-vt], set by runTransition in
+ * ramyunKit), and the browser has had a moment to itself after it. Starting three.js, or drawing everything
+ * once (drawAll), holds the page for a moment: in the middle of one, it would freeze it.
+ */
+export function pageStill(): Promise<void> {
+  const html = document.documentElement;
+  const idle = (done: () => void) =>
+    typeof window.requestIdleCallback === 'function' ? void window.requestIdleCallback(done, { timeout: 1000 }) : done();
+  if (!html.hasAttribute('data-rm-vt')) return Promise.resolve();
+  return new Promise((done) => {
+    const mo = new MutationObserver(() => {
+      if (html.hasAttribute('data-rm-vt')) return;
+      mo.disconnect();
+      idle(done);
+    });
+    mo.observe(html, { attributes: true, attributeFilter: ['data-rm-vt'] });
+  });
+}
+
+/**
+ * Compiles the first mascot's shaders (as its camera sees it) and the card icons', then draws each whole once
+ * (drawAll). Once per page load: a mascot or icon coming meanwhile waits for the first one's.
+ */
+function warmUp(first: Mascot) {
+  warming ??= (async () => {
+    const e = engine();
+    if (!e) return;
+    const { renderer } = e;
+    const icons = iconScene();
+    renderer.compile(first.scene, first.camera);
+    compileCut(renderer, first.scene, first.camera);
+    renderer.compile(icons.scene, icons.camera);
+    await shadersReady(renderer);
+    // Should the welcome have gone on without it (its wait ran out), not in the middle of its transition.
+    await pageStill();
+    if (!E) return;
+    drawAll(renderer, icons.scene, icons.camera);
+    icons.scene.clear();
+    iconsWarm = true;
+    // That one may have gone meanwhile (the welcome's, in its transition): another drawn in its place.
+    const m = first.gone ? [...live].find((d): d is Mascot => d instanceof Mascot && !d.gone) : first;
+    if (m) drawAll(renderer, m.scene, m.camera);
+    mascotsWarm = true;
+  })().catch(() => undefined);
+  return warming;
+}
+
 /* Where the pointer is: a mouse as it moves, a finger where it last touched (for a moment). */
 let pointer: { x: number; y: number; until: number } | null = null;
 let listening = false;
@@ -1009,6 +1136,8 @@ function listen() {
 }
 
 export interface MascotView {
+  /** Settles once its shaders are compiled (see warmUp) and it draws: at once for every mascot after the first. */
+  ready: Promise<void>;
   setPose(pose: MascotPose, still: boolean): void;
   hop(size?: 'big' | 'small'): void;
   talk(ms: number): void;
@@ -1096,9 +1225,12 @@ class Mascot implements MascotView {
   ph = 0;
   visible = true;
   reduced: boolean;
+  /** Its shaders still compiling (warmUp): nothing's drawn till they're in. */
+  cold = false;
+  gone = false;
+  ready: Promise<void>;
   dirty = true;
   last = 0;
-  own: Material[] = [];
   ro: ResizeObserver;
   io: IntersectionObserver;
 
@@ -1172,7 +1304,6 @@ class Mascot implements MascotView {
     const k = kit();
     this.blushMat = (k.mat.blush as MeshBasicMaterial).clone();
     this.shadowMat = new MeshBasicMaterial({ map: k.tex.shadow, color: '#0F2A66', transparent: true, opacity: 0.3, depthWrite: false });
-    this.own.push(this.blushMat, this.shadowMat);
     this.shadow = new Mesh(k.geo.shadow, this.shadowMat);
     this.open = new Mesh();
     this.talkM = new Mesh();
@@ -1198,19 +1329,24 @@ class Mascot implements MascotView {
     box.addEventListener('lostpointercapture', this.onUp);
     box.addEventListener('click', this.onClick, true);
     this.last = performance.now();
-    // The welcome's bunny is off stage till it pops up, and three.js readies a shader, a shadow or a texture
-    // only on the frame that first shows it: that frame would stall, the pop lost in it. So it's drawn once
-    // whole where no one sees it (the canvas isn't copied), and every material compiled, props' too.
-    if (o.intro && !this.reduced) {
-      this.popAt = -POP_MS;
+    if (mascotsWarm) {
+      // First frame now, before the browser paints, so the flat drawing never shows in between.
+      this.ready = Promise.resolve();
       this.update(this.last, 0, true);
-      this.draw(false);
-      (engine() as Engine).renderer.compile(this.scene, this.camera);
-      this.popAt = -1;
+      this.draw();
+    } else {
+      // The first mascot on the page: its shaders (and the icons') compile first, the page carrying on; then
+      // it draws.
+      this.cold = true;
+      this.update(this.last, 0, true);
+      this.ready = warmUp(this).then(() => {
+        if (this.gone) return;
+        this.cold = false;
+        this.last = performance.now();
+        this.update(this.last, 0, true);
+        this.draw();
+      });
     }
-    // First frame now, before the browser paints, so the flat drawing never shows in between.
-    this.update(this.last, 0, true);
-    this.draw();
     kick();
   }
 
@@ -1406,7 +1542,6 @@ class Mascot implements MascotView {
       [146, 72, '#99BBFF'],
     ].forEach(([x, y, c]) => {
       const mat = phys({ color: c as string, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0 });
-      this.own.push(mat);
       const hg = new Group();
       hg.position.set(sx(x as number), sy(y as number), 0.32);
       this.mesh(g.heart, mat, hg, false);
@@ -1440,7 +1575,6 @@ class Mascot implements MascotView {
     irisMat.clippingPlanes = [new Plane()];
     const catchMat = (m.catch as MeshBasicMaterial).clone();
     catchMat.clippingPlanes = [new Plane()];
-    this.own.push(lidMat, lashMat, irisMat, catchMat);
     this.mesh(g.sclera, m.sclera, root, false);
     const look = new Group();
     look.rotation.order = 'YXZ';
@@ -1471,10 +1605,6 @@ class Mascot implements MascotView {
       parent.add(group);
       this.props.set(name, { g: group, s: new Spring(0), on: false, at: 0, anim });
     };
-    const own = <T extends Material>(mat: T) => {
-      this.own.push(mat);
-      return mat;
-    };
     const put: Put = (geo, mat, parent, cast) => this.mesh(geo, mat, parent, cast);
     const k: Kit = { geo: g, mat: m, tex: t };
 
@@ -1488,7 +1618,7 @@ class Mascot implements MascotView {
         [26, 120, 0.6, '#99BBFF', 1300],
       ] as const;
       const items = parts.map(([x, y, s, c, delay]) => {
-        const mat = own(phys({ color: c, emissive: c, emissiveIntensity: 0.35, roughness: 0.2, clearcoat: 1, transparent: true }));
+        const mat = phys({ color: c, emissive: c, emissiveIntensity: 0.35, roughness: 0.2, clearcoat: 1, transparent: true });
         const holder = new Group();
         holder.position.set(sx(x), sy(y), 0.3);
         const sp = this.mesh(g.sparkle, mat, holder, false);
@@ -1552,7 +1682,7 @@ class Mascot implements MascotView {
       inner.add(chop);
       // Steam.
       const wisps = [-0.19, 0.02, 0.19].map((x) => {
-        const mat = own(new SpriteMaterial({ map: t.steam, transparent: true, opacity: 0, depthWrite: false }));
+        const mat = new SpriteMaterial({ map: t.steam, transparent: true, opacity: 0, depthWrite: false });
         const s = new Sprite(mat);
         s.scale.set(0.12, 0.3, 1);
         s.position.set(x, 0.18, 0);
@@ -1623,7 +1753,7 @@ class Mascot implements MascotView {
       const G = new Group();
       G.position.set(0, sy(58), 0.12);
       const parts = ['signalDot', 'signal0', 'signal1', 'signal2'].map((k, i) => {
-        const mat = own(phys({ color: '#0055D4', roughness: 0.24, clearcoat: 1, transparent: true, opacity: 0.22 }));
+        const mat = phys({ color: '#0055D4', roughness: 0.24, clearcoat: 1, transparent: true, opacity: 0.22 });
         const p = this.mesh(g[k], mat, G, false);
         return { p, mat, i };
       });
@@ -2121,7 +2251,7 @@ class Mascot implements MascotView {
   step(now: number) {
     const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
-    if (!this.visible || !this.pw) return false;
+    if (this.cold || !this.visible || !this.pw) return false;
     if (this.reduced && !this.dirty) return false;
     this.update(now, dt);
     this.draw();
@@ -2168,8 +2298,10 @@ class Mascot implements MascotView {
     this.landAt = performance.now();
     kick();
   }
-  joy() {
+  joy(): Promise<void> {
     if (this.reduced) return Promise.resolve();
+    // Not before its shaders are in: the pop would stall in them.
+    if (this.cold) return this.ready.then(() => (this.gone ? undefined : this.joy()));
     // The welcome's bunny pops up first, beaming from its first frame (no blink or glance to start with).
     let pop = 0;
     if (this.o.intro && this.popAt < 0) {
@@ -2190,6 +2322,7 @@ class Mascot implements MascotView {
     // Gone mid-jump: nothing's left to wait for.
     this.joyDone?.();
     this.joyDone = null;
+    this.gone = true;
     live.delete(this);
     this.ro.disconnect();
     this.io.disconnect();
@@ -2202,7 +2335,10 @@ class Mascot implements MascotView {
     b.removeEventListener('click', this.onClick, true);
     delete b.dataset.grab;
     views.delete(this.box);
-    this.own.forEach((m) => m.dispose());
+    // Its materials of its own (the eyelids' cut copies, the blush, hearts, sparkles…) aren't disposed: three.js
+    // would throw their shaders away with them, being their only users, and the next mascot (the host, taking
+    // over from the welcome's mid-transition) would stall building the same ones again. They're the same few
+    // for every mascot, kept for the page's life like the kit's; the materials go with the scene.
     this.scene.clear();
   }
 }
@@ -2229,10 +2365,51 @@ export function landWithin(host: Element) {
 
 /** The props a card can wear as its icon. */
 export type PropIcon = 'coin' | 'tag' | 'pad' | 'star' | 'pin';
+const ICONS: PropIcon[] = ['coin', 'tag', 'pad', 'star', 'pin'];
 export interface IconView {
+  /** Settles once its shaders are compiled (see warmUp) and it draws. */
+  ready: Promise<void>;
   /** Once round, with a little overshoot (a coin flips). */
   spin(): void;
   dispose(): void;
+}
+
+const putPlain: Put = (geo, mat, parent) => {
+  const m = new Mesh(geo, mat);
+  parent.add(m);
+  return m;
+};
+
+/** An icon's prop, modelled. */
+function iconModel(name: PropIcon, k: Kit) {
+  const model = new Group();
+  if (name === 'coin') model.add(coinModel(putPlain, k));
+  else if (name === 'tag') model.add(tagModel(putPlain, k));
+  else if (name === 'pin') model.add(pinModel(putPlain, k));
+  else if (name === 'pad') padModel(putPlain, k, model);
+  else putPlain(k.geo.star, k.mat.starTop, model).scale.set(1, 1, 0.6);
+  return model;
+}
+
+/** An icon's studio: the mascot's surroundings, a key light and a rim light, and no shadow. */
+function iconStudio(scene: Scene) {
+  scene.environment = (engine() as Engine).env;
+  const key = new DirectionalLight('#FFFFFF', 1.7);
+  key.position.set(2.2, 3.4, 4.2);
+  const rim = new DirectionalLight('#DCEBFF', 1.2);
+  rim.position.set(-3, 2, -3.5);
+  scene.add(key, rim);
+}
+
+/** Every icon in one studio, for compiling their shaders ahead (warmUp). */
+function iconScene() {
+  const scene = new Scene();
+  iconStudio(scene);
+  const k = kit();
+  ICONS.forEach((name, i) => scene.add(iconModel(name, k).translateX((i - 2) * 0.8)));
+  const camera = new PerspectiveCamera(30, 1, 0.05, 40);
+  camera.position.set(0, 0, 6);
+  return { scene, camera };
 }
 
 /** Each icon at rest (x, y, z), turned to show it's solid: the coin's reeded edge, the pad from above. */
@@ -2258,6 +2435,9 @@ class Icon implements Drawable, IconView {
   visible = true;
   dirty = true;
   reduced: boolean;
+  /** Its shaders still compiling (warmUp): nothing's drawn till they're in. */
+  cold = false;
+  ready: Promise<void>;
   spinAt = -1e9;
   wasSpinning = false;
   ro: ResizeObserver;
@@ -2271,25 +2451,8 @@ class Icon implements Drawable, IconView {
   ) {
     this.ctx = cv.getContext('2d') as CanvasRenderingContext2D;
     this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const k = kit();
-    this.scene.environment = (engine() as Engine).env;
-    const key = new DirectionalLight('#FFFFFF', 1.7);
-    key.position.set(2.2, 3.4, 4.2);
-    const rim = new DirectionalLight('#DCEBFF', 1.2);
-    rim.position.set(-3, 2, -3.5);
-    this.scene.add(key, rim);
-
-    const put: Put = (geo, mat, parent) => {
-      const m = new Mesh(geo, mat);
-      parent.add(m);
-      return m;
-    };
-    const model = new Group();
-    if (name === 'coin') model.add(coinModel(put, k));
-    else if (name === 'tag') model.add(tagModel(put, k));
-    else if (name === 'pin') model.add(pinModel(put, k));
-    else if (name === 'pad') padModel(put, k, model);
-    else put(k.geo.star, k.mat.starTop, model).scale.set(1, 1, 0.6);
+    iconStudio(this.scene);
+    const model = iconModel(name, kit());
     // Centred on its middle, so it turns in place.
     const b = new Box3().setFromObject(model);
     model.position.sub(b.getCenter(new Vector3()));
@@ -2315,8 +2478,24 @@ class Icon implements Drawable, IconView {
     this.io.observe(cv);
     this.measure();
     live.add(this);
-    // Drawn now, before the browser paints.
-    this.step(performance.now());
+    if (iconsWarm) {
+      // Drawn now, before the browser paints.
+      this.ready = Promise.resolve();
+      this.step(performance.now());
+    } else {
+      // Its shaders aren't in yet. The first mascot's warm-up compiles them and draws it once (warmUp): it
+      // waits for that, or with none on its way, compiles its own. Then it draws, though not in the middle of
+      // a view transition.
+      this.cold = true;
+      const { renderer } = engine() as Engine;
+      if (!warming) renderer.compile(this.scene, this.camera);
+      this.ready = (warming ?? shadersReady(renderer)).then(pageStill).then(() => {
+        if (!live.has(this)) return;
+        this.cold = false;
+        this.dirty = true;
+        this.step(performance.now());
+      });
+    }
   }
 
   measure() {
@@ -2340,7 +2519,7 @@ class Icon implements Drawable, IconView {
   }
 
   step(now: number) {
-    if (!this.visible || !this.pw) return false;
+    if (this.cold || !this.visible || !this.pw) return false;
     const u = (now - this.spinAt) / SPIN_MS;
     const spinning = !this.reduced && u >= 0 && u < 1;
     if (!spinning && !this.dirty && !this.wasSpinning) return false;

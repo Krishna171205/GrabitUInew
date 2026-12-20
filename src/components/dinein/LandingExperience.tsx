@@ -4,12 +4,12 @@
  * in its studio look, its places and the photo menu, browse only (guests order and pay at the counter), fed
  * by the cafe's own Grabbit listing. Its cards: the menu (the hero), then the guest's rewards there (coins
  * and stamps) and its offers with a way to bring a friend, the games and rating the visit, and the cafe's
- * Instagram and the way there. Under them the round buttons, each only when it can work: a call, sharing the
+ * Instagram. Under them the round buttons, each only when it can work: a call, sharing the
  * page, and booking a table while the cafe takes bookings.
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { GrabbitCafe, GrabbitMenuItem } from '@gradient365/gradient-commons';
-import type { GrabbitOffer } from '@/components/gb/offers';
+import { offerHeadline, type GrabbitOffer } from '@/components/gb/offers';
 import { fetchBookingInfo, type BookingInfo } from '@/lib/booking';
 import type { LandingCafe } from '@/lib/cafeLanding';
 import { hasRealPhoto } from '@/lib/menu-image';
@@ -22,7 +22,7 @@ import type { Card } from './RamyunHome';
 import type { Dish } from './ramyunKit';
 
 /** The menu first, as the hero; then the rest, in the studio look's sections (RamyunHome). */
-const CARDS: Card[] = ['menu', 'rewards', 'offers', 'games', 'feedback', 'instagram', 'directions'];
+const CARDS: Card[] = ['menu', 'rewards', 'offers', 'games', 'feedback', 'instagram'];
 
 type Cafe = GrabbitCafe & {
   logo_url?: string | null;
@@ -95,6 +95,17 @@ export default function LandingExperience({
   const instagram = (cafe.instagram_handle || config.instagramHandle)?.trim().replace(/^@/, '');
   const phone = (cafe as { phone?: string | null }).phone?.trim() || config.phone;
   const live = offers.length;
+  const offerSlide = offers[0]
+    ? {
+        badge: 'Live offer',
+        headline: `${offerHeadline(offers[0])} on your order`,
+        sub: offers[0].title || 'Tap to view all cafe offers',
+      }
+    : {
+        badge: 'Cafe deals',
+        headline: 'Up to 20% off combos & brews',
+        sub: 'Tap to check live offers',
+      };
   // Till the cafe's handle is known: on localhost only, Instagram's search for the cafe, so the card can be
   // seen there; the live site leaves the card out.
   const instagramUrl = instagram
@@ -120,13 +131,14 @@ export default function LandingExperience({
       shortcuts={config.shortcuts}
       menuLook={{ heatGuide: false, searchHint: config.searchHint }}
       look="studio"
-      cards={CARDS.filter((c) => c !== 'directions' || !!cafe.address)}
+      showcase={{ title: 'Food & vibe', vibes: config.vibeSlides, offer: offerSlide }}
+      cards={CARDS}
       instagramUrl={instagramUrl}
       acts={{
         rewards: isLoggedIn ? 'Your rewards' : 'Start earning',
         offers: live ? `${live} live · Refer a friend` : 'Refer a friend',
       }}
-      // Instagram and the way there are cards here, not round buttons.
+      // Instagram is a card here, not a round button.
       reach={{
         phone: phone || null,
         share: { title: name, path: home },

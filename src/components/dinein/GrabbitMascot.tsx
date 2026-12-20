@@ -120,10 +120,15 @@ let engine: Engine | null = null;
 /** The longest a jump for joy is waited for (it takes about 0.9s), should its frames stop. */
 const JOY_CAP_MS = 2500;
 let loading: Promise<Engine | null> | null = null;
-/** three.js and the 3D mascot, loaded once; null where WebGL isn't. */
+/** three.js and the 3D mascot, loaded once; null where WebGL isn't. Started (supported() makes the renderer
+    and lights its studio, which holds the page for a moment) only once no view transition is playing: on a
+    slow line it can come in after the welcome has gone on without it, as it hands over to the bento. */
 function load3d() {
   loading ??= import('./mascot3d')
-    .then((m) => (m.supported() ? (engine = m) : null))
+    .then(async (m) => {
+      await m.pageStill();
+      return m.supported() ? (engine = m) : null;
+    })
     .catch(() => null);
   return loading;
 }
@@ -150,28 +155,30 @@ const GrabbitMascot = forwardRef<MascotHandle, MascotProps>(function GrabbitMasc
   const grabbed = useRef(onGrab);
   grabbed.current = onGrab;
   const [live, setLive] = useState(false);
+  /** The 3D one shown over the flat drawing: now, not at React's next commit, so it's there before the next paint. */
+  const show = () => {
+    box.current?.setAttribute('data-live', '');
+    setLive(true);
+  };
 
   useImperativeHandle(
     ref,
     () => ({
       hop: (size) => (view.current ? view.current.hop(size) : flat.current?.hop(size)),
-      joy: (wait = 0) =>
-        new Promise<boolean>((done) => {
-          let went = false;
-          const go = () => {
-            if (went) return;
-            went = true;
-            const v = view.current;
-            if (!v) return done(false);
-            // Down once it has landed, by its own frames; should those stop (a tab put away), soon after anyway.
-            void v.joy().then(() => done(true));
-            window.setTimeout(() => done(true), JOY_CAP_MS);
-          };
-          // The 3D one is put on in an earlier `then` of the same load, so it's there by the time this runs.
-          if (view.current || engine || !loading) return go();
-          void loading.then(go);
-          window.setTimeout(go, wait);
-        }),
+      joy: async (wait = 0) => {
+        // three.js, then the 3D one's shaders: each waited for till `wait` runs out, no longer.
+        const until = performance.now() + wait;
+        const by = <T,>(p: Promise<T>) =>
+          Promise.race([p, new Promise<null>((r) => window.setTimeout(() => r(null), Math.max(0, until - performance.now())))]);
+        // The 3D one is put on in an earlier `then` of the same load, so it's there by the time this goes on.
+        if (!view.current && !engine && loading) await by(loading);
+        const v = view.current;
+        if (!v || (await by(v.ready.then(() => true))) !== true || view.current !== v) return false;
+        show();
+        // Down once it has landed, by its own frames; should those stop (a tab put away), soon after anyway.
+        await Promise.race([v.joy(), new Promise((r) => window.setTimeout(r, JOY_CAP_MS))]);
+        return true;
+      },
       talk: (ms) => (view.current ? view.current.talk(ms) : flat.current?.talk(ms)),
       hearts: () => (view.current ? view.current.hearts() : flat.current?.hearts()),
       look: (target, ms) => (view.current ? view.current.look(target, ms) : flat.current?.look(target, ms)),
@@ -185,21 +192,23 @@ const GrabbitMascot = forwardRef<MascotHandle, MascotProps>(function GrabbitMasc
     const attach = (m: Engine | null) => {
       const cv = gl.current, el = box.current;
       if (gone || !m || !cv || !el) return;
+      const intro = !!el.closest('.rm-intro');
       const v = m.mount(cv, el, {
         ...latest.current,
         bornAt,
-        intro: !!el.closest('.rm-intro'),
+        intro,
         onLost: () => {
           view.current = null;
+          el.removeAttribute('data-live');
           setLive(false);
         },
         onGrab: (what) => grabbed.current?.(what),
       });
       if (!v) return;
       view.current = v;
-      // Shown now, not at React's next commit: the welcome's bunny pops up on the frames straight after.
-      el.setAttribute('data-live', '');
-      setLive(true);
+      // Over the flat drawing once its shaders are in, which for every mascot after the first is before this
+      // paint. The welcome's bunny waits for joy(): it pops up on the frames straight after it's shown.
+      if (!intro) void v.ready.then(() => !gone && show());
     };
     if (engine) attach(engine);
     else void load3d().then(attach);
@@ -244,11 +253,17 @@ export function Prop3D({ name, fallback, spin = false, className = '' }: { name:
       if (gone || !m || !cv || !el) return;
       const v = m.mountProp(cv, el, name, () => {
         view.current = null;
+        el.removeAttribute('data-live');
         setLive(false);
       });
       if (!v) return;
       view.current = v;
-      setLive(true);
+      // Over the flat icon once it's drawn: before this paint, once a mascot has compiled the icons' shaders.
+      void v.ready.then(() => {
+        if (gone) return;
+        el.setAttribute('data-live', '');
+        setLive(true);
+      });
     };
     if (engine) attach(engine);
     else void load3d().then(attach);

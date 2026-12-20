@@ -6,6 +6,8 @@ import GrabbitCup3D from './GrabbitCup3D';
 // Sampling the WebGL canvas into the tab icon a few times a second reads as a
 // spin without the cost (or tab-throttling risk) of doing it every frame.
 const CAPTURE_MS = 130;
+// On a cafe's landing, how long after its welcome the cup waits (then for an idle moment).
+const AFTER_WELCOME_MS = 2500;
 
 /**
  * Mounted once, site-wide: renders the cup into an off-screen canvas and
@@ -35,8 +37,37 @@ export default function AnimatedFavicon() {
     return () => mo.disconnect();
   }, []);
 
+  // The cup is decoration, so it waits for the page to load. A cafe's landing (.rm-c) opens with a 3D welcome
+  // of its own (its mascot pops up and jumps): there the cup waits till that's over and the browser is idle,
+  // so the two don't fight over the main thread and the GPU while it plays.
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
-    if (brandIcon) return; // cup is not rendered on a cafe's own address
+    let t = 0;
+    let idle = 0;
+    const go = () => setSettled(true);
+    const start = () => {
+      if (!document.querySelector('.rm-c')) return go();
+      const wait = () => {
+        if (document.querySelector('.rm-intro')) t = window.setTimeout(wait, 400);
+        else
+          t = window.setTimeout(() => {
+            if ('requestIdleCallback' in window) idle = window.requestIdleCallback(go, { timeout: 4000 });
+            else go();
+          }, AFTER_WELCOME_MS);
+      };
+      wait();
+    };
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start, { once: true });
+    return () => {
+      window.removeEventListener('load', start);
+      window.clearTimeout(t);
+      if (idle) window.cancelIdleCallback(idle);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (brandIcon || !settled) return; // cup is not rendered on a cafe's own address
     let cancelled = false;
     let findCanvasFrame: number;
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -80,7 +111,7 @@ export default function AnimatedFavicon() {
       cancelAnimationFrame(findCanvasFrame);
       if (timer) clearInterval(timer);
     };
-  }, [brandIcon]);
+  }, [brandIcon, settled]);
 
   if (brandIcon) return null;
   return (
@@ -89,7 +120,7 @@ export default function AnimatedFavicon() {
       aria-hidden="true"
       style={{ position: 'fixed', top: 0, left: 0, width: 48, height: 48, opacity: 0, pointerEvents: 'none', zIndex: -1 }}
     >
-      <GrabbitCup3D variant="favicon" interactive={false} />
+      {settled && <GrabbitCup3D variant="favicon" interactive={false} />}
     </div>
   );
 }

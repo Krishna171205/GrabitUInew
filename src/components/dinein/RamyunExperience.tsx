@@ -25,6 +25,7 @@ import { ramyunPhotoFor } from '@/lib/ramyunPhotos';
 import { SHEET_CSS } from './DineInParts';
 import type { CafeHours } from './DineInLanding';
 import RamyunHome, { type Card, type HomeTalk, type MenuSection, type Place, type PlaceStart, type Reach } from './RamyunHome';
+import type { ShowcaseConfig } from './StudioShowcase';
 import { MASCOT_CSS, landBunny } from './GrabbitMascot';
 import RamyunMenu from './RamyunMenu';
 import RamyunPlace, { type GrabbitPlaces } from './RamyunPlace';
@@ -186,10 +187,13 @@ export default function RamyunExperience({
   grabbit,
   menuLook,
   look,
+  showcase,
   instagramUrl,
 }: {
   /** The landing's look (RamyunHome): Ramyun House's bento, or the studio look. */
   look?: 'classic' | 'studio';
+  /** Food, drinks, offers & vibe carousel content for the studio landing's hero card. */
+  showcase?: ShowcaseConfig;
   /** Where the Instagram card goes, in place of the handle's profile. */
   instagramUrl?: string | null;
   /** The bunny's lines that belong to the cafe (RamyunHome's default: Ramyun House's). */
@@ -530,6 +534,7 @@ export default function RamyunExperience({
           onOpen={openPlace}
           talk={talk}
           look={look}
+          showcase={showcase}
         />
       ) : view === 'menu' && renderMenu ? (
         renderMenu({ dishes, groups, status, start, onBack: goHome, onPlace: (p) => enterPlace(p, null, true) })

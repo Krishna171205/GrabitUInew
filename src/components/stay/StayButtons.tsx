@@ -19,8 +19,11 @@ function useFlash(): [boolean, () => void] {
   ];
 }
 
-/** The phone's own share sheet; where there is none, the link goes to the clipboard. */
-export function ShareButton({ title }: { title: string }) {
+/**
+ * The phone's own share sheet; where there is none, the link goes to the clipboard.
+ * `round` is the white circle that sits on the photos.
+ */
+export function ShareButton({ title, round = false }: { title: string; round?: boolean }) {
   const [copied, flash] = useFlash();
   async function share() {
     const url = window.location.href;
@@ -39,10 +42,17 @@ export function ShareButton({ title }: { title: string }) {
       // No clipboard either: nothing more to do.
     }
   }
+  const label = copied ? 'Link copied' : 'Share';
+  if (round)
+    return (
+      <button type="button" className={s.round} onClick={share} aria-label={label} title={label}>
+        <StayIcon name={copied ? 'check' : 'share'} />
+      </button>
+    );
   return (
     <button type="button" className={s.share} onClick={share}>
       <StayIcon name={copied ? 'check' : 'share'} />
-      <span>{copied ? 'Link copied' : 'Share'}</span>
+      <span aria-live="polite">{label}</span>
     </button>
   );
 }

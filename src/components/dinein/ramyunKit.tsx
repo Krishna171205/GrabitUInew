@@ -2,6 +2,7 @@
 /** Shared pieces of the Ramyun House page: the dish type, clock helpers, view transitions, photos and heat marks. */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { getImageProps } from 'next/image';
 import type { GrabbitMenuItem } from '@gradient365/gradient-commons';
 import type { RamyunItemMeta } from '@/lib/ramyunCatalog';
 import { ramyunPhotoPath, type RamyunPhoto } from '@/lib/ramyunPhotos';
@@ -154,14 +155,22 @@ export function useFlash(ms = 2200) {
 
 export type PhotoVariant = 'card' | 'thumb' | 'hero';
 
-const SIZES: Record<Exclude<PhotoVariant, 'thumb'>, string> = {
+const SIZES: Record<PhotoVariant, string> = {
   card: '(min-width: 1100px) 200px, (min-width: 860px) 23vw, (min-width: 640px) 31vw, 46vw',
+  // A Menu card's section tile, a menu row, a pairing: under 80px across on a phone; the studio Menu card's
+  // tiles on a wide screen.
+  thumb: '(min-width: 860px) 220px, 80px',
   hero: '(min-width: 860px) 460px, 100vw',
 };
 const ART_SIZE: Record<PhotoVariant, number> = { card: 88, thumb: 46, hero: 150 };
 
 function sources(photo: RamyunPhoto, variant: PhotoVariant) {
-  if (photo.kind === 'own') return { src: photo.src };
+  if (photo.kind === 'own') {
+    // The cafe's own photos are the originals off its menu, often 1000px across and 150KB for a tile under
+    // 80px: Next's optimiser cuts them to the width they're shown at, as the rest of the app's menus have it.
+    const { props } = getImageProps({ src: photo.src, alt: '', fill: true, sizes: SIZES[variant] });
+    return { src: props.src, srcSet: props.srcSet, sizes: props.sizes };
+  }
   // The small cut is square and the others 4:3, so a square thumbnail only ever uses the small one.
   if (variant === 'thumb') return { src: ramyunPhotoPath(photo.key, 'sm') };
   const md = ramyunPhotoPath(photo.key, 'md');

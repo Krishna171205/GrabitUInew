@@ -1,4 +1,5 @@
 import type { HomeTalk } from '@/components/dinein/RamyunHome';
+import type { ShowcaseVibe } from '@/components/dinein/StudioShowcase';
 
 /**
  * Grabbit cafes whose page is the Ramyun House site, fed by their own Grabbit listing (LandingExperience):
@@ -24,6 +25,8 @@ export type LandingCafe = {
   phone?: string;
   /** The cafe's Instagram handle, for its button. */
   instagramHandle?: string;
+  /** Aesthetic cafe vibe photos for the studio landing's automatic showcase carousel. */
+  vibeSlides?: ShowcaseVibe[];
 };
 
 const HIMS_KNOWLEDGE_PARK: LandingCafe = {
@@ -44,6 +47,26 @@ const HIMS_KNOWLEDGE_PARK: LandingCafe = {
     'Glacier Coolers': 'Iced coffee',
   },
   searchHint: 'Search momos, burgers, frappes...',
+  vibeSlides: [
+    {
+      src: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=960&q=85',
+      tag: 'Cafe vibe',
+      title: 'Cozy hangout corners',
+      sub: 'Warm sunlit seating for long catch-ups',
+    },
+    {
+      src: 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=960&q=85',
+      tag: 'Ambience',
+      title: 'Warm lights, slow evenings',
+      sub: 'Chill spots right in Knowledge Park',
+    },
+    {
+      src: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=960&q=85',
+      tag: 'Coffee bar',
+      title: 'Freshly poured every day',
+      sub: 'Handcrafted brews, frappes & coolers',
+    },
+  ],
   // Neither is on the outlet's listing yet. Add them here (phone: '+91…', instagramHandle: '…') and the
   // Call and Instagram buttons appear under the cards.
 };

@@ -528,11 +528,22 @@ body:has(.rm-c) { min-height: 100dvh; }
 /* While the page loads: the landing's mist instead of the generic grey skeleton, which flashed first. */
 .gb-app[data-cafe="the-ramyun-house"] .gb-route-loading { background: #F4F6FA; animation: none; }
 .gb-app[data-cafe="the-ramyun-house"] .gb-route-loading > * { visibility: hidden; }
+/* A cafe's own landing in the studio look (cafeLanding: The Hims Cafe) loads on its dotted paper, the dots
+   fixed as the page's own backdrop's are (ramyunStyles: .rm-c[data-look="studio"] .rm-c-bg), so the two
+   line up; and the app's ground is that paper too, should the backdrop come a frame after the page. */
+.gb-landing-loading { min-height: 100dvh; background: radial-gradient(circle, rgba(18,20,24,.07) 1px, transparent 1.4px) 0 0 / 18px 18px fixed, #F3F1EC; }
+.gb-app:has(.gb-landing-loading, .rm-c[data-look="studio"]) { background: #F3F1EC; }
 /* On the bunny landing the mascot says hello and hands over to the cafe's cards (about 1.3s) before the
    cookie sheet comes up over the bottom of it. Hidden, not just transparent, while it waits, so it can't take
    a tap meant for the page. */
 body:has(.rm-c) .gb-consent { visibility: hidden; transition-property: opacity, transform, visibility; }
 body:has(.rm-c) .gb-consent[data-phase='in'] { visibility: visible; transition-delay: 1.8s; }
+/* Nor while the welcome itself plays (.rm-intro), however long three.js takes to come: it waits there as it
+   was before coming up, and comes up once the cards are in. */
+body:has(.rm-intro) .gb-consent[data-phase='in'] { visibility: hidden; opacity: 0; transform: translateY(12px); transition-delay: 0s; }
+@media (max-width: 639px) {
+  body:has(.rm-intro) .gb-consent[data-phase='in'] { transform: translateY(100%); }
+}
 
 /* Material Symbols Rounded glyph */
 .gb-ms {
