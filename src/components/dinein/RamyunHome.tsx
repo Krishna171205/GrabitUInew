@@ -38,6 +38,18 @@ import {
 } from './ramyunKit';
 import { SPUN, Said, Swap, talkMs } from './ramyunTalk';
 
+/** Optional Naked Bowl–style footer block showing the cafe photo and key details at the bottom of the landing. */
+export type FooterCafeInfo = {
+  photo: string;
+  area: string;
+  address?: string | null;
+  hours?: string | null;
+  phone?: string | null;
+  amenities?: string[];
+  fssai?: string | null;
+  attribution?: string;
+};
+
 /** A place with its own page here, which its card (or its round button, under the cards) grows into. */
 export type Place = 'menu' | 'wifi' | 'feedback' | 'games' | 'directions' | 'rewards' | 'offers' | 'book';
 /** A card that links out instead, opening in a new tab. */
@@ -233,6 +245,7 @@ export default function RamyunHome({
   talk = RAMYUN_TALK,
   look = 'classic',
   showcase,
+  footerInfo,
 }: {
   /** The bunny's lines that belong to the cafe. */
   talk?: HomeTalk;
@@ -240,6 +253,8 @@ export default function RamyunHome({
   look?: 'classic' | 'studio';
   /** Automatic food, drinks, offer & cafe vibe showcase carousel for the studio hero card. */
   showcase?: ShowcaseConfig;
+  /** Optional dark cafe info footer card with storefront photo, address, hours, phone and chips. */
+  footerInfo?: FooterCafeInfo;
   cafeName: string;
   /** The cafe's cover photo, in full colour across the top of the page, from its top edge. */
   coverUrl?: string | null;
@@ -868,8 +883,8 @@ export default function RamyunHome({
         />
       )}
 
-      {/* No header over the page: the cover takes the top. The cafe's name is still the page's heading. */}
-      <h1 className="sr-only">{cafeName}</h1>
+      {/* When a studio cafe omits the top cover photo, show a clean normal text header instead. */}
+      {!(studio && !cover) && <h1 className="sr-only">{cafeName}</h1>}
 
       {phase === 'greet' ? (
         // The welcome: pure 3D bunny alone, jumping for joy (no flat-to-3D snap transition).
@@ -880,6 +895,13 @@ export default function RamyunHome({
         </main>
       ) : (
         <main className={`rm-b${studio ? ' rm-s' : ''}${enter ? ' rm-b-enter' : ''}`}>
+          {studio && !cover && (
+            <header className="rm-s-plain-head">
+              <h1 className="rm-s-plain-name">{cafeName}</h1>
+              {talk.blurb && <p className="rm-s-plain-sub">{talk.blurb}</p>}
+            </header>
+          )}
+
           {/* The bunny peeks over the Menu card, saying what it has to say beside it. */}
           {hostAndSay}
 
@@ -927,12 +949,58 @@ export default function RamyunHome({
             </ul>
           )}
 
-          <p className="rm-c-powered">
-            Powered by
-            {/* eslint-disable-next-line @next/next/no-img-element -- an SVG wordmark: nothing for next/image to optimise */}
-            <img src="/new-logo.svg" alt="Grabbit" width={1131} height={325} decoding="async" />
-          </p>
+          {!footerInfo && (
+            <p className="rm-c-powered">
+              Powered by
+              {/* eslint-disable-next-line @next/next/no-img-element -- an SVG wordmark: nothing for next/image to optimise */}
+              <img src="/new-logo.svg" alt="Grabbit" width={1131} height={325} decoding="async" />
+            </p>
+          )}
         </main>
+      )}
+
+      {phase !== 'greet' && footerInfo && (
+        <footer className="rm-s-footer" aria-label={`About ${cafeName}`}>
+          <div className="rm-s-footer-in">
+            <div className="rm-s-footer-media">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={footerInfo.photo} alt={cafeName} loading="lazy" decoding="async" />
+            </div>
+            <div className="rm-s-footer-content">
+              <div className="rm-s-footer-body">
+                <h2 className="rm-s-footer-title">{footerInfo.area}</h2>
+                {footerInfo.address && <address className="rm-s-footer-addr">{footerInfo.address}</address>}
+                {(footerInfo.hours || footerInfo.phone) && (
+                  <dl className="rm-s-footer-dl">
+                    <div>
+                      <dt>Hours today</dt>
+                      <dd>{footerInfo.hours ?? 'See menu'}</dd>
+                    </div>
+                    {footerInfo.phone && (
+                      <div>
+                        <dt>Phone</dt>
+                        <dd>
+                          <a href={`tel:${footerInfo.phone.replace(/[^\d+]/g, '')}`}>{footerInfo.phone}</a>
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
+                {!!footerInfo.amenities?.length && (
+                  <ul className="rm-s-footer-chips">
+                    {footerInfo.amenities.map((a) => (
+                      <li key={a}>{a}</li>
+                    ))}
+                  </ul>
+                )}
+                {footerInfo.fssai && <p className="rm-s-footer-meta">FSSAI {footerInfo.fssai}</p>}
+              </div>
+              <p className="rm-s-footer-credit">
+                {footerInfo.attribution ?? `Powered by Grabbit. Photography by ${cafeName}.`}
+              </p>
+            </div>
+          </div>
+        </footer>
       )}
     </div>
   );

@@ -15,9 +15,12 @@ import type { LandingCafe } from '@/lib/cafeLanding';
 import { hasRealPhoto } from '@/lib/menu-image';
 import type { RamyunGlyph } from '@/lib/ramyunCatalog';
 import { useCafePath } from '@/lib/skinContext';
+import { useCafeWifi } from '@/components/gb/WifiCard';
 import { useGoogleReviewUrl } from './DineInParts';
 import type { CafeHours } from './DineInLanding';
 import RamyunExperience from './RamyunExperience';
+import DistrictMenu, { type DistrictCart } from './DistrictMenu';
+import { dailyHours } from './ramyunKit';
 import type { Card } from './RamyunHome';
 import type { Dish } from './ramyunKit';
 
@@ -29,6 +32,11 @@ type Cafe = GrabbitCafe & {
   cover_url?: string | null;
   bio?: string | null;
   instagram_handle?: string | null;
+  legal_name?: string | null;
+  fssai_number?: string | null;
+  quick_bite_ids?: number[] | null;
+  outlet_area?: string | null;
+  city?: string | null;
   hours?: CafeHours[] | null;
 };
 
@@ -52,19 +60,24 @@ export default function LandingExperience({
   items,
   offers,
   isLoggedIn,
+  table,
   tableCode,
   config,
+  cart,
 }: {
   slug: string;
   cafe: GrabbitCafe;
   items: GrabbitMenuItem[];
   offers: GrabbitOffer[];
   isLoggedIn: boolean;
+  table: string | null;
   tableCode: string | null;
   config: LandingCafe;
+  cart: DistrictCart;
 }) {
   const cafe = given as Cafe;
   const cafePath = useCafePath(slug);
+  const wifi = useCafeWifi(slug);
   const reviewUrl = useGoogleReviewUrl(slug);
 
   // Whether the cafe takes bookings or keeps a waitlist. Fails closed: no answer, no Book button.
@@ -92,8 +105,10 @@ export default function LandingExperience({
 
   const name = config.displayName ?? cafe.name;
   const home = cafePath('');
+  const hours = cafe.hours?.length ? cafe.hours : everyDay(cafe.opening_time, cafe.closing_time);
   const instagram = (cafe.instagram_handle || config.instagramHandle)?.trim().replace(/^@/, '');
   const phone = (cafe as { phone?: string | null }).phone?.trim() || config.phone;
+  const footerPhoto = cafe.cover_url || config.coverUrl;
   const live = offers.length;
   const offerSlide = offers[0]
     ? {
@@ -119,19 +134,35 @@ export default function LandingExperience({
       slug={slug}
       cafeName={name}
       logoUrl={cafe.logo_url}
-      coverUrl={cafe.cover_url || config.coverUrl}
+      coverUrl={null}
       bio={cafe.bio}
+      instagramHandle={instagram}
       address={cafe.address}
-      hours={cafe.hours?.length ? cafe.hours : everyDay(cafe.opening_time, cafe.closing_time)}
+      hours={hours}
+      wifi={wifi}
       reviewUrl={reviewUrl}
       items={items}
       talk={config.talk}
       toDish={toDish}
       groupOrder={config.groupOrder ?? []}
       shortcuts={config.shortcuts}
-      menuLook={{ heatGuide: false, searchHint: config.searchHint }}
+      menuColor="#FFFFFF"
       look="studio"
       showcase={{ title: 'Food & vibe', vibes: config.vibeSlides, offer: offerSlide }}
+      footerInfo={
+        footerPhoto
+          ? {
+              photo: footerPhoto,
+              area: cafe.outlet_area || cafe.city || name,
+              address: cafe.address,
+              hours: dailyHours(hours),
+              phone: phone || null,
+              amenities: config.amenities,
+              fssai: cafe.fssai_number,
+              attribution: `Ordering by Grabbit. Photography by ${name}.`,
+            }
+          : undefined
+      }
       cards={CARDS}
       instagramUrl={instagramUrl}
       acts={{
@@ -158,6 +189,22 @@ export default function LandingExperience({
         endpoint: `/api/proxy/grabit/cafes/${encodeURIComponent(slug)}/table-feedback`,
         extra: { table_code: tableCode },
       }}
+      renderMenu={(slot) => (
+        <DistrictMenu
+          slot={slot}
+          slug={slug}
+          cafe={cafe}
+          table={table}
+          tableCode={tableCode}
+          offers={offers}
+          isLoggedIn={isLoggedIn}
+          wifi={wifi}
+          reviewUrl={reviewUrl}
+          instagramHandle={instagram}
+          rails={config.rails ?? []}
+          cart={cart}
+        />
+      )}
     />
   );
 }

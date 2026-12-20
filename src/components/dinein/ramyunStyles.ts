@@ -826,7 +826,11 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
   --s-display: var(--font-clash), var(--font-ui), system-ui, sans-serif;
   --cover-h: min(44vw, 178px);
 }
-.rm-c[data-look="studio"] .rm-b { --hw: 68px; padding-top: 4px; }
+.rm-c[data-look="studio"] .rm-b { --hw: 68px; padding-top: 8px; }
+.rm-s-plain-head { padding: 14px 4px 16px; }
+.rm-s-plain-name { margin: 0; font-family: var(--s-display); font-size: 26px; font-weight: 700; line-height: 1.05; letter-spacing: -.015em; color: var(--s-ink); }
+.rm-s-plain-sub { margin: 6px 0 0; font-size: 13.5px; font-weight: 500; line-height: 1.4; color: var(--s-grey); max-width: 44ch; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs { margin-top: 6px; height: calc(var(--hw) * 240 / 240); }
 .rm-c[data-look="studio"] .rm-c-bg { background: var(--s-paper); }
 /* The cover stays put at the top of the screen, and the page slides up over it: the cards ride on a sheet of
    the same warm paper, whose top edge fades in the way the photo's foot fades out. It runs from just above
@@ -920,10 +924,40 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
 .rm-c[data-look="studio"] .rm-x-ic { background: var(--s-card); color: var(--s-ink); box-shadow: var(--s-shadow); }
 .rm-c[data-look="studio"] .rm-x-label { color: var(--s-grey); }
 
+/* Naked Bowl–inspired full-bleed dark cafe footer flush to the edges and bottom of the screen. */
+.rm-c:has(.rm-s-footer) .rm-b { padding-bottom: 12px; }
+.rm-s-footer { margin: 24px -16px 0; width: calc(100% + 32px); background: var(--s-ink); color: #FAF7F2; }
+.rm-s-footer-in { display: block; }
+.rm-s-footer-media { position: relative; width: 100%; aspect-ratio: 16 / 10; background: #1B1E24; overflow: hidden; }
+.rm-s-footer-media > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 22%; }
+.rm-s-footer-content { display: flex; flex-direction: column; }
+.rm-s-footer-body { padding: 24px 20px 8px; }
+.rm-s-footer-title { margin: 0; font-family: var(--s-display); font-size: 26px; font-weight: 700; line-height: 1.06; letter-spacing: -.01em; color: #FAF7F2; }
+.rm-s-footer-addr { margin: 10px 0 0; font-style: normal; font-size: 14px; line-height: 1.5; color: rgba(250,247,242,.78); }
+.rm-s-footer-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1px; margin: 16px 0 0; border-radius: 12px; overflow: hidden; background: rgba(250,247,242,.12); }
+.rm-s-footer-dl > div { background: var(--s-ink); padding: 12px 14px; }
+.rm-s-footer-dl dt { font-size: 11px; font-weight: 500; color: rgba(250,247,242,.56); }
+.rm-s-footer-dl dd { margin: 3px 0 0; font-size: 14px; font-weight: 700; color: #FAF7F2; }
+.rm-s-footer-dl a { color: inherit; text-decoration: none; }
+.rm-s-footer-chips { display: flex; flex-wrap: wrap; gap: 7px; list-style: none; padding: 0; margin: 16px 0 0; }
+.rm-s-footer-chips > li { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(250,247,242,.22); font-size: 12.5px; font-weight: 500; color: rgba(250,247,242,.92); }
+.rm-s-footer-meta { margin: 16px 0 0; font-size: 11.5px; color: rgba(250,247,242,.48); }
+.rm-s-footer-credit { margin: 0; padding: 18px 20px calc(24px + env(safe-area-inset-bottom)); font-size: 12px; color: rgba(250,247,242,.52); }
+
 @media (min-width: 860px) {
   /* Balanced cover offset so the neon banner shines while everything stays comfortably above the fold. */
   .rm-c[data-look="studio"] { --cover-h: min(264px, max(156px, 100vh - 630px)); }
-  .rm-c[data-look="studio"] .rm-b { --hw: 84px; padding-top: 8px; }
+  .rm-c[data-look="studio"] .rm-b { --hw: 84px; padding-top: 12px; }
+  .rm-s-plain-head { padding: 18px 4px 22px; }
+  .rm-s-plain-name { font-size: 34px; }
+  .rm-s-plain-sub { font-size: 14.5px; }
+  .rm-s-footer { margin: 36px calc(50% - 50vw) 0; width: 100vw; }
+  .rm-s-footer-in { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: stretch; max-width: 1200px; margin: 0 auto; }
+  .rm-s-footer-media { aspect-ratio: auto; min-height: 300px; }
+  .rm-s-footer-content { justify-content: space-between; }
+  .rm-s-footer-body { padding: 36px 40px 12px; }
+  .rm-s-footer-title { font-size: 30px; }
+  .rm-s-footer-credit { padding: 14px 40px 32px; }
   .rm-c[data-look="studio"] .rm-b-card { border-radius: 24px; }
   .rm-s-sec { gap: 10px; }
   .rm-s-grid { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); align-items: start; gap: 24px; }

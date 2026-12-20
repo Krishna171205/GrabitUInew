@@ -27,6 +27,10 @@ export type LandingCafe = {
   instagramHandle?: string;
   /** Aesthetic cafe vibe photos for the studio landing's automatic showcase carousel. */
   vibeSlides?: ShowcaseVibe[];
+  /** Sections shown as horizontal dish rows on the DistrictMenu front page. */
+  rails?: string[];
+  /** Short tags shown as pills in the cafe footer card. */
+  amenities?: string[];
 };
 
 const HIMS_KNOWLEDGE_PARK: LandingCafe = {
@@ -47,6 +51,8 @@ const HIMS_KNOWLEDGE_PARK: LandingCafe = {
     'Glacier Coolers': 'Iced coffee',
   },
   searchHint: 'Search momos, burgers, frappes...',
+  rails: ['Himalayan Dumplings', 'Peak Brew Frappe'],
+  amenities: ['Dine-in', 'Takeaway', 'Freshly brewed', 'Student hangout'],
   vibeSlides: [
     {
       src: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=960&q=85',

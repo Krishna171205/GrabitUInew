@@ -786,30 +786,45 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     );
   }
 
-  // The Hims Cafe, Knowledge Park: the Ramyun House landing and photo menu on its own Grabbit listing, with
-  // its rewards, offers and bookings. Browse only: guests order and pay at the counter.
+  // Shared cart adapter for DistrictMenu-powered cafes (LandingExperience & DistrictExperience).
   const landing = landingCafe(slug);
-  if (landing) {
-    return (
-      <LandingExperience
-        slug={slug}
-        cafe={cafe}
-        items={items}
-        offers={offers}
-        isLoggedIn={isLoggedIn}
-        tableCode={tableCode}
-        config={landing}
-      />
-    );
-  }
-
-  // Cookie Pookie: the Ramyun House landing, with its menu laid out like District's, ordering here.
   const district = districtCafe(slug);
-  if (district) {
+  if (landing || district) {
     const plainAdd = (item: GrabbitMenuItem) =>
       guardedAdd(item.id, () =>
         addItem({ menu_item_id: item.id, name: item.name, price: item.price, quantity: 1, image_url: item.image_url, is_veg: item.is_veg, category: item.category }, slug),
       );
+    const districtCart = {
+      count: cartCount,
+      href: cafePath('/cart'),
+      qtyOf,
+      // Going up is gated like any add; going down (or out) never is.
+      onQty: (id: number, q: number) => (q > qtyOf(id) ? guardedAdd(id, () => updateQty(plainLineKey(id), q)) : updateQty(plainLineKey(id), q)),
+      onAdd: plainAdd,
+      onAddWith: (item: GrabbitMenuItem, selection: CustomizeSelection) => {
+        if (!open) {
+          guardedAdd(item.id, () => {});
+          return false;
+        }
+        addItem({
+          menu_item_id: item.id,
+          name: item.name,
+          price: selection.variation ? selection.variation.price : item.price,
+          quantity: selection.quantity,
+          image_url: item.image_url,
+          is_veg: item.is_veg,
+          category: item.category,
+          addons: selection.addons,
+          variation: selection.variation ? { id: selection.variation.id, name: selection.variation.name } : undefined,
+          options: selection.options,
+          notes: selection.notes,
+        }, slug);
+        return true;
+      },
+      variationsFor,
+      groupsFor,
+      addonsFor,
+    };
     return (
       <>
         {closedToast && (
@@ -818,47 +833,31 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             This cafe is closed now, please try again later
           </div>
         )}
-        <DistrictExperience
-          slug={slug}
-          cafe={cafe}
-          items={items}
-          offers={offers}
-          isLoggedIn={isLoggedIn}
-          table={table}
-          tableCode={tableCode}
-          config={district}
-          cart={{
-            count: cartCount,
-            href: cafePath('/cart'),
-            qtyOf,
-            // Going up is gated like any add; going down (or out) never is.
-            onQty: (id, q) => (q > qtyOf(id) ? guardedAdd(id, () => updateQty(plainLineKey(id), q)) : updateQty(plainLineKey(id), q)),
-            onAdd: plainAdd,
-            onAddWith: (item, selection) => {
-              if (!open) {
-                guardedAdd(item.id, () => {});
-                return false;
-              }
-              addItem({
-                menu_item_id: item.id,
-                name: item.name,
-                price: selection.variation ? selection.variation.price : item.price,
-                quantity: selection.quantity,
-                image_url: item.image_url,
-                is_veg: item.is_veg,
-                category: item.category,
-                addons: selection.addons,
-                variation: selection.variation ? { id: selection.variation.id, name: selection.variation.name } : undefined,
-                options: selection.options,
-                notes: selection.notes,
-              }, slug);
-              return true;
-            },
-            variationsFor,
-            groupsFor,
-            addonsFor,
-          }}
-        />
+        {landing ? (
+          <LandingExperience
+            slug={slug}
+            cafe={cafe}
+            items={items}
+            offers={offers}
+            isLoggedIn={isLoggedIn}
+            table={table}
+            tableCode={tableCode}
+            config={landing}
+            cart={districtCart}
+          />
+        ) : (
+          <DistrictExperience
+            slug={slug}
+            cafe={cafe}
+            items={items}
+            offers={offers}
+            isLoggedIn={isLoggedIn}
+            table={table}
+            tableCode={tableCode}
+            config={district!}
+            cart={districtCart}
+          />
+        )}
       </>
     );
   }
