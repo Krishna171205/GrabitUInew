@@ -843,6 +843,13 @@ export default function RamyunHome({
         <Swap k={line ?? ''} kind="pop">
           {line && (
             <p className="rm-hs-bubble">
+              {studio && !cover && (
+                <svg className="rm-hs-voice" width="16" height="24" viewBox="0 0 16 24" fill="none" aria-hidden="true">
+                  <path d="M2.5 8L8.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  <path d="M4 12.8L11.5 11.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  <path d="M3 17.5L8.5 21" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+              )}
               {!aside && (
                 <span className="rm-hs-hi">
                   <span lang={talk.hiLang}>{talk.hi}</span>
@@ -850,6 +857,12 @@ export default function RamyunHome({
                 </span>
               )}
               <Said text={line} />
+              {studio && !cover && !aside && (
+                <svg className="rm-hs-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M4 3.5C12.5 5 16 10.5 16 19.5" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" />
+                  <path d="M11.5 15.5L16 20L20.5 15" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
             </p>
           )}
         </Swap>

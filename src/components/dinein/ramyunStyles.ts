@@ -830,10 +830,17 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
 .rm-s-plain-head { padding: 4px 4px 6px; }
 .rm-s-plain-name { margin: 0; font-family: var(--s-display); font-size: 22px; font-weight: 700; line-height: 1.05; letter-spacing: -.015em; color: var(--s-ink); }
 .rm-s-plain-sub { margin: 3px 0 0; font-size: 12.5px; font-weight: 500; line-height: 1.3; color: var(--s-grey); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rm-c[data-look="studio"]:not([data-cover]) .rm-hs { margin-top: 2px; height: calc(var(--hw) * 240 / 240); }
-.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-say { bottom: 6px; }
-.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-bubble { padding: 6px 10px 7px; font-size: 12.5px; line-height: 1.25; }
-.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-hi { font-size: 10.5px; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-b { --hw: 66px; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs { margin-top: 2px; height: calc(var(--hw) * 234 / 240); }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-host { left: 8px; bottom: -1px; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-say { left: calc(8px + var(--hw) + 18px); right: 4px; bottom: 11px; z-index: 2; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-bubble { padding: 0 22px 2px 2px; border-radius: 0; background: none; box-shadow: none; font-family: var(--font-caveat), var(--font-ui), cursive; font-size: 22px; font-weight: 700; line-height: .96; letter-spacing: .005em; color: var(--c-blue); rotate: -1.8deg; transform-origin: 0% 70%; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-bubble::before { display: none; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-voice { position: absolute; left: -17px; bottom: 5px; width: 14px; height: 22px; color: rgba(0,85,212,.68); pointer-events: none; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-hi { margin-bottom: 1px; font-size: 14.5px; font-weight: 500; letter-spacing: .01em; color: rgba(15,42,102,.68); }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-when { color: rgba(15,42,102,.58); font-weight: 500; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-when::before { margin: 0 4px; color: rgba(15,42,102,.36); }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-arrow { position: absolute; right: 0; bottom: -9px; width: 19px; height: 19px; color: var(--c-blue); pointer-events: none; }
 .rm-c[data-look="studio"] .rm-c-bg { background: var(--s-paper); }
 /* The cover stays put at the top of the screen, and the page slides up over it: the cards ride on a sheet of
    the same warm paper, whose top edge fades in the way the photo's foot fades out. It runs from just above
@@ -1010,9 +1017,14 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
   .rm-c[data-look="studio"] .rm-x { margin-top: 18px; }
   .rm-c[data-look="studio"] .rm-x-ic { width: 48px; height: 48px; }
   .rm-c[data-look="studio"] .rm-x-label { font-size: 12px; }
-  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-say { bottom: 12px; }
-  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-bubble { padding: 9px 14px 10px; font-size: 15px; }
-  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-hi { font-size: 12px; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-b { --hw: 96px; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs { height: calc(var(--hw) * 234 / 240); }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-host { left: 16px; bottom: -2px; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-say { left: calc(16px + var(--hw) + 24px); bottom: 16px; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-bubble { padding: 0 30px 4px 2px; font-size: 30px; rotate: -1.8deg; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-voice { left: -21px; bottom: 7px; width: 18px; height: 26px; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-hi { margin-bottom: 2px; font-size: 18px; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-arrow { right: 0; bottom: -11px; width: 24px; height: 24px; }
 }
 @media (hover: hover) and (pointer: fine) {
   .rm-sc-arrow:hover { background: #fff; transform: scale(1.06); }

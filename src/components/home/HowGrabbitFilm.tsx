@@ -4,11 +4,12 @@ import { memo, useCallback, useEffect, useReducer, useRef, useState } from 'reac
 import s from './HowGrabbitFilm.module.css';
 
 /*
- * The home page's film of a Grabbit order, start to finish, in real footage: someone orders ahead from a park, the
- * café takes the order and makes it, and the customer walks in and takes it from the counter. The clips are stock
- * footage from Coverr (free for commercial use, no credit needed), cut to the film's 10:7 frame in
- * public/videos/how-grabbit/; the café ones are one café and one barista throughout. The app's screens are drawn
- * over them here, in HTML, so their words stay sharp at any size.
+ * The home page's film of a Grabbit order, start to finish, in real footage: a guest orders ahead from an outdoor
+ * table, a chai stall takes the order and makes it, and the drink is handed across the counter. The clips are stock
+ * footage, free for commercial use with no credit needed: the order and the pickup from Pexels, the chai stall (in
+ * Kerala; one stall throughout) from Coverr. They are cut to the film's 10:7 frame in public/videos/how-grabbit/,
+ * the pickup with the barista's face kept out of frame and the café logo on the apron painted out. The app's screens are
+ * drawn over them here, in HTML, so their words stay sharp at any size.
  *
  * It plays by itself, with no controls, and loops for as long as it is on screen, like a muted video. Where the
  * device asks for less motion or to save data, or won't start a clip by itself (iOS in Low Power Mode), it steps
@@ -285,7 +286,7 @@ const Scene = memo(function Scene({ k, state, run, stills, onShown, onWait, onBl
 
 /* ------------------------------------------------ the app's screens, over the footage */
 
-/** 1 · On the guest's phone: the order, then "placed". (The footage is mirrored, so she sits on the right.) */
+/** 1 · On the guest's phone: the order, then "placed". (The guest sits on the right of the frame, clear of it.) */
 function OrderScreen() {
   return (
     <div className={`${s.card} ${s.s1}`}>
@@ -303,23 +304,23 @@ function OrderScreen() {
       <div className={s.label}>Your order</div>
       <div className={`${s.row} ${s.s1a}`}>
         <span>
-          Cappuccino <em>×1</em>
+          Masala chai <em>×2</em>
         </span>
-        <b>₹180</b>
+        <b>₹60</b>
       </div>
       <div className={`${s.row} ${s.s1b}`}>
         <span>
-          Croissant <em>×1</em>
+          Cold coffee <em>×1</em>
         </span>
-        <b>₹150</b>
+        <b>₹90</b>
       </div>
       <div className={`${s.when} ${s.s1c}`}>
-        <Clock /> Pickup <b>1:00 PM</b>
+        <Clock /> Pickup <b>4:30 PM</b>
       </div>
       <div className={`${s.btn} ${s.s1d}`}>
-        Place order · ₹330
+        Pay ₹150 · UPI
         <span className={s.s1ok}>
-          <Tick /> Placed
+          <Tick /> Paid
         </span>
         <i className={`${s.tap} ${s.s1tap}`} />
       </div>
@@ -328,13 +329,13 @@ function OrderScreen() {
           <Tick />
         </span>
         <b>Order placed!</b>
-        <small>Pickup · 1:00 PM</small>
+        <small>Paid by UPI · Pickup 4:30 PM</small>
       </div>
     </div>
   );
 }
 
-/** 2 · On the café's tablet: the new order, accepted as the barista taps. */
+/** 2 · On the café's tablet: the new order, accepted as the brewing starts. */
 function AcceptScreen() {
   return (
     <div className={`${s.card} ${s.s2}`}>
@@ -343,19 +344,19 @@ function AcceptScreen() {
       </div>
       <div className={s.body}>
         <div className={`${s.when} ${s.s2a}`}>
-          <Clock /> Pickup <b>1:00 PM</b> · in 20 min
+          <Clock /> Pickup <b>4:30 PM</b> · in 20 min
         </div>
         <div className={`${s.row} ${s.s2b}`}>
-          <span>1 × Cappuccino</span>
-          <b>₹180</b>
+          <span>2 × Masala chai</span>
+          <b>₹60</b>
         </div>
         <div className={`${s.row} ${s.s2c}`}>
-          <span>1 × Croissant</span>
-          <b>₹150</b>
+          <span>1 × Cold coffee</span>
+          <b>₹90</b>
         </div>
         <div className={`${s.paid} ${s.s2d}`}>
-          <span>Paid</span>
-          <b>₹330</b>
+          <span>Paid · UPI</span>
+          <b>₹150</b>
         </div>
         <div className={`${s.btns} ${s.s2e}`}>
           <span className={s.no}>Decline</span>
@@ -367,7 +368,7 @@ function AcceptScreen() {
             <Tick /> Accepted
           </span>
         </div>
-        <div className={`${s.ready} ${s.s2f}`}>Ready by 1:00 PM</div>
+        <div className={`${s.ready} ${s.s2f}`}>Ready by 4:30 PM</div>
       </div>
     </div>
   );

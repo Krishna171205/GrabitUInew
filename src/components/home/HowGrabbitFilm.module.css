@@ -225,7 +225,7 @@
   opacity: 0;
 }
 
-/* 1 · the guest's phone, on the left of the frame (she sits on the right) */
+/* 1 · the guest's phone, on the left of the frame (the guest sits on the right) */
 .s1 { left: 4%; top: 14%; width: 36%; padding: .8em .8em .85em; animation: cardUp .55s var(--ease) .15s both; }
 .cafe { display: flex; align-items: center; gap: .5em; }
 .logo {
@@ -312,7 +312,7 @@
 }
 .bigTick .icon { width: 1.6em; height: 1.6em; }
 
-/* 2 · the café's tablet, over the barista's arm (the tablet itself is on the right of the frame) */
+/* 2 · the café's tablet, on the left of the frame (the chai is brewed on the right) */
 .s2 { left: 4%; top: 13%; width: 44%; transform-origin: 0 0; animation: popIn .45s var(--spring) .2s both; }
 .head {
   display: flex;
@@ -363,7 +363,7 @@
 .no { border: 1px solid #E2E8F0; color: var(--mute); }
 .yes { background: var(--blue); color: #fff; }
 .s2e { animation: rowIn .35s var(--ease) 1.1s both; }
-/* As the barista's finger meets the tablet in the footage. */
+/* Accepted as the brew starts through the filter in the footage. */
 .s2tap { left: 50%; animation: tap .55s ease-out 2.4s forwards; }
 .s2ok {
   position: absolute;
@@ -411,10 +411,10 @@
   animation: spin .8s linear infinite;
 }
 .dot { flex: none; width: .6em; height: .6em; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 .22em #DBEAFE; }
-/* Ready as the pastries go out, in the last of the three shots. */
+/* Ready as the glasses of chai stand poured, in the last of the three shots. */
 .s3ok { animation: fill .5s var(--ease) 3.55s both; }
 .s4 { animation-delay: .3s; }
-/* Picked up as the cup changes hands. */
+/* Picked up as the drink is set down in front of you. */
 .s4ok { animation: fill .5s var(--ease) 2.25s both; }
 
 @keyframes cardUp { from { opacity: 0; transform: translateY(12%); } to { opacity: 1; transform: none; } }
