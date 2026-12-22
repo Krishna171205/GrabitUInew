@@ -1,0 +1,520 @@
+/* Automatic editorial showcase carousel on /home: inspired by The Hims Cafe – Knowledge Park StudioShowcase,
+   adapted to showcase offers, signature food/drinks, and nearby cafés right after the main video hero. */
+
+.wrap {
+  width: 100%;
+  padding: 20px 20px 0;
+}
+
+/* The phone's: a section of its own under the hero card, headed as the page's others are (Browse by craving), its
+   slides running to the screen's edges with the next one peeking. */
+.wrapSection {
+  padding: 24px 20px 0;
+}
+.wrapSection .head {
+  align-items: center;
+  margin-bottom: 12px;
+}
+.wrapSection .title {
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+.wrapSection .track {
+  grid-auto-columns: 86%;
+  gap: 10px;
+  margin: 0 -20px;
+  padding: 0 20px 4px;
+  scroll-padding-inline: 20px;
+}
+.wrapSection .card {
+  height: 176px;
+  border-radius: 20px;
+}
+
+.wrapEmbeddedDesktop {
+  padding: 22px 0 0;
+  margin-top: 26px;
+  border-top: 1px solid rgba(226, 232, 240, 0.85);
+  background: transparent;
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.wrapEmbeddedDesktop .head {
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.titleRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+.wrapEmbeddedDesktop .title {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+.sub {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.wrapEmbeddedDesktop .sub {
+  font-size: 12px;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.seeAll {
+  padding: 8px 6px;
+  margin: -8px -6px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0055d4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.arrows {
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.arrow {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #0f172a;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.14);
+  transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
+}
+
+.arrow:active {
+  transform: scale(0.92);
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -20px 12px;
+  padding: 0 20px;
+}
+
+.wrapEmbeddedDesktop .filters {
+  margin: 0;
+  padding: 0;
+  gap: 5px;
+}
+
+.headLeft {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.filters::-webkit-scrollbar {
+  display: none;
+}
+
+.filter {
+  flex: none;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.filter:focus-visible,
+.dot:focus-visible,
+.arrow:focus-visible,
+.seeAll:focus-visible {
+  outline: 2.5px solid #0055d4;
+  outline-offset: 2px;
+}
+
+.filter[data-on] {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #fff;
+}
+
+.shell {
+  position: relative;
+}
+
+.track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.item {
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.card {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 210px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #141923;
+  text-decoration: none;
+  box-shadow: 0 14px 30px -18px rgba(15, 23, 42, 0.42), 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+
+.card:focus-visible {
+  outline: 2.5px solid #0055d4;
+  outline-offset: 2px;
+}
+
+.img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 12, 16, 0.14) 0%,
+    rgba(10, 12, 16, 0) 32%,
+    rgba(10, 12, 16, 0.42) 58%,
+    rgba(10, 12, 16, 0.88) 100%
+  );
+}
+
+.tag {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #0f172a;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 12px -4px rgba(12, 14, 18, 0.3);
+}
+
+.tagOffer {
+  background: #0055d4;
+  color: #fff;
+}
+
+.tagFood {
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+}
+
+.tagCafe {
+  background: rgba(15, 23, 42, 0.78);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.metaPill {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.62);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.body {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 13px;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.headline {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.caption {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.88);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.4);
+  transition: background-color 160ms ease, color 160ms ease, transform 180ms ease;
+}
+
+.dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+/* The dot as it was (6px, 20px when on), drawn inside a 20px-tall target. */
+.dot {
+  position: relative;
+  width: 12px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dot::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 7px;
+  height: 6px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: background-color 200ms ease;
+}
+
+.dot[data-on] {
+  width: 26px;
+}
+.dot[data-on]::before {
+  background: #0055d4;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arrow:hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+  }
+  .filter:not([data-on]):hover {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+  }
+  .card:hover .img {
+    transform: scale(1.045);
+  }
+  .card:hover .cta {
+    background: #0055d4;
+    color: #fff;
+  }
+  .seeAll:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+@media (min-width: 768px) {
+  .wrap {
+    padding: 28px 0 0;
+  }
+  .title {
+    font-size: 22px;
+  }
+  .sub {
+    font-size: 13px;
+  }
+  .arrows {
+    display: flex;
+  }
+  .filters {
+    margin: 0 0 14px;
+    padding: 0;
+  }
+  .wrapSection .track {
+    margin: 0;
+    padding: 0 0 2px;
+    scroll-padding-inline: 0;
+  }
+  .track {
+    grid-auto-columns: calc((100% - 14px) / 2.15);
+    gap: 14px;
+  }
+  .wrapEmbeddedDesktop .track {
+    grid-auto-columns: calc((100% - 12px) / 2.35);
+    gap: 12px;
+  }
+  .card {
+    height: 236px;
+    border-radius: 24px;
+  }
+  .wrapEmbeddedDesktop .card {
+    height: 168px;
+    border-radius: 18px;
+    box-shadow: 0 12px 24px -16px rgba(15, 23, 42, 0.36), 0 0 0 1px rgba(15, 23, 42, 0.05);
+  }
+  .wrapEmbeddedDesktop .headline {
+    font-size: 15.5px;
+  }
+  .wrapEmbeddedDesktop .caption {
+    font-size: 11.5px;
+  }
+  .wrapEmbeddedDesktop .cta {
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+  .wrapEmbeddedDesktop .dots {
+    margin-top: 10px;
+  }
+  .headline {
+    font-size: 19px;
+  }
+  .caption {
+    font-size: 12.5px;
+  }
+  .cta {
+    padding: 8px 13px;
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .track {
+    grid-auto-columns: calc((100% - 28px) / 2.55);
+    gap: 14px;
+  }
+  .wrapEmbeddedDesktop .track {
+    grid-auto-columns: calc((100% - 24px) / 3.15);
+    gap: 12px;
+  }
+  .wrapEmbeddedDesktop .card {
+    height: 174px;
+  }
+  .card {
+    height: 248px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .img,
+  .dot,
+  .dot::before,
+  .cta,
+  .arrow,
+  .filter {
+    transition: none;
+  }
+}

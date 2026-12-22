@@ -1,0 +1,436 @@
+/* How Grabbit works: the home page's film (HowGrabbitFilm.tsx). Real footage, a clip a step, with the app's screens
+   over it. Each of their moves is timed from the start of its step, by its delay. They are sized in ems of the
+   stage's font size, which follows the film's own width, as the footage does. */
+
+.film {
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --spring: cubic-bezier(.34, 1.45, .64, 1);
+  --blue: #0055D4;
+  --green: #16A34A;
+  --ink: #0F172A;
+  --mute: #64748B;
+  position: relative;
+  width: 100%;
+  container-type: inline-size;
+}
+
+.stage {
+  position: relative;
+  aspect-ratio: 10 / 7;
+  border-radius: 20px;
+  overflow: hidden;
+  isolation: isolate;
+  background: #0F172A;
+  box-shadow: 0 24px 54px -24px rgba(15, 23, 42, .26), 0 0 0 1px rgba(15, 23, 42, .06);
+  font-size: clamp(8.5px, 2.75cqw, 15px);
+  line-height: 1.2;
+}
+/* Sized by the film's own width, not the screen's: on a laptop it can still be the narrow one. */
+@container (min-width: 440px) {
+  .stage { border-radius: 24px; }
+}
+/* Edge to edge at the top of a card: the card's own corners above, square where the card goes on below. */
+.film[data-bleed] { border-radius: inherit; }
+.film[data-bleed] .stage {
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: none;
+}
+
+.scene { position: absolute; inset: 0; animation: sceneIn .45s var(--ease) both; }
+/* Built steps not playing are hidden; the one playing lies over the one it fades in on. */
+.scene[data-state='off'] { display: none; }
+.scene[data-state='on'] { z-index: 1; }
+@keyframes sceneIn { from { opacity: 0; } to { opacity: 1; } }
+
+.video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, .24) 0%,
+    rgba(15, 23, 42, 0) 20%,
+    rgba(15, 23, 42, 0) 68%,
+    rgba(15, 23, 42, .36) 100%
+  );
+}
+.bars {
+  position: absolute;
+  top: 5px;
+  left: 18px;
+  right: 18px;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+/* Each bar a 24px-tall target (WCAG 2.5.8's minimum); the line itself stays 3px. */
+.bar {
+  position: relative;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+.bar::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .36);
+  backdrop-filter: blur(4px);
+}
+.bar > i {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 3px;
+  width: 100%;
+  margin-top: -1.5px;
+  border-radius: 999px;
+  background: #fff;
+  transform-origin: left center;
+  transform: scaleX(0);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .25);
+}
+.bar[data-state='done'] > i { transform: scaleX(1); }
+.bar[data-state='on'] > i { animation: barFill linear forwards; }
+.bar:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 4px; }
+@keyframes barFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* The step's telling moment, still, where the clips don't play: less motion or saving data asked for, or a browser
+   that won't start them by itself. (A clip's first frame is often before what its step is about.) */
+.key { position: absolute; inset: 0; display: none; background-position: center; background-size: cover; }
+.film[data-stills] .key { display: block; }
+.screens { position: absolute; inset: 0; color: var(--ink); pointer-events: none; }
+
+/* The step's clock, unseen: it runs for the step's length; when it ends, the next step starts. */
+.clock {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  animation-name: tick;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@keyframes tick { from { transform: none; } to { transform: translateX(1px); } }
+
+/* The step's name, low on the left like a subtitle: the faces are higher up. */
+.caption {
+  position: absolute;
+  left: 3.5%;
+  bottom: 4.5%;
+  z-index: 3;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: .55em;
+  padding: .3em .9em .3em .3em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .95);
+  box-shadow: 0 4px 14px -6px rgba(2, 6, 23, .55);
+  font-size: clamp(11px, 3.4cqw, 16px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.01em;
+  color: var(--ink);
+  white-space: nowrap;
+  animation: capIn .45s var(--ease) both;
+}
+.num {
+  flex: none;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--blue);
+  color: #fff;
+  font-size: .85em;
+  font-weight: 800;
+}
+@keyframes capIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+/* Off screen, or waiting for its clip to start: the step's clock, progress bar, and screens hold where they are. */
+.film[data-away] .clock,
+.film[data-wait] .clock,
+.film[data-away] .bar[data-state='on'] > i,
+.film[data-wait] .bar[data-state='on'] > i,
+.film[data-away] .screens *,
+.film[data-wait] .scene[data-state='on'] .screens * { animation-play-state: paused; }
+/* Less motion asked for: the stills, with the screens over them as each step ends; one step fades to the next. */
+@media (prefers-reduced-motion: reduce) {
+  .key { display: block; }
+  .scene * {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+  .caption { animation: none; }
+}
+
+/* ------------------------------------------------- the app's screens */
+
+.icon { flex: none; width: 1.1em; height: 1.1em; }
+
+.card {
+  position: absolute;
+  border-radius: 1em;
+  background: #fff;
+  box-shadow: 0 .8em 2em -.8em rgba(2, 6, 23, .65);
+  overflow: hidden;
+}
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5em;
+  padding: .2em 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.row em { font-style: normal; color: var(--mute); }
+.row b { font-weight: 800; }
+.when {
+  display: flex;
+  align-items: center;
+  gap: .35em;
+  margin-top: .4em;
+  padding: .42em .5em;
+  border-radius: .55em;
+  background: #EEF4FF;
+  color: var(--blue);
+  font-size: .85em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.when b { font-weight: 800; }
+/* A finger's tap, on a button. */
+.tap {
+  position: absolute;
+  top: 50%;
+  width: 2.2em;
+  height: 2.2em;
+  margin: -1.1em 0 0 -1.1em;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .6);
+  opacity: 0;
+}
+
+/* 1 · the guest's phone, on the left of the frame (the guest sits on the right) */
+.s1 { left: 4%; top: 14%; width: 36%; padding: .8em .8em .85em; animation: cardUp .55s var(--ease) .15s both; }
+.cafe { display: flex; align-items: center; gap: .5em; }
+.logo {
+  flex: none;
+  width: 2.1em;
+  height: 2.1em;
+  border-radius: .6em;
+  display: grid;
+  place-items: center;
+  background: #FFF1DE;
+  color: #B45309;
+}
+.logo .icon { width: 1.25em; height: 1.25em; }
+.cafeName { display: grid; gap: .15em; min-width: 0; }
+.cafeName b { font-weight: 800; white-space: nowrap; }
+.cafeName small { display: flex; align-items: center; gap: .3em; font-size: .78em; font-weight: 600; color: var(--mute); }
+.open { flex: none; width: .5em; height: .5em; border-radius: 50%; background: #22C55E; }
+.label {
+  margin: .75em 0 .2em;
+  font-size: .7em;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.btn {
+  position: relative;
+  margin-top: .55em;
+  height: 2.4em;
+  border-radius: .7em;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--blue);
+  color: #fff;
+  font-size: .9em;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.s1a { animation: rowIn .35s var(--ease) .55s both; }
+.s1b { animation: rowIn .35s var(--ease) .75s both; }
+.s1c { animation: rowIn .35s var(--ease) 1s both; }
+.s1d { animation: rowIn .35s var(--ease) 1.2s both; }
+.s1tap { left: 62%; animation: tap .55s ease-out 2.1s forwards; }
+.s1ok {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3em;
+  background: var(--green);
+  --at: 62% 50%;
+  animation: fill .4s var(--ease) 2.2s both;
+}
+.s1done {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .3em;
+  background: #fff;
+  text-align: center;
+  /* Grows out of the button just tapped, over the order, rather than fading in through it. */
+  --at: 62% 84%;
+  --r: 150%;
+  animation: fill .5s var(--ease) 2.8s both;
+}
+.s1done b { font-size: 1.12em; font-weight: 900; }
+.s1done small { font-size: .8em; font-weight: 700; color: var(--blue); }
+.bigTick {
+  width: 2.8em;
+  height: 2.8em;
+  margin-bottom: .2em;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--green);
+  color: #fff;
+  box-shadow: 0 0 0 .45em #DCFCE7;
+  animation: pop .5s var(--spring) 3s both;
+}
+.bigTick .icon { width: 1.6em; height: 1.6em; }
+
+/* 2 · the café's tablet, on the left of the frame (the chai is brewed on the right) */
+.s2 { left: 4%; top: 13%; width: 44%; transform-origin: 0 0; animation: popIn .45s var(--spring) .2s both; }
+.head {
+  display: flex;
+  align-items: center;
+  gap: .4em;
+  padding: .6em .8em;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.head span { margin-left: auto; font-size: .85em; opacity: .85; }
+.s2bell { transform-box: fill-box; transform-origin: 50% 15%; animation: wiggle .7s ease .55s both; }
+.body { padding: .6em .8em .75em; }
+.s2a { margin-top: 0; animation: rowIn .35s var(--ease) .5s both; }
+.s2b { animation: rowIn .35s var(--ease) .65s both; }
+.s2c { animation: rowIn .35s var(--ease) .8s both; }
+.paid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: .35em;
+  padding-top: .45em;
+  border-top: 1px dashed #E2E8F0;
+}
+.paid span {
+  padding: .2em .5em;
+  border-radius: 999px;
+  background: #DCFCE7;
+  color: var(--green);
+  font-size: .7em;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.paid b { font-size: 1.05em; font-weight: 900; }
+.s2d { animation: rowIn .35s var(--ease) .95s both; }
+.btns {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .45em;
+  margin-top: .6em;
+  font-size: .88em;
+  font-weight: 800;
+}
+.no, .yes { position: relative; height: 2.3em; border-radius: .6em; display: grid; place-items: center; overflow: hidden; }
+.no { border: 1px solid #E2E8F0; color: var(--mute); }
+.yes { background: var(--blue); color: #fff; }
+.s2e { animation: rowIn .35s var(--ease) 1.1s both; }
+/* Accepted as the brew starts through the filter in the footage. */
+.s2tap { left: 50%; animation: tap .55s ease-out 2.4s forwards; }
+.s2ok {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3em;
+  border-radius: .6em;
+  background: var(--green);
+  color: #fff;
+  --at: 76% 50%;
+  --r: 115%;
+  animation: fill .42s var(--ease) 2.5s both;
+}
+.ready { margin-top: .55em; text-align: center; font-size: .8em; font-weight: 700; color: var(--mute); }
+.s2f { animation: fadeIn .3s ease 2.8s both; }
+
+/* 3 and 4 · the order's status, low on the left, above the step's name */
+.chip {
+  position: absolute;
+  left: 3.5%;
+  bottom: 16.5%;
+  display: grid;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .96);
+  box-shadow: 0 .5em 1.4em -.6em rgba(2, 6, 23, .6);
+  font-size: 1.05em;
+  font-weight: 800;
+  white-space: nowrap;
+  animation: chipIn .4s var(--ease) .25s both;
+}
+.chipA, .chipB { grid-area: 1 / 1; display: flex; align-items: center; gap: .4em; padding: .45em .8em; }
+.chipA small { font-size: .82em; font-weight: 700; color: var(--mute); }
+/* Filled from the status's own mark, at the left. */
+.chipB { justify-content: center; background: var(--green); color: #fff; --at: 1.2em 50%; --r: 150%; }
+.spin {
+  flex: none;
+  width: .95em;
+  height: .95em;
+  border-radius: 50%;
+  border: .18em solid #BFDBFE;
+  border-top-color: var(--blue);
+  animation: spin .8s linear infinite;
+}
+.dot { flex: none; width: .6em; height: .6em; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 .22em #DBEAFE; }
+/* Ready as the glasses of chai stand poured, in the last of the three shots. */
+.s3ok { animation: fill .5s var(--ease) 3.55s both; }
+.s4 { animation-delay: .3s; }
+/* Picked up as the drink is set down in front of you. */
+.s4ok { animation: fill .5s var(--ease) 2.25s both; }
+
+@keyframes cardUp { from { opacity: 0; transform: translateY(12%); } to { opacity: 1; transform: none; } }
+@keyframes popIn { from { opacity: 0; transform: scale(.86); } to { opacity: 1; transform: none; } }
+@keyframes rowIn { from { opacity: 0; transform: translateY(.4em); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+/* A confirmation fills what it replaces, from where it was tapped, rather than showing through it. */
+@keyframes fill { from { clip-path: circle(0 at var(--at)); } to { clip-path: circle(var(--r, 100%) at var(--at)); } }
+@keyframes chipIn { from { opacity: 0; transform: translateY(.5em); } to { opacity: 1; transform: none; } }
+@keyframes tap { from { opacity: .85; transform: scale(.25); } to { opacity: 0; transform: scale(2.2); } }
+@keyframes pop { from { transform: scale(.4); } to { transform: none; } }
+@keyframes wiggle {
+  0%, 100% { transform: none; }
+  20% { transform: rotate(16deg); }
+  40% { transform: rotate(-13deg); }
+  60% { transform: rotate(8deg); }
+  80% { transform: rotate(-4deg); }
+}
+@keyframes spin { to { transform: rotate(1turn); } }

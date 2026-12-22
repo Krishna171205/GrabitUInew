@@ -6,7 +6,9 @@ import { CafesNearYou } from '@/components/gb/CafesNearYou';
 import { POPULAR, CATEGORIES } from '@/components/gb/data';
 import { apiJsonOr, authHeader } from '@/lib/api';
 import { fetchCafesOrMock } from '@/lib/cafeFetch';
+import { MOCKS_ALLOWED } from '@/lib/mockMode';
 import HomeHero from '@/components/home/HomeHero';
+import type { HomeShowcaseSlide } from '@/components/home/HomeShowcase';
 
 // ponytail: feature flag, re-enable when ready
 const POPULAR_NEAR_YOU_ENABLED = false;
@@ -21,6 +23,105 @@ interface Me { name: string | null; phone: string | null; avatar_url: string | n
 // Real, live cafés — falls back to local mock catalog when backend is unconfigured/offline.
 async function getCafes(): Promise<RealCafe[]> {
   return fetchCafesOrMock(true);
+}
+
+/** Curated interleaved slides of offers, signature food/drinks, and nearby cafés. */
+async function buildShowcaseSlides(cafes: RealCafe[]): Promise<HomeShowcaseSlide[]> {
+  const bySlug = new Map(cafes.map((c) => [c.slug, c]));
+  const slides: HomeShowcaseSlide[] = [];
+
+  let getMockOffers: ((slug: string) => { id?: number | string; title: string }[]) | null = null;
+  let getMockCafeMenu: ((slug: string) => { items: { name: string; price: number; image_url: string | null }[] } | null) | null = null;
+  if (MOCKS_ALLOWED) {
+    const mod = await import('@/lib/mockCafes');
+    getMockOffers = mod.getMockOffers;
+    getMockCafeMenu = mod.getMockCafeMenu;
+  }
+
+  // Interleave offers, signature food/drinks, and nearby cafés using real covers/photos.
+  const offerSlugs = ['the-hims-cafe', 'cookiepookie-ashok-vihar', 'raydee'];
+  const foodPicks: { slug: string; name: string; badge: string; headline: string; sub: string }[] = [
+    { slug: 'the-naked-bowl', name: 'Fuel Wrap', badge: 'Bestseller', headline: 'Fuel Wrap & Protein Bowls', sub: 'The Naked Bowl · Fresh & filling' },
+    { slug: 'cookiepookie-ashok-vihar', name: 'Brownie Cold Coffee', badge: 'Cold brew', headline: 'Brownie Cold Coffee', sub: 'CookiePookie · Thick & iced' },
+    { slug: 'raydee', name: 'Kit-Kat Shake', badge: 'Must try', headline: 'Loaded Kit-Kat Shake', sub: 'The Raydee Cafe · Campus favourite' },
+  ];
+  const cafeSlugs = ['know-your-coffee', 'tee-cafe', 'the-hims-cafe', 'raydee'];
+
+  // 1. Pull real offers where available.
+  const offers: HomeShowcaseSlide[] = [];
+  for (const slug of offerSlugs) {
+    const cafe = bySlug.get(slug);
+    const list = getMockOffers?.(slug) ?? [];
+    if (!cafe?.cover_url || !list[0]) continue;
+    offers.push({
+      id: `offer-${slug}`,
+      kind: 'offer',
+      badge: 'Live offer',
+      headline: list[0].title,
+      sub: `${cafe.name}${cafe.city ? ` · ${cafe.city}` : ''}`,
+      imageUrl: cafe.cover_url,
+      href: `/${slug}`,
+      cta: 'Claim',
+    });
+  }
+
+  // 2. Signature food & drinks with verified images.
+  const foods: HomeShowcaseSlide[] = [];
+  for (const pick of foodPicks) {
+    const cafe = bySlug.get(pick.slug);
+    if (!cafe) continue;
+    const item = getMockCafeMenu?.(pick.slug)?.items.find((i) => i.name === pick.name && i.image_url);
+    const img = item?.image_url ?? cafe.cover_url;
+    if (!img) continue;
+    foods.push({
+      id: `food-${pick.slug}-${pick.name}`,
+      kind: 'food',
+      badge: pick.badge,
+      headline: pick.headline,
+      sub: pick.sub,
+      imageUrl: img,
+      href: `/${pick.slug}`,
+      cta: 'Order',
+      meta: item ? `₹${item.price}` : undefined,
+    });
+  }
+
+  // 3. Nearby café spotlights (deduplicated by brand so no repeated brand covers).
+  const spotCafes: HomeShowcaseSlide[] = [];
+  const seenBrands = new Set<string>();
+  const addCafeSpot = (cafe: RealCafe) => {
+    const key = cafe.brand_slug || cafe.slug;
+    if (!cafe.cover_url || seenBrands.has(key)) return;
+    seenBrands.add(key);
+    spotCafes.push({
+      id: `cafe-${cafe.slug}`,
+      kind: 'cafe',
+      badge: cafe.acceptingOrders === false ? 'Closed' : 'Nearby café',
+      headline: cafe.brand_name || cafe.name,
+      sub: cafe.city ? `Order ahead in ${cafe.city}` : 'Browse menu & skip the queue',
+      imageUrl: cafe.cover_url,
+      href: `/${cafe.slug}`,
+      cta: 'View menu',
+    });
+  };
+  for (const slug of cafeSlugs) {
+    if (spotCafes.length >= 3) break;
+    const cafe = bySlug.get(slug);
+    if (cafe) addCafeSpot(cafe);
+  }
+  for (const cafe of cafes) {
+    if (spotCafes.length >= 3) break;
+    addCafeSpot(cafe);
+  }
+
+  // Interleave: Offer → Food → Café → Offer → Food → Café ...
+  const max = Math.max(offers.length, foods.length, spotCafes.length);
+  for (let i = 0; i < max; i++) {
+    if (offers[i]) slides.push(offers[i]);
+    if (foods[i]) slides.push(foods[i]);
+    if (spotCafes[i]) slides.push(spotCafes[i]);
+  }
+  return slides;
 }
 
 async function getMe(token: string): Promise<Me | null> {
@@ -54,10 +155,10 @@ function Categories() {
   );
 }
 
-function GuestHome({ cafes }: { cafes: RealCafe[] }) {
+function GuestHome({ cafes, slides }: { cafes: RealCafe[]; slides: HomeShowcaseSlide[] }) {
   return (
     <div className="gb-shell gb-shell-wide">
-      <HomeHero me={null} address={null} />
+      <HomeHero me={null} address={null} slides={slides} />
 
       {/* popular near you */}
       {POPULAR_NEAR_YOU_ENABLED && (
@@ -79,10 +180,10 @@ function GuestHome({ cafes }: { cafes: RealCafe[] }) {
   );
 }
 
-function SignedInHome({ cafes, me, address }: { cafes: RealCafe[]; me: Me | null; address: { label: string; shortText: string } | null }) {
+function SignedInHome({ cafes, slides, me, address }: { cafes: RealCafe[]; slides: HomeShowcaseSlide[]; me: Me | null; address: { label: string; shortText: string } | null }) {
   return (
     <div className="gb-shell gb-shell-wide">
-      <HomeHero me={me} address={address} />
+      <HomeHero me={me} address={address} slides={slides} />
 
       <Categories />
       <CafesNearYou cafes={cafes} cta="Pre-order" />
@@ -96,7 +197,8 @@ export default async function HomePage() {
     cookies().then((c) => c.get('grabbit_customer_token')?.value),
     getCafes(),
   ]);
-  if (!token) return <GuestHome cafes={cafes} />;
+  const slides = await buildShowcaseSlides(cafes);
+  if (!token) return <GuestHome cafes={cafes} slides={slides} />;
   const [me, address] = await Promise.all([getMe(token), getDefaultAddress(token)]);
-  return <SignedInHome cafes={cafes} me={me} address={address} />;
+  return <SignedInHome cafes={cafes} slides={slides} me={me} address={address} />;
 }
