@@ -68,46 +68,45 @@ export const RAMYUN_CSS = `
   min-height: 100dvh; display: flex; flex-direction: column;
   padding: calc(10px + env(safe-area-inset-top)) 16px 0;
   overflow-x: clip;
+  /* The cover's band: from the top of the screen, --cover-top (the page's padding over its content) and
+     then half as tall as the screen is wide (at most 260px), or less on a shorter screen, so the cards
+     still fit under it: the rest of the page takes some 650px. Never under 100px. */
+  --cover-top: calc(10px + env(safe-area-inset-top));
+  --cover-h: min(50vw, 260px, max(100px, 100vh - 650px));
+}
+/* The screen as the page opens, with the browser's bars showing. */
+@supports (height: 100svh) {
+  .rm-c { --cover-h: min(50vw, 260px, max(100px, 100svh - 650px)); }
 }
 .rm-vt-logo { display: inline-flex; border-radius: 50%; }
 
-/* Fixed, so it stays put behind the phone-width column as the page scrolls. */
-.rm-c-bg { position: fixed; top: 0; bottom: 0; left: 50%; width: min(100%, 480px); transform: translateX(-50%); z-index: -1; pointer-events: none; background: radial-gradient(90% 55% at 50% 32%, #fff, rgba(255,255,255,0) 72%), var(--c-mist); }
-/* The cafe's cover in full colour behind the top of the page, fading into the mist at its foot. */
-.rm-c-cover { position: absolute; inset: 0 0 auto; width: 100%; height: auto; -webkit-mask-image: linear-gradient(180deg, #000 88%, transparent 100%); mask-image: linear-gradient(180deg, #000 88%, transparent 100%); }
+/* Fixed, so it fills the whole window even where the page itself is a centred column. */
+.rm-c-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(90% 55% at 50% 32%, #fff, rgba(255,255,255,0) 72%), var(--c-mist); }
+/* The cafe's cover as it is, in full colour, the width of the screen, from its top edge: nothing sits over
+   it there (no header), so the cafe's sign these photos tend to have at the top shows. It fades into the
+   mist at its foot, where the host peeks over the Menu card. */
+.rm-c-cover { position: absolute; top: 0; left: 0; z-index: -1; width: 100%; height: calc(var(--cover-top) + var(--cover-h)); object-fit: cover; object-position: 50% 10%; pointer-events: none; -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent); }
 
-.rm-c-head { display: flex; align-items: center; gap: 11px; min-height: 48px; }
-.rm-c-brand { min-width: 0; padding: 6px 12px; border-radius: 14px; background: rgba(255,255,255,.92); display: grid; gap: 2px; }
-.rm-c-brand h1 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.15; letter-spacing: -.015em; color: var(--c-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rm-c-status { display: inline-flex; align-items: center; gap: 6px; min-height: 17px; font-size: 12.5px; font-weight: 500; color: var(--c-muted); animation: rm-fade 400ms ease both; }
-.rm-c-status:empty { display: none; }
-.rm-c-status i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c-faint); }
-.rm-c-status i[data-open] { background: var(--c-blue); animation: rm-c-beacon 2.4s ease-out infinite; }
+/* ── The welcome (first visit) ── */
+/* The 3D bunny alone in the middle of the screen, nothing else (not even the cover): as soon as three.js is
+   in it pops up out of the floor and jumps for joy, turning right round in the air (all drawn in 3D: joy() in
+   mascot3d), and the bento opens out from it (RamyunHome). Its canvas shows at once: the bunny isn't on it
+   till it pops up. */
+.rm-g { flex: 1; display: grid; place-items: center; padding-bottom: calc(8vh + env(safe-area-inset-bottom)); }
+.rm-c[data-phase="greet"] .rm-c-cover { visibility: hidden; }
+.rm-c-mascot { --g-h: clamp(190px, 36vh, 330px); position: relative; width: calc(var(--g-h) * 240 / 260); height: var(--g-h); -webkit-user-select: none; user-select: none; }
+.rm-c-mascot .rm-m3-gl { transition: none; }
+/* Till the 3D bunny is ready, its shadow waits on the floor breathing; the 3D one's own takes over as it pops up. */
+.rm-c-mascot::after { content: ''; position: absolute; left: 16%; right: 16%; top: 92%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(15,42,102,.2), rgba(15,42,102,0)); animation: rm-g-wait 1.6s ease-in-out infinite alternate; transition: opacity 240ms ease; pointer-events: none; }
+.rm-c-mascot:has(.rm-m3[data-live])::after { opacity: 0; animation: none; }
+@keyframes rm-g-wait { from { transform: scale(.82); opacity: .55; } to { transform: scale(1); opacity: 1; } }
 
-/* ── The greeting (first visit) ── */
-.rm-g { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
-/* The stage takes the height left over, up to a cap, and the bunny's scene is sized from it (container
-   units), with room kept above for the speech bubble: on a tall screen the bunny and its welcome stay
-   together, centred. */
-.rm-c-stage { --scene-h: clamp(150px, calc(100cqh - 76px), 300px); --scene-w: calc(var(--scene-h) * 240 / 260); position: relative; z-index: 2; flex: 1 1 0; min-height: 236px; max-height: 400px; container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
-.rm-c-scene { position: relative; flex: none; width: var(--scene-w); height: var(--scene-h); }
-.rm-c-floor { position: absolute; left: -12%; right: -12%; bottom: -3%; height: 20%; border-radius: 50%; background: radial-gradient(closest-side, rgba(15,23,42,.07), transparent); }
-
-/* The bunny, with its speech bubble over its head. */
-.rm-c-move { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.rm-c-mascot { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 42%; background: none; cursor: pointer; pointer-events: auto; transform-origin: 50% 96%; }
-.rm-c-mascot:focus-visible { outline-offset: -6px; }
-.rm-c-say { position: absolute; z-index: 1; left: -40%; right: -40%; bottom: calc(100% + 14px); display: flex; justify-content: center; transform-origin: 50% 100%; }
-.rm-c-say > .rm-swap { align-items: end; justify-items: center; }
+/* The bunny's speech bubble, over its head (a place's page). */
 .rm-c-bubble { position: relative; margin: 0; max-width: min(300px, calc(100vw - 40px)); min-height: 46px; display: grid; place-items: center; padding: 11px 18px; border-radius: 18px; background: #fff; color: var(--c-ink); font-size: 15px; font-weight: 700; line-height: 1.35; letter-spacing: -.005em; text-align: center; box-shadow: 0 0 0 1px var(--c-line), 0 14px 28px -16px rgba(15,23,42,.32); }
 .rm-c-bubble::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 15px; height: 15px; background: #fff; border-right: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); border-radius: 0 0 4px 0; transform: translateX(-50%) rotate(45deg); }
 /* A line is typed out letter by letter (Said); a word never breaks across lines. */
 .rm-c-word { display: inline-block; white-space: nowrap; }
 .rm-c-ch { display: inline-block; animation: rm-c-ch 320ms var(--c-spring) both; animation-delay: calc(120ms + var(--c) * 26ms); }
-
-.rm-g-copy { flex: none; margin-top: 14px; text-align: center; }
-.rm-g-copy h2 { margin: 0; font-size: clamp(24px, 7vw, 29px); font-weight: 700; line-height: 1.12; letter-spacing: -.03em; color: var(--c-ink); text-wrap: balance; }
-.rm-g-copy p { margin: 8px auto 0; max-width: 36ch; font-size: 15px; font-weight: 500; line-height: 1.45; color: var(--c-muted); text-wrap: pretty; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* Swap (ramyunTalk): the old content and the new share one grid cell while one plays out and the other
    in, so nothing around them moves. --d is the way it goes: 1 forward, -1 back. */
@@ -135,12 +134,14 @@ export const RAMYUN_CSS = `
 /* The host peeks over the Menu card: its box crops it at the chest, the box's foot on the card's top edge.
    Like a place's page bunny (.rm-place-bunny) the box keeps room over its ears, the same share of its width,
    so the bunny can jump and the card's transition flies one straight into the other. */
-/* Starts where the cover (the column wide, its own shape: --cover-ratio) ends, so the photo stays clear and no gap opens under it. */
-.rm-hs { position: relative; flex: none; height: calc(var(--hw) * 222 / 240); margin-top: max(0px, calc(min(100vw, 480px) * var(--cover-ratio, .667) - 114px)); }
+/* Centred in the room the screen has to spare, between the top and the wordmark (whose auto margins share it). */
+.rm-hs { position: relative; flex: none; height: calc(var(--hw) * 222 / 240); margin-top: auto; }
+/* Under a cover, where that ends: the host's head over the photo's foot, the Menu card just below it. */
+.rm-c[data-cover] .rm-hs { margin-top: max(0px, calc(var(--cover-h) - 4px - var(--hw) * 222 / 240)); }
 .rm-hs-host { position: absolute; left: 16px; bottom: 0; width: var(--hw); aspect-ratio: 240 / 222; padding: 0; border: 0; background: none; cursor: pointer; overflow: hidden; -webkit-user-select: none; user-select: none; }
 .rm-hs-host:focus-visible { outline-offset: 2px; }
 :is(.rm-hs-host, .rm-place-bunny) { display: flow-root; }
-:is(.rm-hs-host, .rm-place-bunny) > .rm-m { height: auto; aspect-ratio: 240 / 260; margin-top: 10%; }
+:is(.rm-hs-host, .rm-place-bunny) > .rm-m3 { height: auto; aspect-ratio: 240 / 260; margin-top: 10%; }
 /* What it says, beside it: a question once it has landed, now and then something else for a moment. */
 .rm-hs-say { position: absolute; left: calc(16px + var(--hw) + 4px); right: 0; bottom: 12px; display: flex; pointer-events: none; }
 /* The width there is to the screen's edge, so a longer line wraps rather than running off it. */
@@ -152,10 +153,10 @@ export const RAMYUN_CSS = `
 .rm-hs-when { color: var(--c-muted); font-weight: 600; letter-spacing: 0; animation: rm-fade 500ms ease both; }
 .rm-hs-when::before { content: '·'; margin: 0 5px; color: var(--c-faint); }
 
-.rm-b-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rm-b-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 /* A card opens its page wherever it is tapped: its main button (.rm-b-open) stretches over the whole card,
    and what else it holds (the section photos, Copy, the stars) sits above that. */
-.rm-b-card { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 10px; border-radius: 20px; background: #fff; box-shadow: var(--c-shadow); -webkit-user-select: none; user-select: none; transition: transform 220ms var(--rm-ease), box-shadow 220ms ease; }
+.rm-b-card { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding: 12px 12px 13px; border-radius: 20px; background: #fff; box-shadow: var(--c-shadow); -webkit-user-select: none; user-select: none; transition: transform 220ms var(--rm-ease), box-shadow 220ms ease; }
 .rm-b-card[data-hint] { transform: translateY(-3px); box-shadow: 0 0 0 1.5px rgba(0,85,212,.22), 0 2px 4px rgba(15,23,42,.04), 0 24px 36px -24px rgba(15,23,42,.4); transition: transform 520ms var(--c-spring), box-shadow 300ms ease; }
 .rm-b-card:has(.rm-b-open:active) { transform: scale(.98); transition-duration: 120ms; }
 .rm-b-head { align-self: stretch; display: flex; align-items: center; gap: 9px; min-width: 0; }
@@ -176,7 +177,7 @@ export const RAMYUN_CSS = `
 }
 
 /* Menu: across the top, a photo into each section and the button to the whole menu. */
-.rm-b-card-menu { grid-column: 1 / -1; gap: 10px; padding: 12px; border-radius: 24px; }
+.rm-b-card-menu { grid-column: 1 / -1; gap: 12px; padding: 14px; border-radius: 24px; }
 .rm-b-card-menu .rm-b-label { font-size: 18px; }
 .rm-b-meta { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--c-muted); white-space: nowrap; }
 .rm-b-tiles { align-self: stretch; list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
@@ -188,13 +189,13 @@ export const RAMYUN_CSS = `
 .rm-b-tiles .rm-b-tile:focus-visible { outline: none; }
 .rm-b-tile:focus-visible .rm-b-tile-ph { outline: 2.5px solid var(--c-blue); outline-offset: 2px; }
 .rm-b-tile-label { font-size: 12.5px; font-weight: 700; line-height: 1.2; color: var(--c-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rm-b-cta { align-self: stretch; margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 14px; background: var(--c-blue); color: #fff; font-size: 15px; font-weight: 700; letter-spacing: -.005em; text-align: center; box-shadow: 0 10px 18px -12px rgba(0,85,212,.75); transition: background-color 200ms ease, box-shadow 200ms ease; }
+.rm-b-cta { align-self: stretch; margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 18px; border-radius: 14px; background: var(--c-blue); color: #fff; font-size: 15px; font-weight: 700; letter-spacing: -.005em; text-align: center; box-shadow: 0 10px 18px -12px rgba(0,85,212,.75); transition: background-color 200ms ease, box-shadow 200ms ease; }
 .rm-b-cta:active { background: #0047B3; }
 .rm-b-card-menu[data-hint] .rm-b-cta { animation: rm-b-nudge 1.2s ease-out 2; }
 
 /* The other cards: a quieter button. Only Wi-Fi's (copy the password) is one; elsewhere it's the look of
    one (.rm-b-go), the card's name being the button. */
-.rm-b-act { align-self: stretch; margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 8px; border: 0; border-radius: 11px; background: var(--c-chip); color: var(--c-blue); font-size: 13px; font-weight: 700; white-space: nowrap; transition: background-color 200ms ease, color 200ms ease, transform 160ms var(--rm-ease); }
+.rm-b-act { align-self: stretch; margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 8px; border: 0; border-radius: 11px; background: var(--c-chip); color: var(--c-blue); font-size: 13px; font-weight: 700; white-space: nowrap; transition: background-color 200ms ease, color 200ms ease, transform 160ms var(--rm-ease); }
 .rm-b-copy { position: relative; z-index: 2; cursor: pointer; }
 .rm-b-copy:active { transform: scale(.96); }
 .rm-b-copy[data-done] { background: var(--c-blue); color: #fff; }
@@ -205,22 +206,41 @@ export const RAMYUN_CSS = `
 
 /* Feedback: the stars (a tap opens the form with them picked). */
 .rm-b-stars { position: relative; z-index: 2; align-self: stretch; max-width: 180px; margin: auto 0 0 -4px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.rm-b-star { height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: #CBD5E1; cursor: pointer; transition: color 160ms ease, transform 160ms var(--rm-ease); }
+.rm-b-star { height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: #CBD5E1; cursor: pointer; transition: color 160ms ease, transform 160ms var(--rm-ease); }
 .rm-b-star[data-on] { color: var(--c-blue); }
 .rm-b-star[data-on] .rm-ic { animation: rm-p-star 460ms var(--c-spring) backwards; animation-delay: calc(var(--n) * 40ms); }
 .rm-b-star:active { transform: scale(.88); }
 /* A card alone on the last row takes the whole row: its name on the left, its action on the right. */
-.rm-b-card[data-wide] { grid-column: span 2; }
+.rm-b-card[data-wide] { grid-column: span 2; flex-direction: row; align-items: center; gap: 12px; }
+.rm-b-card[data-wide] .rm-b-head { flex: 1; align-self: center; }
+.rm-b-card[data-wide] .rm-b-act { flex: none; align-self: center; margin: 0; padding: 0 16px; }
+.rm-b-card[data-wide] .rm-b-stars { flex: none; width: 180px; margin: 0 -4px 0 0; }
 
 /* At the foot of the screen, however tall it is (its auto margin takes the room left over), with Grabbit's
    own blue wordmark. */
-.rm-c-powered { display: flex; align-items: center; justify-content: center; gap: 6px; margin: auto 0 0; padding-top: 6px; font-size: 11.5px; font-weight: 500; color: var(--c-faint); }
+.rm-c-powered { display: flex; align-items: center; justify-content: center; gap: 6px; margin: auto 0 0; padding-top: 12px; font-size: 11.5px; font-weight: 500; color: var(--c-faint); }
 .rm-c-powered img { display: block; flex: none; height: 18px; width: auto; }
 
-/* Four sections fit across a phone: the fifth is a scroll away, in the menu. */
-.rm-b-tiles > li:nth-child(n+5) { display: none; }
+/* The round buttons under the cards, the cafe's ways to be reached: each a white circle with its icon (a
+   brand's own mark in its colours), its name under it. The map's and the booking's circles grow into their
+   pages, like a card. */
+.rm-x { display: flex; justify-content: center; gap: 2px; margin: 16px 0 0; padding: 0; list-style: none; }
+.rm-x > li { flex: 0 1 74px; min-width: 0; display: flex; }
+.rm-x-btn { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 0 4px; border: 0; border-radius: 16px; background: none; color: var(--c-ink); font: inherit; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+.rm-x-ic { flex: none; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--c-blue); box-shadow: var(--c-shadow); transition: transform 220ms var(--rm-ease), background-color 200ms ease, color 200ms ease; }
+.rm-x-btn[data-brand] .rm-x-ic > svg { width: 24px; height: 24px; }
+.rm-x-label { max-width: 100%; font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--c-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-x-btn:active .rm-x-ic { transform: scale(.92); transition-duration: 120ms; }
+.rm-x-btn:focus-visible { outline: none; }
+.rm-x-btn:focus-visible .rm-x-ic { outline: 2.5px solid var(--c-blue); outline-offset: 3px; }
+
+@media (max-width: 859px) {
+  /* Four sections fit across a phone: the fifth is a scroll away, in the menu. */
+  .rm-b-tiles > li:nth-child(n+5) { display: none; }
+}
 /* Short phones: tighter, so the whole bento still fits on one screen. */
-@media (max-height: 700px) {
+@media (max-width: 859px) and (max-height: 700px) {
+  .rm-c { --cover-h: min(40vw, 200px, max(88px, 100vh - 580px)); }
   .rm-b { --hw: 66px; padding-top: 6px; }
   .rm-hs-say { bottom: 8px; }
   .rm-hs-bubble { padding: 7px 11px 8px; font-size: 13.5px; }
@@ -234,26 +254,23 @@ export const RAMYUN_CSS = `
   .rm-b-act { height: 32px; border-radius: 10px; }
   .rm-b-star { height: 30px; }
   .rm-c-powered { padding-top: 10px; }
+  .rm-x { margin-top: 10px; }
+  .rm-x-btn { gap: 4px; }
+  .rm-x-ic { width: 44px; height: 44px; }
+  .rm-x-label { font-size: 11.5px; }
 }
-/* Outlet pages in Safari: the toolbar floats over the bottom ~95px, so the whole bento has to fit above it on one screen. */
-@media (max-height: 900px) {
-  .gb-edges .rm-c-cover { height: calc(min(100vw, 480px) * .5); object-fit: cover; object-position: center 40%; }
-  .gb-edges .rm-b { --hw: 66px; padding-top: 6px; }
-  .gb-edges .rm-hs { margin-top: max(0px, calc(min(100vw, 480px) * .5 - 98px)); }
-  .gb-edges .rm-hs-say { bottom: 8px; }
-  .gb-edges .rm-hs-bubble { padding: 7px 11px 8px; font-size: 13.5px; }
-  .gb-edges .rm-hs-hi { font-size: 11px; }
-  .gb-edges .rm-b-card { gap: 5px; padding: 8px 10px 9px; }
-  .gb-edges .rm-b-card-menu { gap: 8px; padding: 10px 12px; }
-  .gb-edges .rm-b-chip { width: 28px; height: 28px; border-radius: 9px; }
-  .gb-edges .rm-b-tile { gap: 4px; }
-  .gb-edges .rm-b-tile-ph { aspect-ratio: 1.25; }
-  .gb-edges .rm-b-cta { height: 40px; }
-  .gb-edges .rm-b-act { height: 30px; }
-  .gb-edges .rm-b-star { height: 26px; }
-  .gb-edges .rm-c-powered { padding-top: 6px; }
+/* Tall phones: a bigger host, and more room around the cards. Not under a cover, whose photo takes that room. */
+@media (max-width: 859px) and (min-height: 820px) {
+  .rm-c:not([data-cover]) .rm-b { --hw: 94px; }
+  .rm-c:not([data-cover]) .rm-hs-say { bottom: 16px; }
+  .rm-c:not([data-cover]) .rm-hs-bubble { font-size: 15.5px; padding: 9px 15px 10px; }
+  .rm-c:not([data-cover]) .rm-hs-hi { font-size: 12px; }
+  .rm-c:not([data-cover]) .rm-b-grid { gap: 12px; }
+  .rm-c:not([data-cover]) .rm-b-card { gap: 10px; padding: 14px 14px 15px; }
+  .rm-c:not([data-cover]) .rm-b-card-menu { gap: 14px; padding: 16px; }
+  .rm-c:not([data-cover]) .rm-b-cta { height: 50px; }
+  .rm-c:not([data-cover]) .rm-b-act { height: 38px; }
 }
-/* Tall phones: a bigger host, and more room around the cards. */
 @media (max-width: 374px) {
   .rm-b-act { font-size: 12.5px; gap: 5px; }
   .rm-b-meta { font-size: 12px; }
@@ -324,14 +341,142 @@ export const RAMYUN_CSS = `
 .rm-p-main > .rm-p-actions { margin-top: 22px; }
 
 /* Games: the games themselves, under the bunny. */
-/* Games: the bunny says its bit, then folds away so the board gets the screen. */
-.rm-p[data-place="games"] .rm-p-hero { overflow: hidden; animation: rm-p-fold 500ms var(--rm-ease) 3.5s forwards; }
-@keyframes rm-p-fold { from { max-height: 320px; } to { max-height: 0; padding-block: 0; opacity: 0; visibility: hidden; } }
 .rm-p-games { margin-top: 20px; }
 .rm-p-loading { height: 360px; border-radius: 22px; background: linear-gradient(100deg, var(--c-mist) 30%, #FBFCFE 50%, var(--c-mist) 70%) 0 0 / 300% 100%; animation: rm-p-shimmer 1.4s linear infinite; }
 
+/* A heading inside a place's page, for its second part. */
+.rm-p-sub { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; color: var(--c-ink); text-align: center; }
+
+/* Rewards: the guest's coins, what they're worth and how they're earned, then their stamp card. */
+.rm-p-coins { padding: 22px 20px 18px; text-align: center; }
+.rm-p-coins-n { margin: 0; font-size: 15px; font-weight: 600; color: var(--c-muted); }
+.rm-p-coins-n b { display: block; margin-bottom: 4px; font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -.03em; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+.rm-p-coins-worth { margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--c-blue); }
+.rm-p-facts { display: grid; gap: 9px; margin: 16px 0 0; padding: 14px 0 0; border-top: 1.5px dashed var(--c-line); list-style: none; text-align: left; }
+.rm-p-facts li { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--c-text); }
+.rm-p-facts .rm-ic { flex: none; color: var(--c-blue); }
+.rm-p-stamps { margin-top: 16px; border-radius: 20px; box-shadow: var(--c-shadow); }
+.rm-p-skel { height: 172px; box-shadow: none; background: linear-gradient(100deg, var(--c-mist) 30%, #FBFCFE 50%, var(--c-mist) 70%) 0 0 / 300% 100%; animation: rm-p-shimmer 1.4s linear infinite; }
+
+/* Offers & refer a friend: the live offers, then the friend's part. */
+.rm-p-offers { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+.rm-p-offer { margin: 0; display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.rm-p-offer-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--c-chip); color: var(--c-blue); }
+.rm-p-offer-text { min-width: 0; display: grid; gap: 3px; }
+.rm-p-offer-text b { font-size: 16px; font-weight: 700; line-height: 1.25; color: var(--c-ink); }
+.rm-p-offer-text small { font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--c-muted); }
+.rm-p-refer { margin-top: 28px; padding-top: 24px; border-top: 1.5px dashed var(--c-line); }
+
+/* Book a table: ahead or on the waitlist, then who, when and how many. */
+.rm-p-seg { display: flex; gap: 4px; max-width: 380px; margin: 18px auto 0; padding: 4px; border-radius: 15px; background: var(--c-chip); }
+.rm-p-seg button { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 10px; border: 0; border-radius: 11px; background: none; color: var(--c-muted); font-size: 13.5px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color 200ms ease, color 200ms ease, box-shadow 200ms ease; }
+.rm-p-seg button[aria-pressed="true"] { background: #fff; color: var(--c-ink); box-shadow: 0 1px 2px rgba(15,23,42,.08), 0 6px 12px -8px rgba(15,23,42,.3); }
+.rm-p-seg button[aria-pressed="true"] .rm-ic { color: var(--c-blue); }
+.rm-p-book .rm-p-fields { display: grid; gap: 20px; padding: 18px 16px 20px; }
+.rm-p-field { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
+.rm-p-field > legend, .rm-p-field > span { display: block; margin: 0 0 9px; padding: 0; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--c-faint); }
+.rm-p-chips { display: flex; gap: 8px; margin: 0 -16px; padding: 2px 16px 4px; overflow-x: auto; }
+.rm-p-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+.rm-p-chip { flex: none; height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--c-chip); color: var(--c-ink); font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color 180ms ease, color 180ms ease, transform 160ms var(--rm-ease); }
+.rm-p-chip[aria-pressed="true"] { background: var(--c-blue); color: #fff; }
+.rm-p-chip:active { transform: scale(.95); }
+.rm-p-stepper { display: flex; align-items: center; gap: 14px; }
+.rm-p-stepper button { width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--c-chip); color: var(--c-ink); cursor: pointer; transition: transform 160ms var(--rm-ease), opacity 200ms ease; }
+.rm-p-stepper button:disabled { opacity: .35; cursor: default; }
+.rm-p-stepper button:not(:disabled):active { transform: scale(.9); }
+.rm-p-stepper output { min-width: 28px; font-size: 22px; font-weight: 800; text-align: center; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+.rm-p-input { display: block; width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--c-line); border-radius: 14px; background: #fff; color: var(--c-ink); font: inherit; font-size: 16px; outline: none; transition: border-color 160ms ease, box-shadow 160ms ease; }
+.rm-p-input::placeholder { color: var(--c-faint); }
+.rm-p-input:focus { border-color: rgba(0,85,212,.5); box-shadow: 0 0 0 3px rgba(0,85,212,.12); }
+.rm-p-book .rm-p-fine { margin: 0; text-align: left; }
+
+/* Desktop: the welcome's bunny bigger; the bento puts the menu on the left half and the other cards two by
+   two on the right; a place's page puts its bunny on the left. */
+@media (min-width: 860px) {
+  /* A deeper cover; the bento under it takes less of the height (some 580px). */
+  .rm-c { padding: 22px clamp(24px, 5vw, 64px) 0; --cover-top: 22px; --cover-h: min(260px, max(140px, 100vh - 580px)); }
+  .rm-g, .rm-b { width: 100%; max-width: 1120px; margin-left: auto; margin-right: auto; }
+
+  .rm-c-mascot { --g-h: clamp(260px, 44vh, 440px); }
+  .rm-c-bubble { font-size: 16.5px; padding: 13px 22px; border-radius: 20px; }
+
+  .rm-b { --hw: 112px; justify-content: center; padding: 12px 0 28px; }
+  .rm-hs-host { left: 24px; }
+  .rm-hs-say { left: calc(24px + var(--hw) + 6px); bottom: 20px; }
+  .rm-hs-bubble { padding: 11px 18px 12px; border-radius: 20px; font-size: 17px; }
+  .rm-hs-bubble::before { left: -6px; bottom: 15px; width: 12px; height: 12px; }
+  .rm-hs-hi { margin-bottom: 3px; font-size: 13px; }
+  /* The menu takes the left half, as many rows tall as the other cards take two by two on the right
+     (--rows, from RamyunHome); they place themselves. The rows share one height budget, however many,
+     and are all as tall as the tallest. */
+  .rm-b-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(calc(clamp(300px, 34vh, 400px) / var(--rows, 2)), 1fr); gap: 16px; }
+  .rm-b-card { gap: 10px; padding: 18px; border-radius: 24px; }
+  .rm-b-card-menu { grid-column: 1 / span 2; grid-row: 1 / span var(--rows, 2); gap: 16px; padding: 20px; border-radius: 28px; }
+  /* Without the menu, the cards two by two, centred. */
+  .rm-b-grid:not(:has(> .rm-b-card-menu)) { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; max-width: 640px; margin-inline: auto; }
+  .rm-b-chip { width: 36px; height: 36px; border-radius: 12px; }
+  .rm-b-label { font-size: 18px; }
+  .rm-b-card-menu .rm-b-label { font-size: 22px; }
+  .rm-b-meta { font-size: 14px; }
+  /* The section photos take the height the card has: tall frames, five across. */
+  .rm-b-tiles { flex: 1; gap: 12px; }
+  .rm-b-tile { grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
+  .rm-b-tile-ph { aspect-ratio: auto; height: 100%; min-height: 96px; border-radius: 18px; }
+  .rm-b-tile-label { font-size: 14px; }
+  .rm-b-cta { height: 52px; border-radius: 16px; font-size: 16px; }
+  .rm-b-act { height: 40px; border-radius: 12px; font-size: 14px; }
+  .rm-b-stars { max-width: 220px; }
+  .rm-b-star { height: 40px; }
+  .rm-c-powered { padding-top: 18px; font-size: 12.5px; }
+  .rm-c-powered img { height: 21px; }
+  .rm-x { gap: 10px; margin-top: 22px; }
+  .rm-x > li { flex-basis: 84px; }
+  .rm-x-ic { width: 56px; height: 56px; }
+  .rm-x-label { font-size: 13px; }
+
+  .rm-p { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.3fr); grid-template-rows: auto 1fr; column-gap: clamp(32px, 5vw, 88px); align-items: start; padding: 0 max(clamp(24px, 5vw, 64px), (100% - 1120px) / 2) 64px; }
+  .rm-p-bar { grid-column: 1 / -1; height: 80px; padding: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; position: relative; }
+  .rm-p-hero { position: sticky; top: 24px; padding: 12px 0 0; }
+  .rm-p-stage { --w: clamp(210px, 21vw, 290px); }
+  .rm-p-say .rm-c-bubble { font-size: 16.5px; }
+  .rm-p-main { max-width: 560px; padding: 64px 0 0; }
+  .rm-p-title, .rm-p-lead { text-align: left; }
+  .rm-p-title { font-size: clamp(36px, 3.4vw, 46px); }
+  .rm-p-lead { margin-left: 0; font-size: 16.5px; }
+  .rm-p-hours { justify-content: flex-start; }
+  .rm-p-sub { text-align: left; }
+  .rm-p-seg { margin-left: 0; }
+  .rm-p-steps { padding: 0; }
+  .rm-p-route { width: 180px; }
+}
+/* Between the phone and the wide layouts the menu is only half the width: four photos, in a steadier shape. */
+@media (min-width: 860px) and (max-width: 1099px) {
+  .rm-b-tiles { flex: none; margin-block: auto; }
+  .rm-b-tiles > li:nth-child(n+5) { display: none; }
+  .rm-b-tile-ph { height: auto; aspect-ratio: 2 / 3; }
+}
 /* Big screens: a wider bento, and everything in it a size up. */
+@media (min-width: 1600px) and (min-height: 940px) {
+  .rm-g, .rm-b { max-width: 1320px; }
+  .rm-b { --hw: 132px; }
+  .rm-hs-bubble { font-size: 18px; }
+  .rm-hs-hi { font-size: 13.5px; }
+  .rm-b-card { padding: 22px; gap: 12px; border-radius: 26px; }
+  .rm-b-card-menu { padding: 22px; gap: 18px; border-radius: 30px; }
+  .rm-b-chip { width: 40px; height: 40px; border-radius: 13px; }
+  .rm-b-label { font-size: 19px; }
+  .rm-b-card-menu .rm-b-label { font-size: 24px; }
+  .rm-b-meta { font-size: 14.5px; }
+  .rm-b-tile-label { font-size: 15px; }
+  .rm-b-cta { height: 56px; font-size: 17px; }
+  .rm-b-act { height: 44px; font-size: 15px; }
+  .rm-b-star { height: 44px; }
+}
 /* Wide enough for the menu to take more than half: it leads, and its photos keep a better shape. */
+@media (min-width: 1100px) {
+  .rm-b-grid { grid-template-columns: minmax(0, 2.8fr) repeat(2, minmax(0, 1fr)); }
+  .rm-b-card-menu { grid-column: 1; }
+}
 @media (hover: hover) and (pointer: fine) {
   .rm-b-card:hover { transform: translateY(-3px); box-shadow: 0 0 0 1px rgba(15,23,42,.06), 0 2px 4px rgba(15,23,42,.04), 0 24px 36px -24px rgba(15,23,42,.4); }
   .rm-b-card:hover:has(.rm-b-open:active) { transform: translateY(-1px) scale(.98); }
@@ -339,6 +484,8 @@ export const RAMYUN_CSS = `
   .rm-b-card:hover .rm-b-chip:not([data-brand]) { background: var(--c-blue); color: #fff; }
   .rm-b-card:hover .rm-b-go { background: var(--c-blue); color: #fff; }
   .rm-b-card:hover .rm-b-go .rm-ic { transform: translateX(3px); }
+  .rm-x-btn:hover .rm-x-ic { transform: translateY(-2px); }
+  .rm-x-btn:not([data-brand]):hover .rm-x-ic { background: var(--c-blue); color: #fff; }
   /* Over a section photo, the photo answers, not the button to the whole menu. */
   .rm-b-card-menu:hover:not(:has(.rm-b-tile:hover)) .rm-b-cta { background: #004BC0; box-shadow: 0 14px 22px -12px rgba(0,85,212,.85); }
   .rm-b-card-menu:hover:not(:has(.rm-b-tile:hover)) .rm-b-cta .rm-ic { transform: translateX(3px); }
@@ -352,23 +499,14 @@ export const RAMYUN_CSS = `
   .rm-p-star:hover { transform: scale(1.08); }
 }
 
-/* The greeting, first moments only (GREET_MS in RamyunHome), quick: the bunny pops up and the page gathers
-   round it and its hi comes up. */
+/* The welcome's backdrop fades up with the page (its bunny pops up by itself, .rm-c-mascot, once it's in). */
 .rm-intro .rm-c-bg { animation: rm-fade 300ms ease backwards; }
-.rm-intro .rm-c-head { animation: rm-c-rise 360ms var(--rm-ease) 40ms backwards; }
-.rm-intro .rm-c-mascot { animation: rm-c-enter 480ms cubic-bezier(.34,1.36,.5,1) backwards; }
-.rm-intro .rm-c-floor { animation: rm-c-floor 420ms var(--rm-ease) 40ms backwards; }
-.rm-intro .rm-c-say { animation: rm-c-pop 300ms var(--c-spring) 160ms backwards; }
-.rm-intro .rm-g-copy { animation: rm-c-rise 380ms var(--rm-ease) 80ms backwards; }
 /* Into the bento without view transitions: the cards rise in one after another. */
 .rm-b-enter .rm-hs { animation: rm-c-rise 320ms var(--rm-ease) backwards; }
 .rm-b-enter .rm-b-card { animation: rm-b-card-in 420ms var(--c-glide) backwards; animation-delay: calc(40ms + var(--i) * 50ms); }
+.rm-b-enter .rm-x { animation: rm-c-rise 380ms var(--rm-ease) 300ms backwards; }
 
 @keyframes rm-c-rise { from { opacity: 0; transform: translateY(16px); } }
-@keyframes rm-c-pop { from { opacity: 0; transform: translateY(8px) scale(.6); } }
-@keyframes rm-c-enter { from { opacity: 0; transform: translateY(12%) scale(.72); } }
-@keyframes rm-c-floor { from { opacity: 0; transform: scale(.4); } }
-@keyframes rm-c-beacon { 0% { box-shadow: 0 0 0 0 rgba(0,85,212,.45); } 70%, 100% { box-shadow: 0 0 0 7px rgba(0,85,212,0); } }
 @keyframes rm-c-ch { from { opacity: 0; transform: translateY(.35em) scale(.5); } }
 @keyframes rm-b-card-in { from { opacity: 0; transform: translateY(22px) scale(.95); } }
 @keyframes rm-b-nudge { from { box-shadow: 0 10px 18px -12px rgba(0,85,212,.75), 0 0 0 0 rgba(0,85,212,.4); } to { box-shadow: 0 10px 18px -12px rgba(0,85,212,.75), 0 0 0 10px rgba(0,85,212,0); } }
@@ -559,7 +697,6 @@ html[data-rm-vt^="swap"] .rm-sheet-scroll { view-transition-name: rm-sheet-conte
    card. RamyunHome puts the circle's centre on the bunny (--rm-iris-x, --rm-iris-y) and its full size at
    the screen's farthest corner (--rm-iris-r) as it starts. */
 html[data-rm-vt="greet"] :is(.rm-g .rm-c-mascot, .rm-hs-host) { view-transition-name: rm-host; }
-html[data-rm-vt="greet"] .rm-c-head { view-transition-name: rm-head; }
 html[data-rm-vt="greet"]::view-transition-group(root) { animation-duration: 640ms; }
 html[data-rm-vt="greet"]::view-transition-old(root) { transform-origin: var(--rm-iris-x, 50%) var(--rm-iris-y, 50%); animation: 640ms cubic-bezier(.35,0,.15,1) both rm-vt-iris-under; mix-blend-mode: normal; }
 html[data-rm-vt="greet"]::view-transition-new(root) { animation: 640ms cubic-bezier(.35,0,.15,1) both rm-vt-iris; mix-blend-mode: normal; }
@@ -634,6 +771,38 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
 @keyframes rm-vt-swap-in { from { opacity: 0; transform: translateY(10px); } }
 @keyframes rm-vt-modal-in { from { opacity: 0; transform: translateY(28px) scale(.96); } }
 @keyframes rm-vt-modal-out { to { opacity: 0; transform: translateY(18px) scale(.97); } }
+/* ── Wider screens ───────────────────────────────────────── */
+@media (min-width: 640px) {
+  .rm-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 860px) {
+  .rm-banner-wrap, .rm-bar-row, .rm-tabs-rail, .rm-heat-wrap, .rm-sections, .rm-menu-foot { max-width: 1120px; margin-left: auto; margin-right: auto; }
+  .rm-banner-wrap { padding: 18px 24px 0; }
+  .rm-banner { min-height: 204px; border-radius: 22px; padding: 20px 26px 24px; }
+  .rm-banner-title { font-size: 34px; }
+  .rm-banner-bunny { right: 30px; width: 124px; }
+  .rm-banner-foot { padding-right: 130px; }
+  .rm-heat-wrap { padding: 18px 24px 0; }
+  .rm-heat-box { padding: 18px 20px; border-radius: 20px; }
+  .rm-heat-combo { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .rm-bar-row { height: 64px; padding: 0 20px; }
+  .rm-tabs-rail { padding: 0 20px; }
+  .rm-sections { padding: 26px 24px 0; gap: 34px; }
+  .rm-sec-head h2 { font-size: 23px; }
+  .rm-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+  .rm-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+  .rm-menu-foot { margin-top: 56px; }
+
+  .rm-layer { align-items: center; padding: 24px; }
+  .rm-sheet { max-width: 460px; max-height: calc(100dvh - 48px); border-radius: 22px; }
+  .rm-sheet-in { animation-name: rm-modal-in; animation-duration: 320ms; }
+  .rm-sheet-scroll { padding-bottom: 24px; }
+  html[data-rm-vt="sheet-open"]::view-transition-new(rm-sheet) { animation: 360ms cubic-bezier(.22,1,.36,1) both rm-vt-modal-in; }
+  html[data-rm-vt="sheet-close"]::view-transition-old(rm-sheet) { animation: 220ms ease-in both rm-vt-modal-out; }
+}
+@media (min-width: 1100px) {
+  .rm-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
 @media (hover: hover) and (pointer: fine) {
   .rm-card:hover, .rm-row:hover { box-shadow: 0 14px 28px -18px rgba(15,23,42,.4); }
   .rm-card:hover .rm-card-ph > img[data-ready] { transform: scale(1.045); }
@@ -644,6 +813,227 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
   .rm-heat-card:hover { border-color: rgba(0,85,212,.35); background: #fff; }
   .rm-heat-pill:not([aria-selected="true"]):hover, .rm-heat-filter-btn:not([aria-pressed="true"]):hover, .rm-veg:not([aria-pressed="true"]):hover { border-color: var(--rm-faint); }
   .rm-pair-row:hover { border-color: rgba(0,85,212,.35); }
+}
+/* ── The studio look (RamyunHome look="studio": The Hims Cafe) ── */
+/* After the DOPEY layout, in Grabbit's colours: warm paper with a faint dot grid; the menu a dark hero card
+   the bunny peeks over; then sections under bold capital titles, two big tiles first (a 3D icon, a round
+   arrow, the name in capitals and a grey line) and then rows (an icon on a paper square, the name and its
+   grey line, a square arrow). Clash Display in capitals for names, Satoshi for the rest. No bar along the
+   bottom. */
+.rm-c[data-look="studio"] {
+  --s-paper: #F3F1EC; --s-ink: #121418; --s-hero: #000; --s-grey: #8A8F98; --s-card: #fff;
+  --s-shadow: 0 0 0 1px rgba(18,20,24,.04), 0 1px 2px rgba(18,20,24,.04), 0 12px 26px -20px rgba(18,20,24,.42);
+  --s-display: var(--font-clash), var(--font-ui), system-ui, sans-serif;
+  --cover-h: min(44vw, 178px);
+}
+.rm-c[data-look="studio"] .rm-b { --hw: 56px; padding-top: 2px; }
+.rm-s-plain-head { padding: 4px 4px 6px; }
+.rm-s-plain-name { margin: 0; font-family: var(--s-display); font-size: 22px; font-weight: 700; line-height: 1.05; letter-spacing: -.015em; color: var(--s-ink); }
+.rm-s-plain-sub { margin: 3px 0 0; font-size: 12.5px; font-weight: 500; line-height: 1.3; color: var(--s-grey); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-b { --hw: 66px; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs { margin-top: 2px; height: calc(var(--hw) * 234 / 240); }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-host { left: 8px; bottom: -1px; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-say { left: calc(8px + var(--hw) + 18px); right: 4px; bottom: 11px; z-index: 2; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-bubble { padding: 0 22px 2px 2px; border-radius: 0; background: none; box-shadow: none; font-family: var(--font-caveat), var(--font-ui), cursive; font-size: 22px; font-weight: 700; line-height: .96; letter-spacing: .005em; color: var(--c-blue); rotate: -1.8deg; transform-origin: 0% 70%; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-bubble::before { display: none; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-voice { position: absolute; left: -17px; bottom: 5px; width: 14px; height: 22px; color: rgba(0,85,212,.68); pointer-events: none; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-hi { margin-bottom: 1px; font-size: 14.5px; font-weight: 500; letter-spacing: .01em; color: rgba(15,42,102,.68); }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-when { color: rgba(15,42,102,.58); font-weight: 500; }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-when::before { margin: 0 4px; color: rgba(15,42,102,.36); }
+.rm-c[data-look="studio"]:not([data-cover]) .rm-hs-arrow { position: absolute; right: 0; bottom: -9px; width: 19px; height: 19px; color: var(--c-blue); pointer-events: none; }
+.rm-c[data-look="studio"] .rm-c-bg { background: var(--s-paper); }
+/* The cover stays put at the top of the screen, and the page slides up over it: the cards ride on a sheet of
+   the same warm paper, whose top edge fades in the way the photo's foot fades out. It runs from just above
+   the menu to the foot of the page, which clips it. */
+.rm-c[data-look="studio"][data-cover] .rm-c-cover { position: fixed; }
+.rm-c[data-look="studio"][data-cover] .rm-s-grid { position: relative; }
+.rm-c[data-look="studio"][data-cover] .rm-s-grid::before { content: ''; position: absolute; z-index: -1; top: -56px; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw); pointer-events: none; background: var(--s-paper); -webkit-mask-image: linear-gradient(180deg, transparent, #000 56px); mask-image: linear-gradient(180deg, transparent, #000 56px); }
+@supports (overflow: clip) {
+  .rm-c[data-look="studio"][data-cover] { overflow-y: clip; }
+  .rm-c[data-look="studio"][data-cover] .rm-s-grid::before { bottom: -100vh; }
+}
+.rm-c[data-look="studio"] .rm-b-card { border-radius: 20px; background: var(--s-card); box-shadow: var(--s-shadow); }
+.rm-c[data-look="studio"] .rm-b-card[data-hint] { box-shadow: 0 0 0 1.5px rgba(0,85,212,.32), 0 22px 34px -24px rgba(18,20,24,.45); }
+.rm-s-grid { display: grid; gap: 4px; }
+.rm-s-side { display: grid; gap: 2px; }
+.rm-s-sec { display: grid; gap: 6px; }
+.rm-s-title { display: flex; align-items: center; gap: 10px; margin: 9px 4px 0; font-family: var(--s-display); font-size: 11.5px; font-weight: 600; line-height: 1; letter-spacing: .09em; text-transform: uppercase; color: var(--s-ink); }
+.rm-s-title::after { content: ''; flex: 1; height: 1px; background: rgba(18,20,24,.1); }
+
+/* The studio showcase card: the entire card is a full-bleed auto-carousel photo frame (zero white bands),
+   with frosted pills, bold lower headlines, overlaid progress dots, and an elevated Explore menu dock button
+   carrying the dish/price pill right after the label. */
+.rm-c[data-look="studio"] .rm-s-hero { position: relative; display: block; padding: 0; border-radius: 20px; background: #1B1E24; box-shadow: 0 14px 28px -20px rgba(18,20,24,.48), 0 0 0 1px rgba(18,20,24,.06); overflow: hidden; }
+.rm-sc-arrows { position: absolute; top: 12px; right: 12px; z-index: 4; display: none; align-items: center; gap: 6px; }
+.rm-sc-arrow { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.88); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--s-ink); display: grid; place-items: center; padding: 0; cursor: pointer; box-shadow: 0 4px 12px -4px rgba(12,14,18,.28); transition: background-color 160ms ease, transform 140ms var(--rm-ease); }
+.rm-sc-arrow:active { transform: scale(.92); }
+
+.rm-sc-track { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; gap: 0; list-style: none; margin: 0; padding: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 0; scrollbar-width: none; }
+.rm-sc-track::-webkit-scrollbar { display: none; }
+.rm-sc-item { min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.rm-sc-slide { position: relative; z-index: 2; display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: #1B1E24; overflow: hidden; text-align: left; cursor: pointer; }
+.rm-sc-slide:focus-visible { outline: 2.5px solid #fff; outline-offset: -3px; }
+.rm-sc-media { position: relative; display: block; width: 100%; height: 184px; overflow: hidden; background: #1B1E24; }
+.rm-sc-ph { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rm-sc-media > img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 460ms var(--rm-ease); }
+.rm-sc-ph > img[data-ready] { transition: opacity 320ms ease, transform 460ms var(--rm-ease); }
+.rm-sc-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(10,12,16,.08) 0%, rgba(10,12,16,0) 30%, rgba(10,12,16,.36) 56%, rgba(10,12,16,.9) 100%); }
+.rm-sc-tag { position: absolute; top: 10px; left: 10px; z-index: 1; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.92); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: var(--s-ink); font-size: 9.5px; font-weight: 700; line-height: 1.1; letter-spacing: .05em; text-transform: uppercase; box-shadow: 0 4px 12px -4px rgba(12,14,18,.3); }
+.rm-sc-tag-offer { background: var(--c-blue); color: #fff; }
+.rm-sc-copy { position: absolute; left: 12px; right: 12px; bottom: 68px; z-index: 1; display: grid; gap: 2px; }
+.rm-sc-headline { font-family: var(--s-display); font-size: 17px; font-weight: 700; line-height: 1.08; letter-spacing: -.01em; word-spacing: .1em; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.5); text-wrap: balance; }
+.rm-sc-sub { font-size: 11.5px; font-weight: 500; line-height: 1.25; color: rgba(255,255,255,.88); text-shadow: 0 1px 6px rgba(0,0,0,.4); }
+
+.rm-sc-dock { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 3; display: grid; justify-items: center; gap: 6px; pointer-events: none; }
+.rm-sc-dots { display: flex; align-items: center; justify-content: center; gap: 5px; pointer-events: auto; }
+.rm-sc-dot { width: 5px; height: 5px; padding: 0; border: 0; border-radius: 999px; background: rgba(255,255,255,.42); cursor: pointer; transition: width 240ms var(--rm-ease), background-color 200ms ease; }
+.rm-sc-dot[data-on] { width: 18px; background: #fff; }
+
+.rm-c[data-look="studio"] .rm-s-cta { position: relative; pointer-events: auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: auto; max-width: 100%; height: 40px; margin: 0; padding: 0 5px 0 12px; border: 1px solid rgba(255,255,255,.24); border-radius: 999px; background: linear-gradient(135deg, rgba(22,104,242,.95) 0%, rgba(0,72,186,.95) 100%); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: #fff; box-shadow: 0 8px 18px -8px rgba(0,48,140,.65), inset 0 1px 0 rgba(255,255,255,.26); transition: transform 180ms var(--rm-ease), box-shadow 200ms ease, filter 200ms ease; }
+.rm-c[data-look="studio"] .rm-s-cta:active { transform: scale(.97); }
+.rm-s-cta-ic { flex: none; display: inline-flex; align-items: center; color: rgba(255,255,255,.9); }
+.rm-s-cta-main { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rm-s-cta-label { font-size: 13px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+.rm-s-cta-pill { padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.16); color: rgba(255,255,255,.95); font-size: 10.5px; font-weight: 600; line-height: 1.15; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-s-cta-go { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--c-blue); box-shadow: 0 3px 8px -3px rgba(0,0,0,.25); transition: transform 220ms var(--rm-ease); }
+.rm-s-cta:active .rm-s-cta-go { transform: translateX(2px); }
+@media (max-width: 379px) {
+  .rm-c[data-look="studio"] .rm-s-cta { height: 38px; padding: 0 4px 0 11px; gap: 6px; }
+  .rm-s-cta-label { font-size: 12.5px; }
+  .rm-s-cta-pill { font-size: 10px; padding: 2px 6px; }
+  .rm-s-cta-go { width: 28px; height: 28px; }
+}
+
+/* Two big tiles, side by side (one alone takes the row): its icon up in the corner, a round arrow opposite. */
+.rm-s-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rm-s-tiles > :only-child { grid-column: 1 / -1; }
+.rm-c[data-look="studio"] .rm-s-tile { justify-content: flex-end; gap: 2px; min-height: 92px; padding: 9px 11px 10px; }
+.rm-s-tile .rm-s-ic { position: absolute; left: 6px; top: 4px; width: 40px; height: 40px; color: var(--s-ink); }
+.rm-s-go { position: absolute; right: 9px; top: 9px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--s-paper); color: var(--s-ink); transition: background-color 200ms ease, color 200ms ease, transform 220ms var(--rm-ease); }
+.rm-b-card[data-hint] :is(.rm-s-go, .rm-s-sq) { background: var(--c-blue); color: #fff; }
+.rm-s-name { margin: 0; min-width: 0; font-family: var(--s-display); font-size: 13px; font-weight: 600; line-height: 1.05; letter-spacing: .03em; text-transform: uppercase; color: var(--s-ink); }
+/* (A button doesn't take its parent's capitals by itself.) */
+.rm-s-name .rm-b-open { text-transform: inherit; }
+.rm-s-tile .rm-s-name { font-size: 13.5px; letter-spacing: .02em; }
+.rm-s-sub { margin: 0; min-width: 0; font-size: 11px; font-weight: 500; line-height: 1.25; color: var(--s-grey); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Rows: an icon on a square of paper, the name and its grey line, a square arrow. */
+.rm-s-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rm-s-rows-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rm-c[data-look="studio"] .rm-s-row { flex-direction: row; align-items: center; gap: 9px; min-height: 50px; padding: 7px 9px; border-radius: 16px; }
+.rm-s-rows-pair .rm-s-row { gap: 8px; min-height: 46px; padding: 6px 8px; }
+.rm-s-rows-pair .rm-s-row .rm-s-ic { width: 32px; height: 32px; border-radius: 10px; }
+.rm-s-rows-pair .rm-s-row .rm-s-ic[data-brand] > svg { width: 18px; height: 18px; }
+.rm-s-rows-pair .rm-s-name { font-size: 11.5px; }
+.rm-s-rows-pair .rm-s-sub { font-size: 10.5px; }
+.rm-s-rows-pair .rm-s-sq { width: 26px; height: 26px; border-radius: 8px; }
+.rm-s-row .rm-s-ic { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--s-paper); color: var(--s-ink); }
+.rm-s-row .rm-s-ic[data-brand] > svg { width: 20px; height: 20px; }
+.rm-s-row .rm-s-ic > .rm-p3 { width: 80%; height: 80%; }
+.rm-s-txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.rm-s-sq { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--s-ink); color: #fff; transition: background-color 200ms ease, transform 220ms var(--rm-ease); }
+.rm-s-txt .rm-b-stars { width: 138px; max-width: none; margin: 0 0 -4px -4px; }
+.rm-s-txt .rm-b-star { height: 24px; color: #D6D3CB; }
+.rm-s-txt .rm-b-star[data-on] { color: var(--c-blue); }
+.rm-c[data-look="studio"] .rm-s-copy { flex: none; align-self: center; margin: 0; height: 34px; padding: 0 11px; border-radius: 10px; }
+
+.rm-c[data-look="studio"] .rm-x { margin-top: 10px; gap: 16px; }
+.rm-c[data-look="studio"] .rm-x-ic { width: 40px; height: 40px; background: var(--s-card); color: var(--s-ink); box-shadow: var(--s-shadow); }
+.rm-c[data-look="studio"] .rm-x-label { font-size: 11px; color: var(--s-grey); }
+
+/* Naked Bowl–inspired full-bleed dark cafe footer flush to the edges and bottom of the screen. */
+.rm-c:has(.rm-s-footer) .rm-b { padding-bottom: 12px; }
+.rm-s-footer { margin: 24px -16px 0; width: calc(100% + 32px); background: var(--s-ink); color: #FAF7F2; }
+.rm-s-footer-in { display: block; }
+.rm-s-footer-media { position: relative; width: 100%; aspect-ratio: 16 / 10; background: #1B1E24; overflow: hidden; }
+.rm-s-footer-media > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 22%; }
+.rm-s-footer-content { display: flex; flex-direction: column; }
+.rm-s-footer-body { padding: 24px 20px 8px; }
+.rm-s-footer-title { margin: 0; font-family: var(--s-display); font-size: 26px; font-weight: 700; line-height: 1.06; letter-spacing: -.01em; color: #FAF7F2; }
+.rm-s-footer-addr { margin: 10px 0 0; font-style: normal; font-size: 14px; line-height: 1.5; color: rgba(250,247,242,.78); }
+.rm-s-footer-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1px; margin: 16px 0 0; border-radius: 12px; overflow: hidden; background: rgba(250,247,242,.12); }
+.rm-s-footer-dl > div { background: var(--s-ink); padding: 12px 14px; }
+.rm-s-footer-dl dt { font-size: 11px; font-weight: 500; color: rgba(250,247,242,.56); }
+.rm-s-footer-dl dd { margin: 3px 0 0; font-size: 14px; font-weight: 700; color: #FAF7F2; }
+.rm-s-footer-dl a { color: inherit; text-decoration: none; }
+.rm-s-footer-chips { display: flex; flex-wrap: wrap; gap: 7px; list-style: none; padding: 0; margin: 16px 0 0; }
+.rm-s-footer-chips > li { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(250,247,242,.22); font-size: 12.5px; font-weight: 500; color: rgba(250,247,242,.92); }
+.rm-s-footer-meta { margin: 16px 0 0; font-size: 11.5px; color: rgba(250,247,242,.48); }
+.rm-s-footer-credit { margin: 0; padding: 18px 20px calc(24px + env(safe-area-inset-bottom)); font-size: 12px; color: rgba(250,247,242,.52); }
+
+@media (min-width: 860px) {
+  /* Balanced cover offset so the neon banner shines while everything stays comfortably above the fold. */
+  .rm-c[data-look="studio"] { --cover-h: min(264px, max(156px, 100vh - 630px)); }
+  .rm-c[data-look="studio"] .rm-b { --hw: 84px; padding-top: 12px; }
+  .rm-s-plain-head { padding: 18px 4px 22px; }
+  .rm-s-plain-name { font-size: 34px; }
+  .rm-s-plain-sub { font-size: 14.5px; }
+  .rm-s-footer { margin: 36px calc(50% - 50vw) 0; width: 100vw; }
+  .rm-s-footer-in { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: stretch; max-width: 1200px; margin: 0 auto; }
+  .rm-s-footer-media { aspect-ratio: auto; min-height: 300px; }
+  .rm-s-footer-content { justify-content: space-between; }
+  .rm-s-footer-body { padding: 36px 40px 12px; }
+  .rm-s-footer-title { font-size: 30px; }
+  .rm-s-footer-credit { padding: 14px 40px 32px; }
+  .rm-c[data-look="studio"] .rm-b-card { border-radius: 24px; }
+  .rm-s-sec { gap: 10px; }
+  .rm-s-grid { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); align-items: start; gap: 24px; }
+  .rm-c[data-look="studio"] .rm-s-hero { grid-column: auto; grid-row: auto; position: sticky; top: 20px; padding: 0; border-radius: 30px; }
+  .rm-sc-arrows { display: flex; top: 16px; right: 16px; }
+  .rm-sc-media { height: 452px; }
+  .rm-sc-tag { top: 16px; left: 16px; padding: 5px 11px; font-size: 11px; }
+  .rm-sc-copy { left: 22px; right: 22px; bottom: 92px; gap: 4px; }
+  .rm-sc-headline { font-size: 28px; }
+  .rm-sc-sub { font-size: 14px; }
+  .rm-sc-dock { left: 16px; right: 16px; bottom: 16px; gap: 8px; }
+  .rm-sc-dot { width: 6px; height: 6px; }
+  .rm-sc-dot[data-on] { width: 20px; }
+  .rm-c[data-look="studio"] .rm-s-cta { height: 46px; padding: 0 6px 0 16px; gap: 9px; }
+  .rm-s-cta-main { gap: 8px; }
+  .rm-s-cta-label { font-size: 14.5px; }
+  .rm-s-cta-pill { font-size: 11px; padding: 3px 9px; }
+  .rm-s-cta-go { width: 34px; height: 34px; }
+  .rm-s-side > .rm-s-sec:first-child .rm-s-title { margin-top: 4px; }
+  .rm-s-title { font-size: 16px; margin-top: 18px; }
+  .rm-s-tiles { gap: 10px; }
+  .rm-c[data-look="studio"] .rm-s-tile { min-height: 172px; padding: 16px 16px 17px; gap: 4px; }
+  .rm-s-tile .rm-s-ic { width: 76px; height: 76px; }
+  .rm-s-go { right: 12px; top: 12px; width: 34px; height: 34px; }
+  .rm-s-tile .rm-s-name { font-size: 21px; }
+  .rm-s-rows { gap: 8px; }
+  .rm-s-rows-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .rm-c[data-look="studio"] .rm-s-row { min-height: 74px; padding: 11px 12px; gap: 12px; border-radius: 22px; }
+  .rm-s-rows-pair .rm-s-row { min-height: 68px; padding: 10px; gap: 10px; }
+  .rm-s-rows-pair .rm-s-row .rm-s-ic { width: 42px; height: 42px; border-radius: 13px; }
+  .rm-s-rows-pair .rm-s-row .rm-s-ic[data-brand] > svg { width: 22px; height: 22px; }
+  .rm-s-rows-pair .rm-s-name { font-size: 14px; }
+  .rm-s-rows-pair .rm-s-sub { font-size: 12px; }
+  .rm-s-rows-pair .rm-s-sq { width: 34px; height: 34px; border-radius: 11px; }
+  .rm-s-row .rm-s-ic { width: 50px; height: 50px; border-radius: 16px; }
+  .rm-s-row .rm-s-ic[data-brand] > svg { width: 26px; height: 26px; }
+  .rm-s-sq { width: 44px; height: 44px; border-radius: 14px; }
+  .rm-s-name { font-size: 17px; }
+  .rm-s-sub { font-size: 13.5px; }
+  .rm-c[data-look="studio"] .rm-x { margin-top: 18px; }
+  .rm-c[data-look="studio"] .rm-x-ic { width: 48px; height: 48px; }
+  .rm-c[data-look="studio"] .rm-x-label { font-size: 12px; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-b { --hw: 96px; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs { height: calc(var(--hw) * 234 / 240); }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-host { left: 16px; bottom: -2px; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-say { left: calc(16px + var(--hw) + 24px); bottom: 16px; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-bubble { padding: 0 30px 4px 2px; font-size: 30px; rotate: -1.8deg; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-voice { left: -21px; bottom: 7px; width: 18px; height: 26px; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-hi { margin-bottom: 2px; font-size: 18px; }
+  .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-arrow { right: 0; bottom: -11px; width: 24px; height: 24px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .rm-sc-arrow:hover { background: #fff; transform: scale(1.06); }
+  .rm-c[data-look="studio"] .rm-s-cta:hover { filter: brightness(1.06); box-shadow: 0 16px 30px -10px rgba(0,85,212,.8), 0 0 0 1px rgba(255,255,255,.26), inset 0 1px 0 rgba(255,255,255,.36); }
+  .rm-c[data-look="studio"] .rm-s-cta:hover .rm-s-cta-go { transform: translateX(3px); }
+  .rm-sc-slide:hover .rm-sc-media > img,
+  .rm-sc-slide:hover .rm-sc-ph > img[data-ready] { transform: scale(1.04); }
+  .rm-c[data-look="studio"] :is(.rm-s-tile, .rm-s-row):hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(18,20,24,.05), 0 18px 30px -22px rgba(18,20,24,.45); }
+  .rm-c[data-look="studio"] :is(.rm-s-tile, .rm-s-row):hover :is(.rm-s-go, .rm-s-sq) { background: var(--c-blue); color: #fff; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rm-root *, .rm-root *::before, .rm-root *::after { animation: none !important; transition: none !important; }

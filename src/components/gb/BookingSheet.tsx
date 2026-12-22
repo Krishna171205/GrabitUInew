@@ -8,7 +8,8 @@ import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import { useCafePath } from '@/lib/skinContext';
 import { createBooking, dayChip, fetchBookingInfo, fetchSlots, fmtDay, fmtTime, rememberBooking, type BookingInfo } from '@/lib/booking';
 
-type Mode = 'booking' | 'waitlist';
+export type BookingMode = 'booking' | 'waitlist';
+type Mode = BookingMode;
 type Me = { name?: string | null; phone?: string | null };
 
 const field: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '13px 14px', borderRadius: 14, border: '1px solid var(--gb-line-3)', fontSize: 15, fontFamily: 'inherit', background: '#fff' };
@@ -37,8 +38,12 @@ export function BookingButtons({ slug }: { slug: string }) {
   );
 }
 
-function BookingSheet({ slug, info, mode, onClose }: { slug: string; info: BookingInfo; mode: Mode; onClose: () => void }) {
-  useBodyScrollLock();
+/**
+ * A booking's form, for the sheet below and for any other page that books a table (the cafe landing's Book
+ * page): who's coming (a booking needs a login, so the cafe can reach the guest; the waitlist just a phone),
+ * how many, the day and a free time, and sending it, which opens the booking's own page.
+ */
+export function useBookingForm(slug: string, info: BookingInfo, mode: Mode) {
   const router = useRouter();
   const cafePath = useCafePath(slug);
   const tz = info.timezone;
@@ -69,7 +74,7 @@ function BookingSheet({ slug, info, mode, onClose }: { slug: string; info: Booki
 
   const needLogin = mode === 'booking' && me === null;
   const phoneOk = /^\d{10}$/.test(phone);
-  const ready = name.trim() && !busy && (mode === 'booking' ? !!slot && !!me : phoneOk);
+  const ready = !!name.trim() && !busy && (mode === 'booking' ? !!slot && !!me : phoneOk);
 
   async function submit() {
     setBusy(true); setError('');
@@ -81,6 +86,22 @@ function BookingSheet({ slug, info, mode, onClose }: { slug: string; info: Booki
     rememberBooking(r.data);
     router.push(cafePath(`/booking/${r.data.id}?token=${encodeURIComponent(r.data.token)}`));
   }
+
+  return {
+    tz, needLogin, ready, busy, error, submit,
+    loginHref: `/login?next=${encodeURIComponent(cafePath(''))}`,
+    /** The days a table can be booked, today first, as YYYY-MM-DD. */
+    days: Array.from({ length: info.days_ahead + 1 }, (_, i) => dayChip(tz, i)),
+    name, setName, phone, setPhone, party, setParty, date, setDate, slots, slot, setSlot, note, setNote,
+  };
+}
+
+function BookingSheet({ slug, info, mode, onClose }: { slug: string; info: BookingInfo; mode: Mode; onClose: () => void }) {
+  useBodyScrollLock();
+  const {
+    tz, needLogin, ready, busy, error, submit, loginHref, days,
+    name, setName, phone, setPhone, party, setParty, date, setDate, slots, slot, setSlot, note, setNote,
+  } = useBookingForm(slug, info, mode);
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(15,23,42,.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
@@ -94,7 +115,7 @@ function BookingSheet({ slug, info, mode, onClose }: { slug: string; info: Booki
         {needLogin ? (
           <div style={{ textAlign: 'center', padding: '28px 0 8px' }}>
             <div style={{ fontSize: 14, color: 'var(--gb-muted)', fontWeight: 600, lineHeight: 1.45 }}>Log in so the cafe can reach you about your table.</div>
-            <Link href={`/login?next=${encodeURIComponent(cafePath(''))}`} style={{ display: 'block', marginTop: 16, background: 'var(--gb-primary)', color: '#fff', borderRadius: 14, padding: 14, fontSize: 15, fontWeight: 800 }}>Log in</Link>
+            <Link href={loginHref} style={{ display: 'block', marginTop: 16, background: 'var(--gb-primary)', color: '#fff', borderRadius: 14, padding: 14, fontSize: 15, fontWeight: 800 }}>Log in</Link>
           </div>
         ) : (
           <>
@@ -102,7 +123,7 @@ function BookingSheet({ slug, info, mode, onClose }: { slug: string; info: Booki
               <>
                 <div style={label}>Date</div>
                 <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
-                  {Array.from({ length: info.days_ahead + 1 }, (_, i) => dayChip(tz, i)).map((d, i) => (
+                  {days.map((d, i) => (
                     <button key={d} type="button" style={chip(d === date)} onClick={() => setDate(d)}>{i === 0 ? 'Today' : fmtDay(`${d}T12:00:00Z`, 'UTC')}</button>
                   ))}
                 </div>

@@ -46,7 +46,7 @@ export function Logo({ cafeName, logoUrl, size, ring }: { cafeName: string; logo
       {logoUrl
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={logoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        : <span style={{ fontSize: size * 0.42, fontWeight: 800, color: 'var(--gb-primary)' }}>{cafeName.trim().charAt(0).toUpperCase()}</span>}
+        : <span style={{ fontSize: size * 0.42, fontWeight: 800, color: 'var(--gb-primary)' }}>{cafeName.trim().replace(/^the\s+/i, '').charAt(0).toUpperCase()}</span>}
     </span>
   );
 }
@@ -59,24 +59,10 @@ export function Sheet({ onClose, children, tall }: { onClose: () => void; childr
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  // iOS Safari doesn't shrink the page for the keyboard: lift the sheet by what the keyboard covers, and cap it to what is left.
-  const [kb, setKb] = useState(0);
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const sync = () => setKb(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
-    sync();
-    // iOS can skip the resize when the keyboard goes away: look again once focus has left a field.
-    const onOut = () => window.setTimeout(sync, 300);
-    document.addEventListener('focusout', onOut);
-    vv.addEventListener('resize', sync);
-    vv.addEventListener('scroll', sync);
-    return () => { document.removeEventListener('focusout', onOut); vv.removeEventListener('resize', sync); vv.removeEventListener('scroll', sync); };
-  }, []);
   return (
-    <div style={{ position: 'fixed', inset: `0 0 ${kb}px`, zIndex: 90, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 90, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
       <div className="gb-tt-fade" onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(15,23,42,.45)' }} />
-      <div role="dialog" aria-modal="true" className="gb-tt-sheet" onPointerDown={(e) => { if ((e.target as HTMLElement).closest('button')) e.preventDefault(); /* tapping a button must not blur the field: the keyboard would drop and the sheet move out from under the tap */ }} style={{ position: 'relative', width: '100%', maxWidth: 480, minHeight: tall ? '78dvh' : undefined, maxHeight: kb ? '100%' : '92dvh', overflowY: 'auto', background: tall ? 'var(--gb-surface)' : '#fff', borderRadius: '24px 24px 0 0', padding: '10px 20px calc(24px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column' }}>
+      <div role="dialog" aria-modal="true" className="gb-tt-sheet" style={{ position: 'relative', width: '100%', maxWidth: 480, minHeight: tall ? '78dvh' : undefined, maxHeight: '92dvh', overflowY: 'auto', background: tall ? 'var(--gb-surface)' : '#fff', borderRadius: '24px 24px 0 0', padding: '10px 20px calc(24px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column' }}>
         <span aria-hidden style={{ alignSelf: 'center', width: 38, height: 4, borderRadius: 2, background: 'var(--gb-line-2)', marginBottom: 10 }} />
         <button type="button" onClick={onClose} aria-label="Close" style={{ position: 'absolute', top: 12, right: 12, width: 36, height: 36, borderRadius: '50%', border: 'none', background: 'var(--gb-line)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
           <MS name="close" size={18} color="var(--gb-text)" />
@@ -121,48 +107,6 @@ export function WifiSheet({ cafeName, wifi, onClose }: { cafeName: string; wifi:
         </button>
       )}
       <small style={{ marginTop: 10, textAlign: 'center', fontSize: 12, color: 'var(--gb-muted)' }}>Open Wi-Fi settings, pick {wifi.ssid} and paste the password.</small>
-    </Sheet>
-  );
-}
-
-export function WifiConnectSheet({ wifi, onClose, justCopied = false }: { wifi: { ssid: string; password: string | null }; onClose: () => void; justCopied?: boolean }) {
-  // justCopied: the tap that opened the sheet already put the password on the clipboard.
-  const [copied, setCopied] = useState(justCopied);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(wifi.password!);
-      setCopied(true);
-    } catch { /* clipboard unavailable: the password is shown, long-press to copy */ }
-  }
-  return (
-    <Sheet onClose={onClose}>
-      <style>{SHEET_CSS}</style>
-      <div style={{ display: 'grid', gap: 8, textAlign: 'center', justifyItems: 'center', paddingTop: 8 }}>
-        <span style={{ width: 60, height: 60, borderRadius: 16, background: 'var(--gb-primary-soft)', display: 'grid', placeItems: 'center' }}>
-          <MS name="wifi" size={32} color="var(--gb-primary)" />
-        </span>
-        <b style={{ marginTop: 8, fontSize: 20, fontWeight: 800, color: 'var(--gb-text-strong)' }}>Connect to Wi-Fi</b>
-        <span style={{ fontSize: 14, color: 'var(--gb-muted)' }}>Switch to the cafe Wi-Fi for a faster experience</span>
-      </div>
-      <div style={{ marginTop: 18, display: 'grid', gap: 12, justifyItems: 'center', background: 'var(--gb-line)', borderRadius: 14, padding: '16px 14px', textAlign: 'center' }}>
-        <b style={{ fontSize: 16, color: 'var(--gb-text-strong)', overflowWrap: 'anywhere' }}>{wifi.ssid}</b>
-        {wifi.password ? (
-          <button type="button" onClick={copy} className="gb-press" aria-label="Copy password" style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, maxWidth: '100%', padding: '0 16px', borderRadius: 10, border: '1px solid var(--gb-line-2)', background: '#fff', fontSize: 15, color: 'var(--gb-text-strong)', cursor: 'pointer' }}>
-            <span style={{ overflowWrap: 'anywhere' }}>Password - {wifi.password}</span>
-            <MS name={copied ? 'check' : 'content_copy'} size={18} color="var(--gb-primary)" />
-          </button>
-        ) : (
-          <span style={{ fontSize: 14, color: 'var(--gb-muted)' }}>Open network, no password</span>
-        )}
-      </div>
-      {wifi.password && (
-        <small aria-live="polite" style={{ marginTop: 12, textAlign: 'center', fontSize: 13, color: 'var(--gb-muted)' }}>
-          {copied ? 'Password copied. ' : ''}Open Wi-Fi settings, pick {wifi.ssid} and paste.
-        </small>
-      )}
-      <button type="button" onClick={onClose} className="gb-press" style={{ marginTop: 16, minHeight: 50, borderRadius: 14, border: 'none', background: 'var(--gb-primary)', color: '#fff', fontSize: 16, fontWeight: 800, cursor: 'pointer' }}>
-        Okay
-      </button>
     </Sheet>
   );
 }

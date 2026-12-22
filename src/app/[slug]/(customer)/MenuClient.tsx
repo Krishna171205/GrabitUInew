@@ -43,9 +43,11 @@ import DineInLanding, { type CafeHours } from '@/components/dinein/DineInLanding
 // the bundle every other cafe page loads. Still rendered on the server.
 const RamyunExperience = lazy(() => import('@/components/dinein/RamyunExperience'));
 const DistrictExperience = lazy(() => import('@/components/dinein/DistrictExperience'));
+const LandingExperience = lazy(() => import('@/components/dinein/LandingExperience'));
 import { isBrowseOnly } from '@/lib/browseOnly';
 import { MOCKS_ALLOWED } from '@/lib/mockMode';
 import { districtCafe } from '@/lib/districtMenu';
+import { landingCafe } from '@/lib/cafeLanding';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 
 /** The shared mascot illustration is portrait - cropping it with object-fit: cover lops
@@ -270,9 +272,10 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   const router = useRouter();
   // Cookie Pookie's new landing is only for its own address; letsgrabbit.com/<slug> keeps the usual page.
   const district = outletSite ? districtCafe(slug) : null;
+  const landing = landingCafe(slug);
   // At a table the page has its own back handling (menu page layer, table home); never the Grabbit-wide home.
-  // The District-style cafes (lib/districtMenu) step back through their own landing, menu and sheets.
-  useBackTo(table || isBrowseOnly(slug) || district ? null : '/home'); // browser back matches the hero back arrow
+  // The District-style cafes (lib/districtMenu) and studio landings (lib/cafeLanding) step back through their own views.
+  useBackTo(table || isBrowseOnly(slug) || district || landing ? null : '/home'); // browser back matches the hero back arrow
 
   // Dine-in tag entry (/{slug}?t=<code>): remember the table for this session so cart/checkout become
   // dine-in (no pickup slot), and for the visit so every screen leads back here. A plain visit with no
@@ -780,12 +783,43 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
     );
   }
 
-  // Cookie Pookie: the Ramyun House landing, with its menu laid out like District's, ordering here.
-  if (district) {
+  // Shared cart adapter for DistrictMenu-powered cafes (LandingExperience & DistrictExperience).
+  if (landing || district) {
     const plainAdd = (item: GrabbitMenuItem) =>
       guardedAdd(item.id, () =>
         addItem({ menu_item_id: item.id, name: item.name, price: item.price, quantity: 1, image_url: item.image_url, is_veg: item.is_veg, category: item.category }, slug),
       );
+    const districtCart = {
+      count: cartCount,
+      href: cafePath('/cart'),
+      qtyOf,
+      // Going up is gated like any add; going down (or out) never is.
+      onQty: (id: number, q: number) => (q > qtyOf(id) ? guardedAdd(id, () => updateQty(plainLineKey(id), q)) : updateQty(plainLineKey(id), q)),
+      onAdd: plainAdd,
+      onAddWith: (item: GrabbitMenuItem, selection: CustomizeSelection) => {
+        if (!open) {
+          guardedAdd(item.id, () => {});
+          return false;
+        }
+        addItem({
+          menu_item_id: item.id,
+          name: item.name,
+          price: selection.variation ? selection.variation.price : item.price,
+          quantity: selection.quantity,
+          image_url: item.image_url,
+          is_veg: item.is_veg,
+          category: item.category,
+          addons: selection.addons,
+          variation: selection.variation ? { id: selection.variation.id, name: selection.variation.name } : undefined,
+          options: selection.options,
+          notes: selection.notes,
+        }, slug);
+        return true;
+      },
+      variationsFor,
+      groupsFor,
+      addonsFor,
+    };
     return (
       <>
         {closedToast && (
@@ -795,47 +829,31 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
           </div>
         )}
         <Suspense>
-        <DistrictExperience
-          slug={slug}
-          cafe={cafe}
-          items={items}
-          offers={offers}
-          isLoggedIn={isLoggedIn}
-          table={table}
-          tableCode={tableCode}
-          config={district}
-          cart={{
-            count: cartCount,
-            href: cafePath('/cart'),
-            qtyOf,
-            // Going up is gated like any add; going down (or out) never is.
-            onQty: (id, q) => (q > qtyOf(id) ? guardedAdd(id, () => updateQty(plainLineKey(id), q)) : updateQty(plainLineKey(id), q)),
-            onAdd: plainAdd,
-            onAddWith: (item, selection) => {
-              if (!open) {
-                guardedAdd(item.id, () => {});
-                return false;
-              }
-              addItem({
-                menu_item_id: item.id,
-                name: item.name,
-                price: selection.variation ? selection.variation.price : item.price,
-                quantity: selection.quantity,
-                image_url: item.image_url,
-                is_veg: item.is_veg,
-                category: item.category,
-                addons: selection.addons,
-                variation: selection.variation ? { id: selection.variation.id, name: selection.variation.name } : undefined,
-                options: selection.options,
-                notes: selection.notes,
-              }, slug);
-              return true;
-            },
-            variationsFor,
-            groupsFor,
-            addonsFor,
-          }}
-        />
+        {landing ? (
+          <LandingExperience
+            slug={slug}
+            cafe={cafe}
+            items={items}
+            offers={offers}
+            isLoggedIn={isLoggedIn}
+            table={table}
+            tableCode={tableCode}
+            config={landing}
+            cart={districtCart}
+          />
+        ) : (
+          <DistrictExperience
+            slug={slug}
+            cafe={cafe}
+            items={items}
+            offers={offers}
+            isLoggedIn={isLoggedIn}
+            table={table}
+            tableCode={tableCode}
+            config={district!}
+            cart={districtCart}
+          />
+        )}
         </Suspense>
       </>
     );

@@ -228,10 +228,11 @@ export const DISTRICT_CSS = `
 .dm-offer-row small { display: block; font-size: 12px; line-height: 16px; color: var(--dm-muted-2); }
 .dm-black { display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 30px; border: 0; border-radius: 14px; background: var(--dm-ink); color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none; }
 .dm-grp-title { margin: 0 0 16px 2px; font-size: 13px; line-height: 16px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--dm-muted); }
-.dm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 32px; }
-.dm-tile { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 12px; border-radius: 999px; background: #EBEBEB; border: 1px solid #E0E0E2; font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; text-decoration: none; }
-.dm-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.dm-tile svg { flex: none; }
+.dm-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 24px; }
+.dm-tile { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 48px; padding: 0 12px; border-radius: 14px; background: #F4F4F6; border: 1px solid #E6E6EA; color: #18181B; font-size: 13px; line-height: 1.2; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; text-decoration: none; transition: background-color .15s ease, transform .12s ease; }
+.dm-tile:active { background: #EAEAEF; transform: scale(.98); }
+.dm-tile:last-child:nth-child(odd) { grid-column: 1 / -1; justify-content: center; }
+.dm-tile svg { flex: none; width: 20px; height: 20px; }
 
 @keyframes dm-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes dm-fade { from { opacity: 0; } to { opacity: 1; } }

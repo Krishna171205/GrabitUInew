@@ -7,7 +7,9 @@
  * there is to do, each card led by its action, the menu first. A card grows into its place's page: the menu
  * (RamyunMenu, where a dish opens in a sheet, RamyunDishSheet), opened at the top or at a section, or the
  * Wi-Fi, feedback (with the stars tapped on the card) or games (RamyunPlace). Instagram and Google reviews
- * link out. Each step adds a history entry, so the phone's back button retraces them, the page
+ * link out. Another cafe can bring its own cards (a Grabbit cafe's rewards and offers, LandingExperience)
+ * and a row of round buttons under them (the map and booking a table open pages too).
+ * Each step adds a history entry, so the phone's back button retraces them, the page
  * shrinking back into its card. Where the browser has view transitions every step animates, the landing's
  * host bunny flying into the page and back; elsewhere, and under reduced motion, the steps switch over.
  *
@@ -21,12 +23,12 @@ import { inr } from '@/components/gb/format';
 import { enrichRamyunItem } from '@/lib/ramyunCatalog';
 import { ramyunPhotoFor } from '@/lib/ramyunPhotos';
 import { SHEET_CSS } from './DineInParts';
-import { MOCKS_ALLOWED } from '@/lib/mockMode';
 import type { CafeHours } from './DineInLanding';
-import RamyunHome, { type Card, type HomeTalk, type MenuSection, type Place, type PlaceStart } from './RamyunHome';
+import RamyunHome, { type Card, type FooterCafeInfo, type HomeTalk, type MenuSection, type Place, type PlaceStart, type Reach } from './RamyunHome';
+import type { ShowcaseConfig } from './StudioShowcase';
 import { MASCOT_CSS, landBunny } from './GrabbitMascot';
 import RamyunMenu from './RamyunMenu';
-import RamyunPlace from './RamyunPlace';
+import RamyunPlace, { type GrabbitPlaces } from './RamyunPlace';
 import RamyunDishSheet from './RamyunDishSheet';
 import { RAMYUN_CSS } from './ramyunStyles';
 import {
@@ -63,7 +65,13 @@ const SURFACE = '#F8FAFC';
 /** The landing's ground, for the browser's bar; a place's page is white. */
 const MIST = '#F4F6FA';
 const WHITE = '#FFFFFF';
-const VIEWS: View[] = ['home', 'menu', 'wifi', 'feedback', 'games', 'directions'];
+const VIEWS: View[] = ['home', 'menu', 'wifi', 'feedback', 'games', 'directions', 'rewards', 'offers', 'book'];
+/**
+ * Ramyun House's cards, in order. Any can go: the rest close up around the gap. ('directions' has its page
+ * too, should it come back.) Without a "write a review" link from Omega, Google reviews opens the cafe on
+ * Google Maps, where its reviews are.
+ */
+const RAMYUN_CARDS: Card[] = ['menu', 'wifi', 'games', 'feedback', 'instagram', 'google'];
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const currentEntry = () => (window.history.state ?? {}) as Entry;
@@ -90,12 +98,13 @@ function onScreen(el: Element) {
   return r.width > 0 && r.bottom > top + 12 && r.top < window.innerHeight - 12;
 }
 
-const cardOf = (p: View) => (p === 'home' ? null : document.querySelector<HTMLElement>(`.rm-b-card[data-place="${p}"]`));
+/** What a place's page grows out of and shrinks back into: its card, or its round button under the cards. */
+const cardOf = (p: View) => (p === 'home' ? null : document.querySelector<HTMLElement>(`.rm-b [data-place="${p}"]`));
 /** The landing's one bunny, which flies into a place's page and back. */
 const hostBunny = () => document.querySelector<HTMLElement>('.rm-hs-host');
-/** A card's main control (it opens the card's page), for focus to land on when the page closes. */
+/** A card's main control (it opens the card's page), or the round button itself, for focus to land on when the page closes. */
 const focusCard = (card: HTMLElement | null) =>
-  card?.querySelector<HTMLElement>('.rm-b-open')?.focus({ preventScroll: true });
+  (card?.matches('.rm-x-btn') ? card : card?.querySelector<HTMLElement>('.rm-b-open'))?.focus({ preventScroll: true });
 
 /** The Menu card's shortcut into each section: a short name, and a photo from it (an editorial pick, not a best seller). */
 const SECTION_LABEL: Record<string, string> = {
@@ -125,10 +134,11 @@ const CARD_VARS = ['x', 'y', 's', 'ct', 'cr', 'cb', 'cl', 'rad'];
  * Where a card sits on screen, for the page that grows out of it and shrinks back into it (the rm-vt-grow
  * and rm-vt-shrink keyframes): the page, scaled down until it covers the card's box (--rm-card-s), moved
  * onto it (-x, -y), and cut to the part of it that box shows (the -c* insets, in the page's own px, with
- * the card's corners). Without a card the page just fades.
+ * the card's corners). Without a card the page just fades. A round button's page grows out of its circle.
  */
-function markCard(card: HTMLElement | null) {
+function markCard(given: HTMLElement | null) {
   const style = document.documentElement.style;
+  const card = given?.querySelector<HTMLElement>(':scope > .rm-x-ic') ?? given;
   const r = card?.getBoundingClientRect();
   if (!card || !r?.width) {
     for (const k of CARD_VARS) style.removeProperty(`--rm-card-${k}`);
@@ -171,7 +181,24 @@ export default function RamyunExperience({
   renderMenu,
   menuColor = SURFACE,
   feedback,
+  cards = RAMYUN_CARDS,
+  acts,
+  reach,
+  grabbit,
+  menuLook,
+  look,
+  showcase,
+  footerInfo,
+  instagramUrl,
 }: {
+  /** The landing's look (RamyunHome): Ramyun House's bento, or the studio look. */
+  look?: 'classic' | 'studio';
+  /** Food, drinks, offers & vibe carousel content for the studio landing's hero card. */
+  showcase?: ShowcaseConfig;
+  /** Optional Naked Bowl–style dark cafe info footer card with storefront photo. */
+  footerInfo?: FooterCafeInfo;
+  /** Where the Instagram card goes, in place of the handle's profile. */
+  instagramUrl?: string | null;
   /** The bunny's lines that belong to the cafe (RamyunHome's default: Ramyun House's). */
   talk?: HomeTalk;
   /** Turns a menu item into a dish: its section, notes and photo. */
@@ -190,6 +217,16 @@ export default function RamyunExperience({
    * a Grabbit cafe passes its own.
    */
   feedback?: { endpoint: string; extra?: Record<string, string | null> };
+  /** The landing's cards, in order (Ramyun House's by default). */
+  cards?: Card[];
+  /** What a card says it does, where that's the cafe's to say (RamyunHome). */
+  acts?: Partial<Record<Place, string>>;
+  /** The round buttons under the cards (RamyunHome). */
+  reach?: Reach;
+  /** What a Grabbit cafe's own places (rewards, offers, booking a table) work from. */
+  grabbit?: GrabbitPlaces;
+  /** RamyunMenu's heat guide (Ramyun House's own) and its search box's hint. */
+  menuLook?: { heatGuide?: boolean; searchHint?: string };
   slug: string;
   cafeName: string;
   logoUrl?: string | null;
@@ -478,13 +515,6 @@ export default function RamyunExperience({
   const mapsHref = address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${cafeName} ${address}`)}`
     : null;
-  // The landing's cards, in order. Any can go: the rest close up around the gap. ('directions' has its page
-  // too, should it come back.) Google reviews only ever opens the "write a review" page:
-  // without that link (no Google place saved in Omega) the card is left out.
-  // Development with the mock catalog has no network to show: a sample one stands in (never in production).
-  const net = wifi ?? (MOCKS_ALLOWED ? { ssid: 'Sample-Cafe-WiFi', password: 'sample1234' } : null);
-  const cards: Card[] = ['menu', 'wifi', 'games', 'feedback', 'instagram', 'google'];
-
   const sheetDish = layer?.kind === 'dish' ? layer : null;
   const pairing = sheetDish?.dish.meta.pairing ? byName.get(sheetDish.dish.meta.pairing) : undefined;
 
@@ -493,17 +523,22 @@ export default function RamyunExperience({
       {view === 'home' ? (
         <RamyunHome
           cafeName={cafeName}
-          logoUrl={logoUrl}
           coverUrl={coverUrl}
-          bio={bio}
-          status={status}
           cards={cards}
-          links={{ instagram: insta ? `https://instagram.com/${encodeURIComponent(insta)}` : null, google: reviewUrl ?? null }}
+          links={{
+            instagram: instagramUrl ?? (insta ? `https://instagram.com/${encodeURIComponent(insta)}` : null),
+            google: reviewUrl || mapsHref,
+          }}
+          acts={acts}
+          reach={reach}
           menu={{ count: dishes.length, from: fromPrice !== null ? inr(fromPrice) : null, sections }}
-          wifi={net}
+          wifi={wifi ?? null}
           intro={intro}
           onOpen={openPlace}
           talk={talk}
+          look={look}
+          showcase={showcase}
+          footerInfo={footerInfo}
         />
       ) : view === 'menu' && renderMenu ? (
         renderMenu({ dishes, groups, status, start, onBack: goHome, onPlace: (p) => enterPlace(p, null, true) })
@@ -517,6 +552,8 @@ export default function RamyunExperience({
           groups={groups}
           onBack={goHome}
           onOpen={openDish}
+          heatGuide={menuLook?.heatGuide}
+          searchHint={menuLook?.searchHint}
         />
       ) : (
         <RamyunPlace
@@ -524,7 +561,7 @@ export default function RamyunExperience({
           place={view}
           cafeName={cafeName}
           onBack={goHome}
-          wifi={net}
+          wifi={wifi ?? null}
           address={address}
           hoursLine={dailyHours(hours)}
           mapsHref={mapsHref}
@@ -532,6 +569,7 @@ export default function RamyunExperience({
           feedbackEndpoint={feedback?.endpoint ?? `/api/cafe-feedback/${encodeURIComponent(slug)}`}
           feedbackExtra={feedback?.extra}
           initialRating={view === 'feedback' ? start.rating : undefined}
+          grabbit={grabbit}
         />
       )}
 
