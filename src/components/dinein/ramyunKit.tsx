@@ -11,6 +11,41 @@ import type { CafeHours } from './DineInLanding';
 
 export type Dish = GrabbitMenuItem & { meta: RamyunItemMeta; group: string; photo: RamyunPhoto | null };
 
+/**
+ * A cafe's own colours, worn in place of Grabbit's blue (lib/cafeLanding.ts): `paper` behind the cards, `accent`
+ * for the buttons and marks, `deep` (a darker shade of it) for the footer and the menu's books.
+ */
+export type CafePalette = { paper: string; accent: string; deep: string };
+
+/** Hue (degrees), saturation and lightness (0 to 1) of a #RRGGBB colour. */
+function hsl(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => x / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const l = (max + min) / 2;
+  if (!d) return [0, 0, l];
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, d / (1 - Math.abs(2 * l - 1)), l];
+}
+
+/** The blue of Grabbit's 3D icons (mascot3d.ts). */
+const ICON_BLUE = hsl('#0A5BDA');
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+
+/** A CSS filter turning the 3D icons from Grabbit's blue to a colour's hue, about as light, never quite grey. */
+const iconFilter = (hex: string) => {
+  const [h, s, l] = hsl(hex);
+  return `hue-rotate(${Math.round(h - ICON_BLUE[0])}deg) saturate(${clamp(s / ICON_BLUE[1], 0.45, 1).toFixed(2)}) brightness(${clamp(l / ICON_BLUE[2], 0.8, 1.1).toFixed(2)})`;
+};
+
+/** A page root's style handing a cafe's palette to the stylesheets, which read it under [data-palette]. */
+export const paletteVars = (p: CafePalette | null | undefined): CSSProperties | undefined =>
+  p
+    ? ({ '--pal-paper': p.paper, '--pal-accent': p.accent, '--pal-deep': p.deep, '--pal-icons': iconFilter(p.accent) } as CSSProperties)
+    : undefined;
+
 export const GROUP_ORDER = ['Ramen & Rapokki', 'Instant Ramen', 'Snacks', 'Drinks', 'Desserts'];
 /** Sections shown as rows with a small square photo instead of photo cards: cans and bottles read fine small. */
 export const ROW_GROUPS = new Set(['Drinks']);

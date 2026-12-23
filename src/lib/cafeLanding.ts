@@ -1,5 +1,6 @@
 import type { HomeTalk } from '@/components/dinein/RamyunHome';
-import type { ShowcaseVibe } from '@/components/dinein/StudioShowcase';
+import type { CafePalette } from '@/components/dinein/ramyunKit';
+import type { ShowcaseBanner, ShowcaseVibe } from '@/components/dinein/StudioShowcase';
 
 /**
  * Grabbit cafes whose page is the Ramyun House site, fed by their own Grabbit listing (LandingExperience):
@@ -31,10 +32,26 @@ export type LandingCafe = {
   rails?: string[];
   /** Short tags shown as pills in the cafe footer card. */
   amenities?: string[];
+  /**
+   * The landing's "Top picks" row of photos under the menu card: the picks by dish name, in order. Only those
+   * on this outlet's menu, available and with a photo, are shown.
+   */
+  topPicks?: string[];
+  /**
+   * The cafe's own offer banners (2:1 artwork with the offer's text in it), shown whole in the showcase
+   * carousel. Each opens the menu at its section. They are the cafe's offers, not Grabbit's: the menu's
+   * prices don't apply them, so take a banner out when the cafe ends its offer.
+   */
+  offerBanners?: ShowcaseBanner[];
+  /** The cafe's own colours, worn by its landing, places and menu in place of Grabbit's blue. */
+  palette?: CafePalette;
 };
 
 const HIMS_KNOWLEDGE_PARK: LandingCafe = {
   displayName: 'The Hims Cafe',
+  // thehims.cafe's own sage page and olive green (as of 2026-12-23); `deep` is a darker shade of that olive,
+  // so the footer's small text and the menu's book titles stay readable on it.
+  palette: { paper: '#D8DED5', accent: '#5A7A4A', deep: '#3D5434' },
   // The outlet has no cover of its own yet: the brand's photo stands in until it does.
   coverUrl: 'https://d1k5bio7n5wlqi.cloudfront.net/hims/cover.jpg',
   talk: {
@@ -54,6 +71,37 @@ const HIMS_KNOWLEDGE_PARK: LandingCafe = {
   instagramHandle: 'thehimscafe',
   rails: ['Himalayan Dumplings', 'Peak Brew Frappe'],
   amenities: ['Dine-in', 'Takeaway', 'Freshly brewed', 'Student hangout'],
+  // The brand's own "Top Picks" on thehims.cafe (as of 2026-12-23). Blueberry Cheesecake and Choco Banana
+  // aren't on this outlet's menu, so they don't show.
+  topPicks: [
+    'Crunchy Hazelnut Frappe',
+    'Oreo Cheesecake',
+    'KitKat X Oreo Shake',
+    'Blueberry Cheesecake',
+    'Belgian Chocolate',
+    'Choco Banana',
+    'Passionfruit Mojito',
+    'Strawberry Daiquiri',
+  ],
+  // The brand's offer banners on thehims.cafe (as of 2026-12-23), copied into public/. Its fourth, free
+  // delivery in Sector 136, is about another area, so it's left out.
+  offerBanners: [
+    {
+      src: '/cafes/the-hims-cafe/offer-cheesy-lava-burger.webp',
+      alt: 'Special sale: Cheesy Lava Burger, buy 1 get 1',
+      group: 'Mountain Burgers',
+    },
+    {
+      src: '/cafes/the-hims-cafe/offer-free-iced-tea.jpg',
+      alt: 'Free iced tea, lemon or peach-apricot, on orders above ₹199',
+      group: 'Iced Tea',
+    },
+    {
+      src: '/cafes/the-hims-cafe/offer-coffee-120.webp',
+      alt: 'Special price for a limited period: cappuccino or cafe latte, ₹120',
+      group: 'Hot Drinks',
+    },
+  ],
   vibeSlides: [
     {
       src: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=960&q=85',

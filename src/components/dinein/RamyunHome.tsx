@@ -25,15 +25,18 @@ import { GoogleG, InstagramIcon } from './DineInParts';
 import GrabbitMascot, { Prop3D, landBunny, type MascotHandle } from './GrabbitMascot';
 import type { PropIcon } from './mascot3d';
 import { StudioShowcase, type ShowcaseConfig } from './StudioShowcase';
+import { StudioDishRows } from './StudioDishRows';
 import {
   DishPhoto,
   canTransition,
   copyText,
+  paletteVars,
   preloadPhoto,
   reducedMotion,
   runTransition,
   shareLink,
   useFlash,
+  type CafePalette,
   type Dish,
 } from './ramyunKit';
 import { SPUN, Said, Swap, talkMs } from './ramyunTalk';
@@ -58,8 +61,13 @@ export type Out = 'instagram' | 'google';
 export type Card = Place | Out;
 /** A section of the menu, for the Menu card's way straight into it: a short name, and a photo from it. */
 export type MenuSection = { group: string; label: string; dish: Dish };
-/** Where a place's page starts: the menu at a section, the feedback with a rating already picked. */
-export type PlaceStart = { group?: string; rating?: number };
+/**
+ * Where a place's page starts: the menu at a section, or with a dish open over it (its item id); the feedback
+ * with a rating already picked.
+ */
+export type PlaceStart = { group?: string; dish?: number; rating?: number };
+/** The studio look's dish rows (StudioDishRows): a tile into each section, and the cafe's own picks. */
+export type DishRows = { explore: MenuSection[]; picks: Dish[] };
 /**
  * The round buttons under the cards, in this order: Instagram (its link), the map (the directions page), a
  * call (the number), sharing the page (its title and path here) and booking a table (its page). One left out
@@ -246,7 +254,13 @@ export default function RamyunHome({
   look = 'classic',
   showcase,
   footerInfo,
+  dishRows,
+  palette,
 }: {
+  /** The cafe's own colours, in place of Grabbit's blue: none keeps Grabbit's. */
+  palette?: CafePalette | null;
+  /** The studio look's rows of dishes under the menu card: none without them. */
+  dishRows?: DishRows;
   /** The bunny's lines that belong to the cafe. */
   talk?: HomeTalk;
   /** The cards as a bento (Ramyun House's), or the studio look: light showcase carousel, the rest in sections. */
@@ -467,7 +481,8 @@ export default function RamyunHome({
    */
   const open = (p: Place, el: HTMLElement, from?: PlaceStart, wait = 140) => {
     const t = timers.current;
-    const card = el.closest<HTMLElement>('.rm-b-card, .rm-x-btn');
+    // The card the place's page grows out of: a card, a round button, or a top pick's photo.
+    const card = el.closest<HTMLElement>('.rm-b-card, .rm-x-btn, [data-opens]');
     if (t.open !== undefined || !card) return;
     visited.add(p);
     setHint(null);
@@ -877,6 +892,8 @@ export default function RamyunHome({
       data-phase={phase}
       data-look={look === 'studio' ? 'studio' : undefined}
       data-cover={cover ? '' : undefined}
+      data-palette={palette ? '' : undefined}
+      style={paletteVars(palette)}
     >
       <div className="rm-c-bg" aria-hidden="true" />
       {/* Part of the page rather than the fixed backdrop, so it scrolls away with the cards (in the studio look
@@ -920,8 +937,10 @@ export default function RamyunHome({
 
           {studio ? (
             // The menu the hero; the rest in sections beside it (desktop) or under it.
-            <nav className="rm-s-grid" aria-label="Explore the cafe">
+            <nav className="rm-s-grid" data-rows={dishRows ? '' : undefined} aria-label="Explore the cafe">
               {cards.includes('menu') && hero}
+              {/* Under the menu card on a phone; on a wide screen, across the page under it and the sections. */}
+              {dishRows && <StudioDishRows explore={dishRows.explore} picks={dishRows.picks} onOpen={(p, el, from) => open(p, el, from)} />}
               {sections.length > 0 && (
                 <div className="rm-s-side">
                   {sections.map((s) => (

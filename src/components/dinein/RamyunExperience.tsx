@@ -24,7 +24,16 @@ import { enrichRamyunItem } from '@/lib/ramyunCatalog';
 import { ramyunPhotoFor } from '@/lib/ramyunPhotos';
 import { SHEET_CSS } from './DineInParts';
 import type { CafeHours } from './DineInLanding';
-import RamyunHome, { type Card, type FooterCafeInfo, type HomeTalk, type MenuSection, type Place, type PlaceStart, type Reach } from './RamyunHome';
+import RamyunHome, {
+  type Card,
+  type DishRows,
+  type FooterCafeInfo,
+  type HomeTalk,
+  type MenuSection,
+  type Place,
+  type PlaceStart,
+  type Reach,
+} from './RamyunHome';
 import type { ShowcaseConfig } from './StudioShowcase';
 import { MASCOT_CSS, landBunny } from './GrabbitMascot';
 import RamyunMenu from './RamyunMenu';
@@ -40,6 +49,7 @@ import {
   openStatus,
   preloadPhoto,
   runTransition,
+  type CafePalette,
   type Dish,
 } from './ramyunKit';
 
@@ -190,7 +200,16 @@ export default function RamyunExperience({
   showcase,
   footerInfo,
   instagramUrl,
+  topPicks,
+  palette,
 }: {
+  /** The cafe's own colours on the landing and its places, in place of Grabbit's blue. */
+  palette?: CafePalette | null;
+  /**
+   * The studio look's "Top picks" row of photos: these dishes, by name (those on this menu with a photo, in
+   * this order; its best sellers where too few are).
+   */
+  topPicks?: string[];
   /** The landing's look (RamyunHome): Ramyun House's bento, or the studio look. */
   look?: 'classic' | 'studio';
   /** Food, drinks, offers & vibe carousel content for the studio landing's hero card. */
@@ -320,20 +339,46 @@ export default function RamyunExperience({
 
   const fromPrice = dishes.length ? Math.min(...dishes.map((d) => d.price)) : null;
 
+  /** A section's cover dish: its chosen stock photo, else its first dish with a photo, else its first dish. */
+  const coverOf = useCallback(
+    (group: string) => {
+      const inGroup = dishes.filter((d) => d.group === group);
+      return (
+        (SECTION_COVER[group] ?? [])
+          .map((key) => inGroup.find((d) => d.photo?.kind === 'stock' && d.photo.key === key))
+          .find(Boolean) ??
+        inGroup.find((d) => d.photo) ??
+        inGroup[0]
+      );
+    },
+    [dishes],
+  );
+
   const sections = useMemo<MenuSection[]>(
     () =>
       (groups.some((g) => g in shortcuts) ? Object.keys(shortcuts).filter((g) => groups.includes(g)) : groups).flatMap((group) => {
-        const inGroup = dishes.filter((d) => d.group === group);
-        const cover =
-          (SECTION_COVER[group] ?? [])
-            .map((key) => inGroup.find((d) => d.photo?.kind === 'stock' && d.photo.key === key))
-            .find(Boolean) ??
-          inGroup.find((d) => d.photo) ??
-          inGroup[0];
+        const cover = coverOf(group);
         return cover ? [{ group, label: shortcuts[group] ?? group, dish: cover }] : [];
       }),
-    [groups, dishes, shortcuts],
+    [groups, shortcuts, coverOf],
   );
+
+  // The studio look's dish rows: every section with a photo to show, in the menu's order, and the top picks
+  // (the cafe's own, else its best sellers, else a photographed dish per section).
+  const dishRows = useMemo<DishRows | undefined>(() => {
+    if (!topPicks) return undefined;
+    const explore = groups.flatMap((group) => {
+      const cover = coverOf(group);
+      return cover?.photo ? [{ group, label: shortcuts[group] ?? group, dish: cover }] : [];
+    });
+    const shot = dishes.filter((d) => d.photo);
+    const named = topPicks
+      .map((n) => shot.find((d) => d.name.trim().toLowerCase() === n.trim().toLowerCase()))
+      .filter((d): d is Dish => !!d);
+    const best = shot.filter((d) => d.is_bestseller);
+    const picks = named.length >= 3 ? named : best.length >= 3 ? best.slice(0, 8) : explore.map((s) => s.dish).slice(0, 8);
+    return { explore, picks };
+  }, [topPicks, groups, dishes, shortcuts, coverOf]);
 
   // Once the landing has settled, fetch what its cards open on: the photos the menu starts with, so they
   // are there as it grows in rather than fading in after, and the games.
@@ -357,7 +402,9 @@ export default function RamyunExperience({
     homeScroll.current = window.scrollY;
     if (push) window.history.pushState({ rmView: place } satisfies Entry, '');
     markCard(card);
-    const bunny = from.group ? null : hostBunny();
+    // Into the menu at a section or a dish, the page doesn't open on its banner: the bunny stays put.
+    const deep = !!(from.group || from.dish);
+    const bunny = deep ? null : hostBunny();
     nameForTransition(bunny, 'rm-card-bunny');
     void runTransition(
       'card-open',
@@ -367,8 +414,8 @@ export default function RamyunExperience({
         setView(place);
       },
       () => {
-        // A cafe's own menu page opens at a section by itself.
-        if (from.group && ownMenu.current) return;
+        // A cafe's own menu page opens at a section, or with a dish open, by itself.
+        if (deep && ownMenu.current) return;
         const section = from.group
           ? document.querySelector<HTMLElement>(`.rm-menu section[data-group="${CSS.escape(from.group)}"]`)
           : null;
@@ -383,7 +430,7 @@ export default function RamyunExperience({
       },
     ).then(() => {
       nameForTransition(bunny, '');
-      if (!from.group) landBunny(document.querySelector('.rm-place-bunny'));
+      if (!deep) landBunny(document.querySelector('.rm-place-bunny'));
     });
   }, []);
 
@@ -539,6 +586,8 @@ export default function RamyunExperience({
           look={look}
           showcase={showcase}
           footerInfo={footerInfo}
+          dishRows={dishRows}
+          palette={palette}
         />
       ) : view === 'menu' && renderMenu ? (
         renderMenu({ dishes, groups, status, start, onBack: goHome, onPlace: (p) => enterPlace(p, null, true) })
@@ -570,6 +619,7 @@ export default function RamyunExperience({
           feedbackExtra={feedback?.extra}
           initialRating={view === 'feedback' ? start.rating : undefined}
           grabbit={grabbit}
+          palette={palette}
         />
       )}
 

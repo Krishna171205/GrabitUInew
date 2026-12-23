@@ -3,6 +3,7 @@
  * Light editorial showcase card for studio-look cafe landings: an automatic, swipeable carousel
  * blending best dishes, drinks, live/preview offers, and online aesthetic cafe vibe photos with
  * impactful headlines overlaid cleanly on each photo, followed by the primary "Explore menu" button.
+ * The cafe's own offer banners go in whole, with nothing laid over them.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MS } from '@/components/gb/kit';
@@ -16,10 +17,21 @@ export type ShowcaseVibe = {
   sub: string;
 };
 
+/** A cafe's own offer artwork (2:1, its text drawn in), shown whole: nothing is laid over it. */
+export type ShowcaseBanner = {
+  src: string;
+  /** What the banner says, for screen readers. */
+  alt: string;
+  /** The menu section a tap opens at. */
+  group?: string;
+};
+
 export type ShowcaseConfig = {
   title?: string;
   vibes?: ShowcaseVibe[];
   offer?: { badge: string; headline: string; sub: string } | null;
+  /** Placed every third slide, from the second. */
+  banners?: ShowcaseBanner[];
 };
 
 type SectionInput = { group: string; label: string; dish: Dish };
@@ -41,6 +53,13 @@ type Slide =
       headline: string;
       sub: string;
       src: string;
+    }
+  | {
+      key: string;
+      kind: 'banner';
+      alt: string;
+      src: string;
+      group?: string;
     };
 
 const AUTO_MS = 3800;
@@ -111,6 +130,9 @@ export function StudioShowcase({
     if (vibes[1]) out.push({ key: 'vibe-1', kind: 'vibe', tag: vibes[1].tag, headline: vibes[1].title, sub: vibes[1].sub, src: vibes[1].src });
     if (dishSlides[2]) out.push(dishSlides[2]);
     if (dishSlides[4]) out.push(dishSlides[4]);
+    (showcase?.banners ?? []).forEach((b, i) => {
+      out.splice(Math.min(1 + i * 3, out.length), 0, { key: `banner-${i}`, kind: 'banner', ...b });
+    });
     return out;
   }, [menu.sections, showcase]);
 
@@ -192,25 +214,37 @@ export function StudioShowcase({
                 type="button"
                 className="rm-sc-slide"
                 onClick={(e) => {
-                  if (sl.kind === 'dish') onOpen('menu', e.currentTarget, { group: sl.group });
-                  else if (sl.kind === 'offer') onOpen('offers', e.currentTarget);
+                  if (sl.kind === 'dish' || (sl.kind === 'banner' && sl.group)) {
+                    onOpen('menu', e.currentTarget, { group: sl.group });
+                  } else if (sl.kind === 'offer') onOpen('offers', e.currentTarget);
                   else onOpen('menu', e.currentTarget);
                 }}
               >
-                <span className="rm-sc-media">
-                  {sl.kind === 'dish' ? (
-                    <DishPhoto dish={sl.dish} variant="hero" className="rm-sc-ph" eager={i < 2} fade={false} />
-                  ) : (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={sl.src} alt="" loading={i < 3 ? 'eager' : 'lazy'} decoding="async" draggable={false} />
-                  )}
-                  <span className="rm-sc-shade" aria-hidden="true" />
-                  <span className={`rm-sc-tag${sl.kind === 'offer' ? ' rm-sc-tag-offer' : ''}`}>{sl.tag}</span>
-                  <span className="rm-sc-copy">
-                    <b className="rm-sc-headline">{sl.headline}</b>
-                    <small className="rm-sc-sub">{sl.sub}</small>
+                {sl.kind === 'banner' ? (
+                  // The artwork filling the card, or whole on a blurred copy of itself where the card is wider.
+                  <span className="rm-sc-media">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img className="rm-sc-bn-fill" src={sl.src} alt="" loading={i < 3 ? 'eager' : 'lazy'} decoding="async" draggable={false} />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img className="rm-sc-bn-art" src={sl.src} alt={sl.alt} loading={i < 3 ? 'eager' : 'lazy'} decoding="async" draggable={false} />
+                    <span className="rm-sc-bn-shade" aria-hidden="true" />
                   </span>
-                </span>
+                ) : (
+                  <span className="rm-sc-media">
+                    {sl.kind === 'dish' ? (
+                      <DishPhoto dish={sl.dish} variant="hero" className="rm-sc-ph" eager={i < 2} fade={false} />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={sl.src} alt="" loading={i < 3 ? 'eager' : 'lazy'} decoding="async" draggable={false} />
+                    )}
+                    <span className="rm-sc-shade" aria-hidden="true" />
+                    <span className={`rm-sc-tag${sl.kind === 'offer' ? ' rm-sc-tag-offer' : ''}`}>{sl.tag}</span>
+                    <span className="rm-sc-copy">
+                      <b className="rm-sc-headline">{sl.headline}</b>
+                      <small className="rm-sc-sub">{sl.sub}</small>
+                    </span>
+                  </span>
+                )}
               </button>
             </li>
           ))}
@@ -251,7 +285,7 @@ export function StudioShowcase({
                 type="button"
                 role="tab"
                 aria-selected={i === active}
-                aria-label={`Show slide ${i + 1}: ${sl.headline}`}
+                aria-label={`Show slide ${i + 1}: ${sl.kind === 'banner' ? sl.alt : sl.headline}`}
                 className="rm-sc-dot"
                 data-on={i === active ? '' : undefined}
                 onClick={() => goTo(i)}

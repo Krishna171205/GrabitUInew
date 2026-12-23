@@ -115,17 +115,14 @@ export default function LandingExperience({
       : null);
   const footerPhoto = cafe.cover_url || config.coverUrl;
   const live = offers.length;
+  // Only an offer the cafe has live: without one, the showcase has no offer slide.
   const offerSlide = offers[0]
     ? {
         badge: 'Live offer',
         headline: `${offerHeadline(offers[0])} on your order`,
         sub: offers[0].title || 'Tap to view all cafe offers',
       }
-    : {
-        badge: 'Cafe deals',
-        headline: 'Up to 20% off combos & brews',
-        sub: 'Tap to check live offers',
-      };
+    : null;
   // Till the cafe's handle is known: on localhost only, Instagram's search for the cafe, so the card can be
   // seen there; the live site leaves the card out.
   const instagramUrl = instagram
@@ -153,7 +150,9 @@ export default function LandingExperience({
       shortcuts={config.shortcuts}
       menuColor="#FFFFFF"
       look="studio"
-      showcase={{ title: 'Food & vibe', vibes: config.vibeSlides, offer: offerSlide }}
+      showcase={{ title: 'Food & vibe', vibes: config.vibeSlides, offer: offerSlide, banners: config.offerBanners }}
+      topPicks={config.topPicks}
+      palette={config.palette}
       footerInfo={
         footerPhoto
           ? {
@@ -208,6 +207,7 @@ export default function LandingExperience({
           instagramHandle={instagram}
           rails={config.rails ?? []}
           cart={cart}
+          palette={config.palette}
         />
       )}
     />

@@ -23,7 +23,7 @@ import { formatPaise } from '@/lib/utils';
 import { GoogleG } from './DineInParts';
 import GrabbitMascot, { MascotRoute, type MascotHandle } from './GrabbitMascot';
 import type { Place } from './RamyunHome';
-import { copyText, reducedMotion, shareLink, useFlash } from './ramyunKit';
+import { copyText, paletteVars, reducedMotion, shareLink, useFlash, type CafePalette } from './ramyunKit';
 import { SPUN, Said, Swap, talkMs } from './ramyunTalk';
 
 /** The games come with their page; RamyunExperience fetches them early, once the landing has settled. */
@@ -685,6 +685,7 @@ export default function RamyunPlace({
   feedbackExtra,
   initialRating,
   grabbit,
+  palette,
 }: {
   place: PagePlace;
   cafeName: string;
@@ -701,6 +702,8 @@ export default function RamyunPlace({
   initialRating?: number;
   /** A Grabbit cafe's own places (rewards, offers, booking): what they work from. */
   grabbit?: GrabbitPlaces;
+  /** The cafe's own colours, as on its landing. */
+  palette?: CafePalette | null;
 }) {
   const bunny = useRef<MascotHandle>(null);
   const [line, setLine] = useState(
@@ -753,7 +756,7 @@ export default function RamyunPlace({
   };
 
   return (
-    <div className="gb-wide rm-root rm-p" data-place={place}>
+    <div className="gb-wide rm-root rm-p" data-place={place} data-palette={palette ? '' : undefined} style={paletteVars(palette)}>
       <header className="rm-p-bar">
         <button type="button" className="rm-p-back" onClick={onBack} aria-label={`Back to ${cafeName}`}>
           <MS name="arrow_back" size={22} />

@@ -888,6 +888,15 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
 .rm-sc-dots { display: flex; align-items: center; justify-content: center; gap: 5px; pointer-events: auto; }
 .rm-sc-dot { width: 5px; height: 5px; padding: 0; border: 0; border-radius: 999px; background: rgba(255,255,255,.42); cursor: pointer; transition: width 240ms var(--rm-ease), background-color 200ms ease; }
 .rm-sc-dot[data-on] { width: 18px; background: #fff; }
+/* A cafe's own offer banner fills the card on a phone, whose card is near its 2:1 shape (only a sliver of a
+   side, or of the bottom, under the dock, is cut). In a wider card it is whole, on a blurred copy of itself.
+   A light shade at the foot keeps the dots and the button clear of the artwork. */
+.rm-sc-media > .rm-sc-bn-art { object-position: 50% 0; }
+.rm-sc-media > .rm-sc-bn-fill { inset: -72px; width: calc(100% + 144px); max-width: none; height: calc(100% + 144px); filter: blur(22px) brightness(.7) saturate(1.1); }
+.rm-sc-bn-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(10,12,16,0) 58%, rgba(10,12,16,.42) 100%); }
+@media (min-width: 420px) and (max-width: 859px) {
+  .rm-sc-media > .rm-sc-bn-art { object-fit: contain; }
+}
 
 .rm-c[data-look="studio"] .rm-s-cta { position: relative; pointer-events: auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: auto; max-width: 100%; height: 40px; margin: 0; padding: 0 5px 0 12px; border: 1px solid rgba(255,255,255,.24); border-radius: 999px; background: linear-gradient(135deg, rgba(22,104,242,.95) 0%, rgba(0,72,186,.95) 100%); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: #fff; box-shadow: 0 8px 18px -8px rgba(0,48,140,.65), inset 0 1px 0 rgba(255,255,255,.26); transition: transform 180ms var(--rm-ease), box-shadow 200ms ease, filter 200ms ease; }
 .rm-c[data-look="studio"] .rm-s-cta:active { transform: scale(.97); }
@@ -988,6 +997,10 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
   .rm-sc-dock { left: 16px; right: 16px; bottom: 16px; gap: 8px; }
   .rm-sc-dot { width: 6px; height: 6px; }
   .rm-sc-dot[data-on] { width: 20px; }
+  .rm-sc { --sc-dock: 76px; }
+  /* The banner whole and centred, as much blur above it as below, where the dock sits. */
+  .rm-sc-media > .rm-sc-bn-art { top: calc(var(--sc-dock) + 6px); height: calc(100% - 2 * var(--sc-dock) - 12px); object-fit: contain; object-position: 50% 50%; }
+  .rm-sc-bn-shade { display: none; }
   .rm-c[data-look="studio"] .rm-s-cta { height: 46px; padding: 0 6px 0 16px; gap: 9px; }
   .rm-s-cta-main { gap: 8px; }
   .rm-s-cta-label { font-size: 14.5px; }
@@ -1026,6 +1039,64 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
   .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-hi { margin-bottom: 2px; font-size: 18px; }
   .rm-c[data-look="studio"]:not([data-cover]) .rm-hs-arrow { right: 0; bottom: -11px; width: 24px; height: 24px; }
 }
+/* The dish rows under the menu card (StudioDishRows), after the cafe's own site: "Explore more", photo tiles
+   into the menu's sections (a white frame, the photo square, the name in small capitals), and "Top picks",
+   cards that step along by themselves (photo, veg mark, name, price and a View button). On a phone each row
+   runs to the screen's edges and scrolls sideways; on a wide screen they go across the page, under the menu
+   card and the sections beside it. */
+.rm-dr { display: grid; gap: 2px; min-width: 0; }
+.rm-dr-sec { display: grid; gap: 8px; min-width: 0; }
+.rm-dr-cats, .rm-dr-picks { list-style: none; display: grid; grid-auto-flow: column; margin: 0 -16px; padding: 4px 16px 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; scrollbar-width: none; }
+.rm-dr-cats::-webkit-scrollbar, .rm-dr-picks::-webkit-scrollbar { display: none; }
+.rm-dr-cats > li, .rm-dr-picks > li { display: grid; min-width: 0; scroll-snap-align: start; }
+.rm-dr-cats { grid-auto-columns: 98px; gap: 10px; }
+.rm-dr-cat { display: grid; grid-template-rows: auto 1fr; gap: 0; width: 100%; padding: 6px; border: 0; border-radius: 14px; background: #fff; color: #212529; box-shadow: 0 2px 10px rgba(0,0,0,.08); cursor: pointer; text-align: center; transition: transform 200ms var(--rm-ease), box-shadow 200ms ease; }
+.rm-dr-cat:active { transform: scale(.97); }
+.rm-dr-cat:focus-visible, .rm-dr-view:focus-visible { outline: 2.5px solid var(--c-blue); outline-offset: 2px; }
+.rm-dr-cat-ph { width: 100%; aspect-ratio: 1; border-radius: 10px; }
+.rm-dr-cat-name { display: grid; place-items: center; min-height: calc(2 * 1.2em + 10px); padding: 6px 2px 2px; font-family: var(--font-display), var(--font-ui), sans-serif; font-size: 10.5px; font-weight: 600; line-height: 1.2; letter-spacing: .02em; text-transform: uppercase; text-wrap: balance; }
+.rm-dr-picks { grid-auto-columns: min(42vw, 200px); gap: 12px; }
+.rm-dr-pick { position: relative; display: grid; grid-template-rows: auto 1fr; border-radius: 15px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.03), 0 2px 10px rgba(0,0,0,.1); overflow: hidden; transition: transform 200ms var(--rm-ease), box-shadow 200ms ease; }
+.rm-dr-pick-ph { margin: 8px 8px 0; aspect-ratio: 1; border-radius: 10px; }
+.rm-dr-pick-body { display: grid; grid-template-rows: auto 1fr auto; gap: 5px; padding: 9px 11px 11px; }
+.rm-dr-mark { width: 13px; height: 13px; border: 1.5px solid var(--mk); border-radius: 3px; display: grid; place-items: center; }
+.rm-dr-mark::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--mk); }
+.rm-dr-mark[data-kind="veg"] { --mk: #17A34A; }
+.rm-dr-mark[data-kind="non"] { --mk: #D93025; }
+.rm-dr-mark[data-kind="egg"] { --mk: #E8A400; }
+.rm-dr-pick-name { margin: 0; font-family: var(--font-display), var(--font-ui), sans-serif; font-size: 14px; font-weight: 700; line-height: 1.22; color: #212121; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rm-dr-pick-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.rm-dr-pick-price { font-family: var(--font-display), var(--font-ui), sans-serif; font-size: 14px; font-weight: 700; color: #212121; }
+/* View is the card's one control; it reaches over the whole card, so a tap anywhere on the card works. */
+.rm-dr-view { position: static; flex: none; padding: 6px 13px; border: 0; border-radius: 8px; background: var(--c-blue); color: #fff; font-family: var(--font-display), var(--font-ui), sans-serif; font-size: 12.5px; font-weight: 600; line-height: 1.2; cursor: pointer; transition: filter 160ms ease; }
+.rm-dr-view::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.rm-dr-pick:active { transform: scale(.98); }
+.rm-dr-dots { display: flex; justify-content: center; gap: 6px; margin-top: -2px; }
+.rm-dr-dot { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: rgba(18,20,24,.16); cursor: pointer; transition: background-color 200ms ease, transform 200ms var(--rm-ease); }
+.rm-dr-dot[data-on] { background: var(--c-blue); transform: scale(1.15); }
+@media (min-width: 860px) {
+  .rm-dr { gap: 8px; }
+  .rm-dr-sec { gap: 12px; }
+  .rm-dr-cats, .rm-dr-picks { margin: 0; padding: 4px 2px 12px; scroll-padding-inline: 2px; }
+  .rm-dr-cats { grid-auto-columns: calc((100% - 6 * 16px) / 7); gap: 16px; }
+  .rm-dr-cat-name { font-size: 11.5px; padding-top: 8px; }
+  .rm-dr-picks { grid-auto-columns: calc((100% - 4 * 18px) / 5); gap: 18px; }
+  .rm-dr-pick-ph { margin: 10px 10px 0; }
+  .rm-dr-pick-body { padding: 10px 14px 14px; gap: 6px; }
+  .rm-dr-pick-name { font-size: 16px; }
+  .rm-dr-pick-price { font-size: 15px; }
+  .rm-dr-view { padding: 7px 16px; font-size: 13px; }
+  /* The rows go across the page under the menu card and the sections; the menu card no longer stays put,
+     or it would ride over them. */
+  .rm-s-grid[data-rows] > .rm-dr { grid-column: 1 / -1; grid-row: 2; }
+  .rm-c[data-look="studio"] .rm-s-grid[data-rows] > .rm-s-hero { grid-row: 1; position: relative; top: auto; }
+  .rm-s-grid[data-rows] > .rm-s-side { grid-row: 1; grid-column: 2; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .rm-dr-cat:hover, .rm-dr-pick:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(0,0,0,.03), 0 14px 26px -16px rgba(18,20,24,.4); }
+  .rm-dr-pick:hover .rm-dr-view { filter: brightness(1.08); }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .rm-sc-arrow:hover { background: #fff; transform: scale(1.06); }
   .rm-c[data-look="studio"] .rm-s-cta:hover { filter: brightness(1.06); box-shadow: 0 16px 30px -10px rgba(0,85,212,.8), 0 0 0 1px rgba(255,255,255,.26), inset 0 1px 0 rgba(255,255,255,.36); }
@@ -1034,6 +1105,40 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
   .rm-sc-slide:hover .rm-sc-ph > img[data-ready] { transform: scale(1.04); }
   .rm-c[data-look="studio"] :is(.rm-s-tile, .rm-s-row):hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(18,20,24,.05), 0 18px 30px -22px rgba(18,20,24,.45); }
   .rm-c[data-look="studio"] :is(.rm-s-tile, .rm-s-row):hover :is(.rm-s-go, .rm-s-sq) { background: var(--c-blue); color: #fff; }
+}
+/* A cafe in its own colours (data-palette, from lib/cafeLanding.ts: The Hims Cafe's sage and olive, read off
+   thehims.cafe). Its accent where Grabbit's blue was (the menu button, the marks, stars, dots, the bunny's words
+   and the footer), pale tints of its paper for the chips, its paper behind the cards, the section titles as its
+   site has them (centred between two short rules, in Figtree), and the 3D icons turned to its hue (paletteVars
+   works the filter out). The bunny stays Grabbit's blue. */
+:is(.rm-c, .rm-p)[data-palette] {
+  --c-blue: var(--pal-accent);
+  --c-chip: color-mix(in srgb, var(--pal-paper) 50%, #fff);
+  --c-mist: color-mix(in srgb, var(--pal-paper) 40%, #fff);
+}
+.rm-c[data-look="studio"][data-palette] { --s-paper: var(--pal-paper); }
+:is(.rm-c, .rm-p)[data-palette] .rm-p3-gl { filter: var(--pal-icons); }
+.rm-c[data-palette] .rm-b-card[data-hint] { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--pal-accent) 42%, transparent), 0 22px 34px -24px rgba(18,20,24,.45); }
+.rm-c[data-look="studio"][data-palette]:not([data-cover]) .rm-hs-voice { color: color-mix(in srgb, var(--pal-accent) 70%, transparent); }
+.rm-c[data-look="studio"][data-palette]:not([data-cover]) .rm-hs-hi { color: color-mix(in srgb, var(--pal-deep) 80%, transparent); }
+.rm-c[data-look="studio"][data-palette]:not([data-cover]) .rm-hs-when { color: color-mix(in srgb, var(--pal-deep) 66%, transparent); }
+.rm-c[data-look="studio"][data-palette]:not([data-cover]) .rm-hs-when::before { color: color-mix(in srgb, var(--pal-deep) 40%, transparent); }
+.rm-c[data-look="studio"][data-palette] .rm-s-cta { border-color: rgba(255,255,255,.22); background: var(--pal-accent); box-shadow: 0 8px 18px -8px rgba(28,40,20,.6), inset 0 1px 0 rgba(255,255,255,.22); }
+.rm-c[data-palette] .rm-s-footer, .rm-c[data-palette] .rm-s-footer-dl > div { background: var(--pal-accent); }
+/* On the olive, the footer's quieter lines go full cream, or they would be too faint to read. */
+.rm-c[data-palette] :is(.rm-s-footer-addr, .rm-s-footer-dl dt, .rm-s-footer-meta, .rm-s-footer-credit) { color: #FAF7F2; }
+.rm-c[data-palette] .rm-s-title { justify-content: center; gap: 14px; margin: 16px 4px 2px; font-family: var(--font-display), var(--font-ui), sans-serif; font-size: 17px; font-weight: 500; line-height: 1.15; letter-spacing: .05em; text-transform: none; color: #212121; }
+.rm-c[data-palette] .rm-s-title::before, .rm-c[data-palette] .rm-s-title::after { content: ''; flex: none; width: 30px; height: 1px; background: rgba(33,33,33,.5); }
+@media (min-width: 860px) {
+  .rm-c[data-palette] .rm-s-title { font-size: 21px; margin-top: 22px; gap: 18px; }
+  .rm-c[data-palette] .rm-s-title::before, .rm-c[data-palette] .rm-s-title::after { width: 40px; }
+}
+/* A place's main button in the deep shade, not Grabbit's navy. */
+.rm-p[data-palette] .rm-p-btn:not(.rm-p-btn-quiet) { background: var(--pal-deep); }
+.rm-p[data-palette] :is(.rm-p-note, .rm-p-input):focus { border-color: color-mix(in srgb, var(--pal-accent) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-accent) 16%, transparent); }
+@media (hover: hover) and (pointer: fine) {
+  .rm-p[data-palette] .rm-p-btn:not(.rm-p-btn-quiet):not(:disabled):hover { background: color-mix(in srgb, var(--pal-deep) 88%, #fff); }
+  .rm-c[data-look="studio"][data-palette] .rm-s-cta:hover { box-shadow: 0 16px 30px -10px rgba(28,40,20,.7), 0 0 0 1px rgba(255,255,255,.24), inset 0 1px 0 rgba(255,255,255,.3); }
 }
 @media (prefers-reduced-motion: reduce) {
   .rm-root *, .rm-root *::before, .rm-root *::after { animation: none !important; transition: none !important; }

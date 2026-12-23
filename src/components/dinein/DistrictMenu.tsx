@@ -37,7 +37,7 @@ import { beVietnam, eduHand, libreBaskerville } from '@/fonts/google';
 import { FeedbackSheet, GoogleG, InstagramIcon, WifiSheet } from './DineInParts';
 import type { MenuSlot } from './RamyunExperience';
 import type { Place } from './RamyunHome';
-import type { Dish } from './ramyunKit';
+import { paletteVars, type CafePalette, type Dish } from './ramyunKit';
 import { DISTRICT_CSS } from './districtStyles';
 
 type Item = GrabbitMenuItem;
@@ -790,6 +790,7 @@ export default function DistrictMenu({
   instagramHandle,
   rails,
   cart,
+  palette,
 }: {
   slot: MenuSlot;
   slug: string;
@@ -804,6 +805,8 @@ export default function DistrictMenu({
   /** Sections shown as rows of dishes on the front page. */
   rails: string[];
   cart: DistrictCart;
+  /** The cafe's own colours for District's blue (the glow, the books, the tints): none keeps District's. */
+  palette?: CafePalette | null;
 }) {
   const { dishes, groups, start, onBack, onPlace } = slot;
   const router = useRouter();
@@ -871,8 +874,14 @@ export default function DistrictMenu({
     return () => window.removeEventListener('popstate', onPop);
   }, [books]);
 
-  // From the landing's shortcut into a section: straight into its book, at it.
+  // From the landing's shortcut into a section: straight into its book, at it. From one of its top picks: the
+  // menu with that dish's sheet open over it.
   useEffect(() => {
+    if (start.dish && !entry().dmSheet) {
+      const d = dishes.find((x) => x.id === start.dish);
+      if (d) openLayer({ kind: 'dish', item: d });
+      return;
+    }
     if (!start.group || entry().dmBook) return;
     const b = bookOf(start.group);
     if (b) openBook(b, start.group);
@@ -981,7 +990,7 @@ export default function DistrictMenu({
     ));
 
   return (
-    <div className={`dm-root ${FONTS}`}>
+    <div className={`dm-root ${FONTS}`} data-palette={palette ? '' : undefined} style={paletteVars(palette)}>
       <main className="dm-page" aria-hidden={book ? true : undefined}>
         <header className="dm-hero">
           <button type="button" className="dm-back" onClick={onBack} aria-label="Back">
