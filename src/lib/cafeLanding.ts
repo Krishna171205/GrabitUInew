@@ -14,6 +14,8 @@ export type LandingCafe = {
   displayName?: string;
   /** The cover behind the landing and over the menu, where the outlet has none of its own. */
   coverUrl?: string;
+  /** The cafe's logo, at the top of the landing in place of its name (which stays as its text alternative). */
+  logoUrl?: string;
   /** The bunny's lines that belong to the cafe. */
   talk: HomeTalk;
   /** The menu's sections in this order; sections not named follow in the menu's own order. */
@@ -49,11 +51,14 @@ export type LandingCafe = {
 
 const HIMS_KNOWLEDGE_PARK: LandingCafe = {
   displayName: 'The Hims Cafe',
-  // thehims.cafe's own sage page and olive green (as of 2026-12-23); `deep` is a darker shade of that olive,
-  // so the footer's small text and the menu's book titles stay readable on it.
-  palette: { paper: '#D8DED5', accent: '#5A7A4A', deep: '#3D5434' },
+  // The brand logo's own bright yellow and black (read off its pixels on thehims.cafe, 2026-12-24) on a white
+  // page: the yellow fills the buttons, chips and marks, black is everything written on it (8.6:1; white on that
+  // yellow is only 2:1) and the footer, the places' main button and the menu's books.
+  palette: { paper: '#FFFFFF', accent: '#FFA53C', deep: '#1B1A18', on: '#1B1A18', ink: '#1B1A18' },
   // The outlet has no cover of its own yet: the brand's photo stands in until it does.
   coverUrl: 'https://d1k5bio7n5wlqi.cloudfront.net/hims/cover.jpg',
+  // The brand's own logo, as thehims.cafe shows it (2026-12-24), trimmed to its edges. It's on white, as the page is.
+  logoUrl: '/cafes/the-hims-cafe/logo.png',
   talk: {
     hi: 'Namaste!',
     tip: 'Psst… don’t skip the momos!',

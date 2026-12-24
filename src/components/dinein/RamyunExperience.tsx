@@ -202,9 +202,12 @@ export default function RamyunExperience({
   instagramUrl,
   topPicks,
   palette,
+  nameLogo,
 }: {
   /** The cafe's own colours on the landing and its places, in place of Grabbit's blue. */
   palette?: CafePalette | null;
+  /** The cafe's logo, at the top of the landing in place of its name (which stays as its text alternative). */
+  nameLogo?: string | null;
   /**
    * The studio look's "Top picks" row of photos: these dishes, by name (those on this menu with a photo, in
    * this order; its best sellers where too few are).
@@ -588,6 +591,7 @@ export default function RamyunExperience({
           footerInfo={footerInfo}
           dishRows={dishRows}
           palette={palette}
+          nameLogo={nameLogo}
         />
       ) : view === 'menu' && renderMenu ? (
         renderMenu({ dishes, groups, status, start, onBack: goHome, onPlace: (p) => enterPlace(p, null, true) })

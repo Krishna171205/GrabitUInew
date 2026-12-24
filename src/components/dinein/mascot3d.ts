@@ -2413,6 +2413,39 @@ function iconModel(name: PropIcon, k: Kit) {
   return model;
 }
 
+/**
+ * An icon's blues in a cafe's own colour (its palette's accent), drawn in it rather than filtered to it, which
+ * would darken a light colour to a muddy one. Copies of the kit's materials, so the mascot and every other
+ * icon keep theirs: the body a little under the colour, as the studio's light lifts it, the coin's ring a pale
+ * tint, the game pad near-black with buttons in tints. Returns the copies, for disposing.
+ */
+function tintIcon(model: Object3D, { mat: m }: Kit, tint: string): Material[] {
+  const { h, s, l } = new Color(tint).getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
+  const copy = (from: Material, sat: number, light: number) => {
+    const c = (from as MeshPhysicalMaterial).clone();
+    c.color.setHSL(h, sat, light, SRGBColorSpace);
+    return c;
+  };
+  const swap = new Map<Material, Material>([
+    [m.coin, copy(m.coin, s, l * 0.78)],
+    [m.blue, copy(m.blue, s, l * 0.78)],
+    [m.starTop, copy(m.starTop, s, l * 0.78)],
+    // The coin's ring a deeper shade, so its white star stands out from a light colour.
+    [m.pale, copy(m.pale, s, l * 0.55)],
+    [m.pad, copy(m.pad, 0.12, 0.11)],
+    [m.slot, copy(m.slot, 0.1, 0.3)],
+    [m.btnA, copy(m.btnA, s, 0.78)],
+    [m.btnB, copy(m.btnB, s, 0.88)],
+    [m.btnC, copy(m.btnC, s, l * 0.78)],
+  ]);
+  model.traverse((o) => {
+    const mesh = o as Mesh;
+    const to = mesh.isMesh ? swap.get(mesh.material as Material) : undefined;
+    if (to) mesh.material = to;
+  });
+  return [...swap.values()];
+}
+
 /** An icon's studio: the mascot's surroundings, a key light and a rim light, and no shadow. */
 function iconStudio(scene: Scene) {
   scene.environment = (engine() as Engine).env;
@@ -2460,6 +2493,8 @@ class Icon implements Drawable, IconView {
   /** Its shaders still compiling (warmUp): nothing's drawn till they're in. */
   cold = false;
   ready: Promise<void>;
+  /** Its own materials, where it's drawn in a cafe's colour (tintIcon). */
+  own: Material[] = [];
   spinAt = -1e9;
   wasSpinning = false;
   ro: ResizeObserver;
@@ -2470,11 +2505,14 @@ class Icon implements Drawable, IconView {
     public box: HTMLElement,
     name: PropIcon,
     private onLost: () => void,
+    tint?: string,
   ) {
     this.ctx = cv.getContext('2d') as CanvasRenderingContext2D;
     this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     iconStudio(this.scene);
-    const model = iconModel(name, kit());
+    const k = kit();
+    const model = iconModel(name, k);
+    if (tint) this.own = tintIcon(model, k, tint);
     // Centred on its middle, so it turns in place.
     const b = new Box3().setFromObject(model);
     model.position.sub(b.getCenter(new Vector3()));
@@ -2585,14 +2623,18 @@ class Icon implements Drawable, IconView {
     this.ro.disconnect();
     this.io.disconnect();
     this.scene.clear();
+    this.own.forEach((m) => m.dispose());
   }
 }
 
-/** Draws the prop `name` on its own on `cv`, sized to `box`: a card's icon. Null if 3D can't be drawn here. */
-export function mountProp(cv: HTMLCanvasElement, box: HTMLElement, name: PropIcon, onLost: () => void): IconView | null {
+/**
+ * Draws the prop `name` on its own on `cv`, sized to `box`: a card's icon, in `tint` (a #RRGGBB colour) in place
+ * of Grabbit's blue where it's given. Null if 3D can't be drawn here.
+ */
+export function mountProp(cv: HTMLCanvasElement, box: HTMLElement, name: PropIcon, onLost: () => void, tint?: string): IconView | null {
   if (!engine()) return null;
   try {
-    return new Icon(cv, box, name, onLost);
+    return new Icon(cv, box, name, onLost, tint);
   } catch {
     return null;
   }

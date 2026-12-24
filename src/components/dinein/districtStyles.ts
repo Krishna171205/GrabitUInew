@@ -243,7 +243,8 @@ export const DISTRICT_CSS = `
   .dm-book, .dm-flow[data-settle] .dm-slide, .dm-filters, .dm-search { transition: none; }
 }
 /* A cafe in its own colours (data-palette on .dm-root, from lib/cafeLanding.ts): its paper for District's pale
-   blue, its deep shade for the books, its greens for the glow behind the name and for the offers. */
+   blue, its deep shade for the books, its accent for the glow behind the name and the offers, its ink shade for
+   the offers' title. */
 .dm-root[data-palette] {
   --dm-tint: var(--pal-paper); --dm-tint-line: color-mix(in srgb, var(--pal-deep) 16%, var(--pal-paper));
   --dm-on-tint: color-mix(in srgb, var(--pal-deep) 9%, transparent);
@@ -260,7 +261,7 @@ export const DISTRICT_CSS = `
 .dm-root[data-palette] .dm-offer { border-color: color-mix(in srgb, var(--pal-accent) 30%, #fff); box-shadow: 0 6px 18px -14px color-mix(in srgb, var(--pal-deep) 60%, transparent);
   background: linear-gradient(90deg, var(--pal-paper) 0%, color-mix(in srgb, var(--pal-paper) 55%, #fff) 38%, color-mix(in srgb, var(--pal-paper) 18%, #fff) 70%, #fff 100%); }
 .dm-root[data-palette] .dm-offers-h { background: linear-gradient(180deg, color-mix(in srgb, var(--pal-paper) 60%, #fff), #fff); }
-.dm-root[data-palette] .dm-offers-h h2 { color: var(--pal-accent); }
+.dm-root[data-palette] .dm-offers-h h2 { color: var(--pal-ink); }
 .dm-root[data-palette] .dm-offers-h::after { background: linear-gradient(90deg, rgba(255,255,255,0), color-mix(in srgb, var(--pal-accent) 70%, transparent), rgba(255,255,255,0)); }
 @media (min-width: 860px) {
   .dm-page, .dm-book-view > .dm-col { border-left: 1px solid var(--dm-line); border-right: 1px solid var(--dm-line); }

@@ -256,9 +256,12 @@ export default function RamyunHome({
   footerInfo,
   dishRows,
   palette,
+  nameLogo,
 }: {
   /** The cafe's own colours, in place of Grabbit's blue: none keeps Grabbit's. */
   palette?: CafePalette | null;
+  /** The cafe's logo, at the top of the landing in place of its name (which stays as its text alternative). */
+  nameLogo?: string | null;
   /** The studio look's rows of dishes under the menu card: none without them. */
   dishRows?: DishRows;
   /** The bunny's lines that belong to the cafe. */
@@ -926,8 +929,15 @@ export default function RamyunHome({
       ) : (
         <main className={`rm-b${studio ? ' rm-s' : ''}${enter ? ' rm-b-enter' : ''}`}>
           {studio && !cover && (
-            <header className="rm-s-plain-head">
-              <h1 className="rm-s-plain-name">{cafeName}</h1>
+            <header className="rm-s-plain-head" data-logo={nameLogo ? '' : undefined}>
+              <h1 className="rm-s-plain-name">
+                {nameLogo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="rm-s-plain-logo" src={nameLogo} alt={cafeName} fetchPriority="high" />
+                ) : (
+                  cafeName
+                )}
+              </h1>
               {talk.blurb && <p className="rm-s-plain-sub">{talk.blurb}</p>}
             </header>
           )}

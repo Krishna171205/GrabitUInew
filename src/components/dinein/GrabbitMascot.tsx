@@ -236,7 +236,8 @@ export default GrabbitMascot;
 
 /**
  * A card's icon in 3D: one of the mascot's own props (a coin, a tag, a game pad, a star, a pin) on its own,
- * lit like the mascot (mountProp in mascot3d). `fallback`, the card's flat icon, shows until three.js is in
+ * lit like the mascot (mountProp in mascot3d), in a cafe's accent where its palette sets one (--pal-accent).
+ * `fallback`, the card's flat icon, shows until three.js is in
  * and stays where WebGL isn't. It spins round once when the pointer comes over its card or the card is
  * pressed, and when `spin` turns true (the bunny pointing the card out).
  */
@@ -251,11 +252,19 @@ export function Prop3D({ name, fallback, spin = false, className = '' }: { name:
     const attach = (m: Engine | null) => {
       const cv = gl.current, el = box.current;
       if (gone || !m || !cv || !el) return;
-      const v = m.mountProp(cv, el, name, () => {
-        view.current = null;
-        el.removeAttribute('data-live');
-        setLive(false);
-      });
+      // A cafe in its own colours (data-palette) has its icons drawn in its accent.
+      const tint = getComputedStyle(el).getPropertyValue('--pal-accent').trim() || undefined;
+      const v = m.mountProp(
+        cv,
+        el,
+        name,
+        () => {
+          view.current = null;
+          el.removeAttribute('data-live');
+          setLive(false);
+        },
+        tint,
+      );
       if (!v) return;
       view.current = v;
       // Over the flat icon once it's drawn: before this paint, once a mascot has compiled the icons' shaders.

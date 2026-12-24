@@ -170,6 +170,7 @@ export default function LandingExperience({
       showcase={{ title: 'Food & vibe', vibes: config.vibeSlides, offer: offerSlide, banners: config.offerBanners }}
       topPicks={config.topPicks}
       palette={config.palette}
+      nameLogo={config.logoUrl ?? null}
       footerInfo={
         footerPhoto
           ? {
