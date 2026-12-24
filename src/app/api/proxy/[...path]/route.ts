@@ -19,6 +19,7 @@ async function mockProxyGet(pathParts: string[], searchParams: URLSearchParams):
     getMockBookingInfo,
     getMockBookingSlots,
     getMockCafeMenu,
+    getMockLoyalty,
     getMockOffers,
     getMockReviews,
     getMockSlots,
@@ -55,6 +56,11 @@ async function mockProxyGet(pathParts: string[], searchParams: URLSearchParams):
   }
   if (section === 'offers' && slug && !sub) {
     return NextResponse.json(getMockOffers(slug));
+  }
+  // Coins and the stamp card, where an outlet's are tried out here; elsewhere they stay unavailable, as before.
+  if (section === 'loyalty' && (!slug || (slug === 'stamps' && !sub))) {
+    const program = getMockLoyalty(Number(searchParams.get('cafeId')));
+    if (program) return NextResponse.json(slug ? program.stamps : program.coins);
   }
   if (section === 'slots' && slug && !sub) {
     return NextResponse.json({ slots: getMockSlots(slug, searchParams.get('date')) });

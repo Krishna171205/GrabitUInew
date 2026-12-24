@@ -103,6 +103,23 @@ export default function LandingExperience({
     [slug],
   );
 
+  // A free-item reward ("Free Oreo Cheesecake") shows that dish's photo on the milestones, where the menu has it.
+  const rewardPhoto = useCallback(
+    (label: string) => {
+      const want = label.toLowerCase().replace(/^\s*(a\s+)?free\s+/, '').trim();
+      if (want.length < 3) return null;
+      const shot = items.filter((i) => i.image_url && hasRealPhoto(i.image_url, slug));
+      const name = (i: GrabbitMenuItem) => i.name.toLowerCase().trim();
+      // The dish itself first, then a dish named for it, then the dish it names.
+      const hit =
+        shot.find((i) => name(i) === want) ??
+        shot.find((i) => name(i).includes(want)) ??
+        shot.find((i) => name(i).length >= 4 && want.includes(name(i)));
+      return hit?.image_url ?? null;
+    },
+    [items, slug],
+  );
+
   const name = config.displayName ?? cafe.name;
   const home = cafePath('');
   const hours = cafe.hours?.length ? cafe.hours : everyDay(cafe.opening_time, cafe.closing_time);
@@ -187,6 +204,7 @@ export default function LandingExperience({
         offers,
         sharePath: home,
         booking,
+        rewardPhoto,
       }}
       // Feedback goes to Grabbit's table feedback, as the cafe's own menu page sends it.
       feedback={{

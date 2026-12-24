@@ -6,6 +6,7 @@
 import type { RealCafe } from '@/components/gb/cards';
 import type { GrabbitOffer } from '@/components/gb/offers';
 import type { BookingInfo } from '@/lib/booking';
+import type { LoyaltyBalance, StampStatus } from '@/lib/loyalty';
 import type {
   GrabbitAvailableSlot,
   GrabbitCafe,
@@ -457,6 +458,46 @@ const MOCK_BOOKING: Record<string, BookingInfo> = {
     timezone: 'Asia/Kolkata',
   },
 };
+
+/**
+ * Coins and a stamp card, per outlet, as a guest who hasn't collected any sees them: none, as they read here
+ * otherwise, except where the Rewards page's milestones are being tried out. The Hims Cafe, Knowledge Park's
+ * are SAMPLES, not the cafe's own: its rewards aren't known (live, the API shows loyalty only to a logged-in
+ * guest), so the page can be seen here. Like all of this file, never served where the API is set.
+ */
+const MOCK_LOYALTY: Record<string, { coins: LoyaltyBalance; stamps: StampStatus }> = {
+  'the-hims-cafe-knowledge-park': {
+    coins: {
+      active: true,
+      earn_pct: 5,
+      redeem_value_per_point: 1,
+      min_points_to_redeem: 50,
+      min_order_value_to_redeem: 0,
+      max_redeem_pct: 50,
+      points: 0,
+      lifetime_pts: 0,
+    },
+    stamps: {
+      active: true,
+      card_size: 10,
+      stamps: 0,
+      lifetime_stamps: 0,
+      stamped_today: false,
+      tiers: [
+        { stamps: 3, reward_label: 'Free Iced Tea', reward_type: 'free_item', value: 0 },
+        { stamps: 6, reward_label: 'Free Oreo Cheesecake', reward_type: 'free_item', value: 0 },
+        { stamps: 10, reward_label: '₹150 off', reward_type: 'flat_off', value: 150 },
+      ],
+      next: { stamps: 3, reward_label: 'Free Iced Tea', reward_type: 'free_item', value: 0 },
+    },
+  },
+};
+
+/** An outlet's coins and stamp card here, by its id as the loyalty calls ask; null where it has none. */
+export function getMockLoyalty(cafeId: number): { coins: LoyaltyBalance; stamps: StampStatus } | null {
+  const slug = MOCK_CAFES.find((c) => c.id === cafeId)?.slug;
+  return (slug && MOCK_LOYALTY[slug]) || null;
+}
 
 export function getMockBookingInfo(slug: string): BookingInfo {
   return MOCK_BOOKING[slug] ?? { bookings_open: false, waitlist_open: false, max_party: 0, days_ahead: 0, timezone: 'Asia/Kolkata' };

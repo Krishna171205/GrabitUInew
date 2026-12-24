@@ -347,16 +347,74 @@ export const RAMYUN_CSS = `
 /* A heading inside a place's page, for its second part. */
 .rm-p-sub { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; color: var(--c-ink); text-align: center; }
 
-/* Rewards: the guest's coins, what they're worth and how they're earned, then their stamp card. */
-.rm-p-coins { padding: 22px 20px 18px; text-align: center; }
-.rm-p-coins-n { margin: 0; font-size: 15px; font-weight: 600; color: var(--c-muted); }
-.rm-p-coins-n b { display: block; margin-bottom: 4px; font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -.03em; color: var(--c-ink); font-variant-numeric: tabular-nums; }
-.rm-p-coins-worth { margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--c-blue); }
+/* Rewards: how coins are earned, and the stamp card, where the card has no milestones on it (below). */
 .rm-p-facts { display: grid; gap: 9px; margin: 16px 0 0; padding: 14px 0 0; border-top: 1.5px dashed var(--c-line); list-style: none; text-align: left; }
 .rm-p-facts li { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--c-text); }
 .rm-p-facts .rm-ic { flex: none; color: var(--c-blue); }
 .rm-p-stamps { margin-top: 16px; border-radius: 20px; box-shadow: var(--c-shadow); }
 .rm-p-skel { height: 172px; box-shadow: none; background: linear-gradient(100deg, var(--c-mist) 30%, #FBFCFE 50%, var(--c-mist) 70%) 0 0 / 300% 100%; animation: rm-p-shimmer 1.4s linear infinite; }
+
+/* Rewards as milestones: the guest's coins over a track of the card's milestones, "You are here" on the
+   last one reached; then each milestone in a column, what it gives and how to reach it. */
+.rm-ms-card { padding: 0; overflow: hidden; }
+.rm-ms-coins { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 14px 13px 16px; }
+.rm-ms-coins + .rm-ms-trackwrap { border-top: 1.5px dashed var(--c-line); }
+.rm-ms-coins-n { margin: 0; display: flex; align-items: baseline; gap: 7px; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--c-ink); }
+.rm-ms-coins-n b { font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: -.03em; text-transform: none; font-variant-numeric: tabular-nums; }
+.rm-ms-coins-rate { margin: 3px 0 0; font-size: 12px; font-weight: 500; color: var(--c-muted); }
+.rm-ms-guest-t { margin: 0; font-size: 15.5px; font-weight: 800; line-height: 1.25; letter-spacing: -.01em; color: var(--c-ink); }
+.rm-ms-coins-rate:empty { display: none; }
+.rm-ms-history { flex: none; display: inline-flex; align-items: center; gap: 1px; height: 34px; padding: 0 6px 0 12px; border-radius: 11px; box-shadow: inset 0 0 0 1.5px var(--c-blue); color: var(--c-blue); font-size: 12.5px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background-color 200ms ease, transform 160ms var(--rm-ease); }
+.rm-ms-history:active { transform: scale(.97); }
+@media (hover: hover) { .rm-ms-history:hover { background: color-mix(in srgb, var(--c-blue) 8%, #fff); } }
+.rm-ms-go { gap: 5px; padding: 0 13px 0 10px; background: var(--c-blue); color: #fff; box-shadow: none; }
+@media (hover: hover) { .rm-ms-go:hover { background: color-mix(in srgb, var(--c-blue) 86%, #000); } }
+.rm-ms-facts { margin: 0; padding: 12px 16px 16px; }
+.rm-ms-trackwrap { padding: 10px 0 14px; }
+.rm-ms-track { display: flex; margin: 0; padding: 28px 6px 2px; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.rm-ms-track::-webkit-scrollbar { display: none; }
+.rm-ms-stop { position: relative; flex: 1 0 70px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+/* The line on to the next stop, filled as far as the guest has come. */
+.rm-ms-stop:not(:last-child)::before, .rm-ms-stop:not(:last-child)::after { content: ''; position: absolute; top: 17.5px; left: calc(50% + 25px); width: calc(100% - 50px); height: 5px; border-radius: 3px; background: var(--c-line); }
+.rm-ms-stop:not(:last-child)::after { background: var(--c-blue); transform: scaleX(var(--ms-fill, 0)); transform-origin: left; }
+.rm-ms-node { position: relative; z-index: 1; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: var(--c-chip); color: var(--c-blue); }
+.rm-ms-prop { display: block; width: 82%; height: 82%; }
+.rm-ms-node img, .rm-ms-badge img { width: 100%; height: 100%; object-fit: cover; }
+.rm-ms-stop:not([data-reached]) .rm-ms-node { filter: grayscale(1); opacity: .5; }
+.rm-ms-stop[data-here] .rm-ms-node { box-shadow: 0 0 0 2.5px #fff, 0 0 0 4.5px var(--c-blue); }
+.rm-ms-pin { position: absolute; z-index: 2; top: -28px; left: 50%; transform: translateX(-50%); padding: 4px 8px; border-radius: 7px; background: var(--c-blue); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 1.2; letter-spacing: .01em; white-space: nowrap; }
+.rm-ms-pin::after { content: ''; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; background: inherit; border-radius: 2px; transform: translateX(-50%) rotate(45deg); z-index: -1; }
+.rm-ms-name { margin-top: 7px; max-width: 80px; font-size: 12px; font-weight: 700; line-height: 1.25; color: var(--c-ink); text-wrap: balance; }
+.rm-ms-stop:not([data-reached]) .rm-ms-name { color: var(--c-muted); font-weight: 600; }
+.rm-ms-at { margin-top: 1px; font-size: 10.5px; font-weight: 500; color: var(--c-muted); }
+.rm-ms-next { margin: 12px 16px 0; font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--c-text); text-wrap: pretty; }
+.rm-ms-next b { font-weight: 800; color: var(--c-ink); }
+.rm-ms-h { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 24px 0 0; font-family: var(--font-display), var(--font-ui), sans-serif; font-size: 14.5px; font-weight: 500; line-height: 1.15; letter-spacing: .05em; color: #212121; }
+.rm-ms-h::before, .rm-ms-h::after { content: ''; flex: none; width: 24px; height: 1px; background: rgba(33,33,33,.5); }
+.rm-ms-list { margin-top: 12px; padding: 16px 14px 2px 12px; list-style: none; }
+.rm-ms-item { position: relative; display: grid; grid-template-columns: 44px 1fr; gap: 12px; padding-bottom: 16px; }
+/* Down to the next milestone: solid once it's reached, dashed while it's still ahead. */
+.rm-ms-item:not([data-last])::before { content: ''; position: absolute; left: 21px; top: 51px; bottom: 5px; width: 2px; border-radius: 2px; background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--c-blue) 55%, #fff) 0 6px, transparent 6px 11px); }
+.rm-ms-item[data-state="done"]::before { background: var(--c-blue); }
+.rm-ms-badge { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: var(--c-chip); color: var(--c-blue); }
+.rm-ms-item[data-state="ahead"] .rm-ms-badge { filter: saturate(.55); }
+.rm-ms-body { min-width: 0; padding-top: 2px; }
+.rm-ms-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+.rm-ms-head h3 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; color: var(--c-ink); }
+.rm-ms-chip { display: inline-flex; align-items: center; gap: 3px; height: 21px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.rm-ms-chip[data-kind="done"] { background: color-mix(in srgb, var(--c-blue) 14%, #fff); color: color-mix(in srgb, var(--c-blue) 72%, #0F172A); }
+.rm-ms-chip[data-kind="here"] { background: var(--c-blue); color: #fff; }
+.rm-ms-chip[data-kind="ahead"] { background: #F3EAC8; color: #5A4A12; }
+.rm-ms-gives { margin: 3px 0 0; font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--c-text); }
+.rm-ms-rules { margin-top: 9px; border-radius: 11px; background: var(--c-mist); }
+.rm-ms-rules summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 9px 8px 12px; font-size: 12.5px; font-weight: 600; color: var(--c-ink); list-style: none; cursor: pointer; }
+.rm-ms-rules summary::-webkit-details-marker { display: none; }
+.rm-ms-rules summary .ms, .rm-ms-rules summary > span:last-child { transition: transform 200ms var(--rm-ease); }
+.rm-ms-rules[open] summary > :last-child { transform: rotate(180deg); }
+.rm-ms-rules ul { margin: 0; padding: 0 12px 10px 27px; list-style: disc; font-size: 12px; font-weight: 500; line-height: 1.45; color: var(--c-muted); }
+.rm-ms-rules li::marker { color: var(--c-blue); }
+.rm-ms-rules li + li { margin-top: 4px; }
+.rm-ms-wallet:not(:empty) { margin-top: 12px; }
 
 /* Offers & refer a friend: the live offers, then the friend's part. */
 .rm-p-offers { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }

@@ -21,6 +21,7 @@ import { fmtDay, fmtTime, type BookingInfo } from '@/lib/booking';
 import type { LoyaltyBalance, StampStatus } from '@/lib/loyalty';
 import { formatPaise } from '@/lib/utils';
 import { GoogleG } from './DineInParts';
+import { RewardMilestones } from './RewardMilestones';
 import GrabbitMascot, { MascotRoute, type MascotHandle } from './GrabbitMascot';
 import type { Place } from './RamyunHome';
 import { copyText, paletteVars, reducedMotion, shareLink, useFlash, type CafePalette } from './ramyunKit';
@@ -47,6 +48,8 @@ export type GrabbitPlaces = {
   offers: GrabbitOffer[];
   sharePath: string;
   booking: BookingInfo | null;
+  /** A photo of the dish a free-item reward gives, where the menu has one: the milestones show it. */
+  rewardPhoto?: (label: string) => string | null;
 };
 
 const COPY: Record<PagePlace, { title: string; line: string }> = {
@@ -285,13 +288,16 @@ function DirectionsBody({
   );
 }
 
-type Rewards = { coins: LoyaltyBalance | null; stamps: StampStatus | null };
+/** The cafe's coins and stamp card and where the guest is on them; `guest` when they aren't logged in: the rewards, but nobody's coins or stamps. */
+type Rewards = { coins: LoyaltyBalance | null; stamps: StampStatus | null; guest: boolean };
 
-/** The guest's coins and stamps at the cafe: 'login' until they're logged in (or once their login has lapsed). */
+/**
+ * The guest's coins and stamps at the cafe. Logged out, the cafe's rewards on their own, where the API shows them
+ * without a login; where it doesn't (live, today) it's 'login', as it is once a login has lapsed.
+ */
 function useRewards(g: GrabbitPlaces, tries: number) {
-  const [got, setGot] = useState<Rewards | 'login' | 'loading' | 'error'>(g.isLoggedIn ? 'loading' : 'login');
+  const [got, setGot] = useState<Rewards | 'login' | 'loading' | 'error'>('loading');
   useEffect(() => {
-    if (!g.isLoggedIn) return;
     let live = true;
     setGot('loading');
     const get = async <T,>(path: string) => {
@@ -302,12 +308,17 @@ function useRewards(g: GrabbitPlaces, tries: number) {
     };
     void Promise.allSettled([get<LoyaltyBalance>('loyalty'), get<StampStatus>('loyalty/stamps')]).then(([c, s]) => {
       if (!live) return;
+      const coins = c.status === 'fulfilled' && c.value?.active ? c.value : null;
+      const stamps = s.status === 'fulfilled' && s.value?.active ? s.value : null;
+      if (!g.isLoggedIn) {
+        // Only something to earn is worth showing before a login: coins, or a stamp card with rewards on it.
+        const card = stamps?.tiers.length ? stamps : null;
+        return setGot(coins || card ? { coins, stamps: card, guest: true } : 'login');
+      }
       const failed = [c, s].flatMap((x) => (x.status === 'rejected' ? [(x.reason as Error).message] : []));
       if (failed.includes('login')) return setGot('login');
       if (failed.length === 2) return setGot('error');
-      const coins = c.status === 'fulfilled' ? c.value : null;
-      const stamps = s.status === 'fulfilled' ? s.value : null;
-      setGot({ coins: coins?.active ? coins : null, stamps: stamps?.active ? stamps : null });
+      setGot({ coins, stamps, guest: false });
     });
     return () => {
       live = false;
@@ -354,25 +365,54 @@ function RewardsBody({ g, cafeName }: { g: GrabbitPlaces; cafeName: string }) {
       </>
     );
   }
-  const { coins, stamps } = got;
+  const { coins, stamps, guest } = got;
   if (!coins && !stamps) {
     return <p className="rm-p-lead">{cafeName} hasn&apos;t started rewards yet. Check back on your next visit!</p>;
   }
   const worth = coins ? Math.floor(Number(coins.points) * Number(coins.redeem_value_per_point)) : 0;
+  const per = coins ? Number(coins.redeem_value_per_point) : 0;
+  const head = guest ? (
+    <div className="rm-ms-coins">
+      <div>
+        <p className="rm-ms-guest-t">{coins && stamps ? 'Collect coins & stamps' : coins ? 'Collect coins' : 'Collect stamps'}</p>
+        <p className="rm-ms-coins-rate">Log in to see yours</p>
+      </div>
+      <Link className="rm-ms-history rm-ms-go" href={g.loginHref}>
+        <Ic name="login" size={16} />
+        Log in
+      </Link>
+    </div>
+  ) : (
+    coins && (
+      <div className="rm-ms-coins">
+        <div>
+          <p className="rm-ms-coins-n">
+            <b>{count(coins.points)}</b> coins
+          </p>
+          {/* What they're worth, where a coin isn't simply a rupee. */}
+          <p className="rm-ms-coins-rate">
+            {per > 0 && `1 coin = ${inr(per)}`}
+            {per !== 1 && worth > 0 && `${per > 0 ? ' · ' : ''}worth ${inr(worth)}`}
+          </p>
+        </div>
+        <Link className="rm-ms-history" href={`/coins/${encodeURIComponent(g.slug)}`}>
+          View history
+          <Ic name="chevron_right" size={16} />
+        </Link>
+      </div>
+    )
+  );
+  // A stamp card with rewards on it reads as milestones, with the coins over its track.
+  if (stamps?.tiers.length) {
+    return <RewardMilestones head={head} guest={guest} slug={g.slug} stamps={stamps} coins={coins} photoFor={g.rewardPhoto} />;
+  }
   return (
     <>
       {coins && (
-        <div className="rm-p-card rm-p-coins">
-          <p className="rm-p-coins-n">
-            <b>{count(coins.points)}</b> coins
-          </p>
-          {worth > 0 && (
-            <p className="rm-p-coins-worth">
-              Worth {inr(worth)} at {cafeName}
-            </p>
-          )}
+        <div className="rm-p-card rm-ms-card">
+          {head}
           {(Number(coins.earn_pct) > 0 || Number(coins.min_points_to_redeem) > 0) && (
-            <ul className="rm-p-facts">
+            <ul className="rm-p-facts rm-ms-facts">
               {Number(coins.earn_pct) > 0 && (
                 <li>
                   <Ic name="redeem" size={18} />
@@ -392,13 +432,6 @@ function RewardsBody({ g, cafeName }: { g: GrabbitPlaces; cafeName: string }) {
       {stamps && (
         <div className="rm-p-stamps">
           <StampCard stamp={stamps} cafeName={cafeName} slug={g.slug} />
-        </div>
-      )}
-      {coins && (
-        <div className="rm-p-actions">
-          <Link className="rm-p-btn rm-p-btn-quiet" href={`/coins/${encodeURIComponent(g.slug)}`}>
-            See your coin history
-          </Link>
         </div>
       )}
     </>
