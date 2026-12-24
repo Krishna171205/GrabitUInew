@@ -29,6 +29,7 @@ export default function Sudoku() {
             <button
               key={i}
               aria-label={`Row ${r + 1} column ${c + 1}${v ? `, ${v}` : ', empty'}`}
+              data-entry={!given && v ? '' : undefined}
               onClick={() => setSel(i)}
               style={{
                 aspectRatio: '1', border: 'none', fontSize: 22, fontWeight: given ? 900 : 700, cursor: 'pointer', touchAction: 'manipulation',

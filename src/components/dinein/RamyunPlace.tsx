@@ -20,7 +20,9 @@ import { StampCard } from '@/components/gb/StampCard';
 import { fmtDay, fmtTime, type BookingInfo } from '@/lib/booking';
 import type { LoyaltyBalance, StampStatus } from '@/lib/loyalty';
 import { formatPaise } from '@/lib/utils';
+import type { CafeWalletConfig } from '@/lib/wallet';
 import { GoogleG } from './DineInParts';
+import { ReferSteps, type ReferState } from './ReferSteps';
 import { RewardMilestones } from './RewardMilestones';
 import GrabbitMascot, { MascotRoute, wornShades, type MascotHandle } from './GrabbitMascot';
 import type { Place } from './RamyunHome';
@@ -439,9 +441,15 @@ function RewardsBody({ g, cafeName }: { g: GrabbitPlaces; cafeName: string }) {
   );
 }
 
-/** The guest's referral code at the cafe and the bonus it brings both sides, where its wallet pays one. */
-function useReferral(g: GrabbitPlaces) {
-  const [ref, setRef] = useState<{ code: string; bonusPaise: number } | null>(null);
+const GUEST: ReferState = { kind: 'guest' };
+const LOADING: ReferState = { kind: 'loading' };
+
+/**
+ * The guest's referral at the cafe, where its wallet pays a bonus for one: their code, the bonus it brings both
+ * sides, the cafe's rules for spending it and how the code has done. Not logged in, none of it can be known.
+ */
+function useReferral(g: GrabbitPlaces): ReferState {
+  const [found, setFound] = useState<{ cafeId: number; state: ReferState } | null>(null);
   useEffect(() => {
     if (!g.isLoggedIn) return;
     let live = true;
@@ -449,28 +457,46 @@ function useReferral(g: GrabbitPlaces) {
       const r = await fetch(`/api/proxy/grabit/${path}`, { headers: AS_GUEST });
       return r.ok ? ((await r.json()) as T) : null;
     };
-    (async () => {
+    (async (): Promise<ReferState> => {
       const me = await get<{ id?: number }>('auth/me');
-      if (!me?.id) return;
-      const wallet = await get<{ config?: { enabled?: boolean; referral_bonus_paise?: number } }>(
-        `wallet/${me.id}?cafeId=${g.cafeId}`,
+      if (!me?.id) return { kind: 'none' };
+      const wallet = await get<{ config?: Partial<CafeWalletConfig> }>(`wallet/${me.id}?cafeId=${g.cafeId}`);
+      const cfg = wallet?.config;
+      const bonusPaise = cfg?.enabled ? Number(cfg.referral_bonus_paise) : 0;
+      if (!(bonusPaise > 0)) return { kind: 'none' };
+      const r = await get<{ referralCode?: string; totalReferred?: number; bonusEarned?: number }>(
+        `wallet/referral/${me.id}?cafeId=${g.cafeId}`,
       );
-      const bonusPaise = wallet?.config?.enabled ? Number(wallet.config.referral_bonus_paise) : 0;
-      if (!(bonusPaise > 0)) return;
-      const r = await get<{ referralCode?: string }>(`wallet/referral/${me.id}?cafeId=${g.cafeId}`);
-      if (live && r?.referralCode) setRef({ code: r.referralCode, bonusPaise });
-    })().catch(() => {
-      /* no code: sharing the page still works */
-    });
+      if (!r?.referralCode) return { kind: 'none' };
+      return {
+        kind: 'ready',
+        referral: {
+          code: r.referralCode,
+          bonusPaise,
+          maxPct: Number(cfg?.bonus_max_pct) || 0,
+          minOrderPaise: Number(cfg?.min_order_paise) || 0,
+          expiryDays: Number(cfg?.bonus_expiry_days) || null,
+          referred: Number(r.totalReferred) || 0,
+          earnedPaise: Number(r.bonusEarned) || 0,
+        },
+      };
+    })()
+      // No code: sharing the page still works.
+      .catch((): ReferState => ({ kind: 'none' }))
+      .then((state) => {
+        if (live) setFound({ cafeId: g.cafeId, state });
+      });
     return () => {
       live = false;
     };
   }, [g.isLoggedIn, g.cafeId]);
-  return ref;
+  if (!g.isLoggedIn) return GUEST;
+  return found?.cafeId === g.cafeId ? found.state : LOADING;
 }
 
 function OffersBody({ g, cafeName, say }: { g: GrabbitPlaces; cafeName: string; say: Say }) {
-  const referral = useReferral(g);
+  const refer = useReferral(g);
+  const referral = refer.kind === 'ready' ? refer.referral : null;
   const [copied, flash] = useFlash();
   const copyCode = async () => {
     if (!referral || !(await copyText(referral.code))) return;
@@ -512,38 +538,14 @@ function OffersBody({ g, cafeName, say }: { g: GrabbitPlaces; cafeName: string; 
         <p className="rm-p-lead">No offers on right now. Check back on your next visit!</p>
       )}
 
-      <section className="rm-p-refer" aria-labelledby="rm-refer-title">
-        <h2 id="rm-refer-title" className="rm-p-sub">
-          Refer a friend
-        </h2>
-        {referral ? (
-          <>
-            <p className="rm-p-lead">
-              When a friend first adds money to their wallet here with your code, you both get{' '}
-              {formatPaise(referral.bonusPaise)}.
-            </p>
-            <div className="rm-p-card rm-p-ticket">
-              <div className="rm-p-row">
-                <div className="rm-p-row-text">
-                  <small>Your code</small>
-                  <b className="rm-p-mono">{referral.code}</b>
-                </div>
-                <button type="button" className="rm-p-copy" data-done={copied ? '' : undefined} onClick={() => void copyCode()}>
-                  <Ic name={copied ? 'check' : 'content_copy'} size={18} />
-                  {copied ? 'Copied' : 'Copy'}
-                  <span className="sr-only"> your code</span>
-                </button>
-              </div>
-            </div>
-          </>
-        ) : (
-          <p className="rm-p-lead">Know someone who&apos;d love it here? Send them our page.</p>
-        )}
-        <button type="button" className="rm-p-btn" onClick={() => void share()}>
-          <Ic name="share" size={20} />
-          {referral ? 'Share your code' : 'Share with a friend'}
-        </button>
-      </section>
+      <ReferSteps
+        state={refer}
+        cafeName={cafeName}
+        loginHref={g.loginHref}
+        copied={copied === 'code'}
+        onCopy={() => void copyCode()}
+        onShare={() => void share()}
+      />
     </>
   );
 }

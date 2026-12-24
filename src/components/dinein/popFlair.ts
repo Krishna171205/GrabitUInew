@@ -120,6 +120,38 @@ ${Q} .rm-p-title { font-family: var(--pop-display); font-size: 34px; font-weight
 ${Q} .rm-ms-h { justify-content: flex-start; margin: 28px 2px 0; font-family: var(--pop-display); font-size: 25px; font-weight: 400; font-synthesis: none; line-height: 1.02; letter-spacing: .012em; text-transform: uppercase; color: var(--pop-ink); }
 ${Q} .rm-ms-h::before, ${Q} .rm-ms-h::after { content: none; }
 ${Q} .rm-ms-chip:is([data-kind="ahead"], [data-kind="done"]) { background: var(--c-chip); color: var(--pop-ink); }
+/* Refer a friend (ReferSteps): its title in the display capitals too, from the left, over the same list. */
+${Q} .rm-p-sub { font-family: var(--pop-display); font-size: 25px; font-weight: 400; font-synthesis: none; line-height: 1.02; letter-spacing: .012em; text-transform: uppercase; text-align: left; color: var(--pop-ink); }
+${Q} .rm-p-refer .rm-p-lead { margin-left: 2px; text-align: left; }
+/* Under Refer a friend, How it works is a step down, not a second title. */
+${Q} .rm-p-refer .rm-ms-h { margin-top: 24px; font-size: 18px; letter-spacing: .03em; }
+
+/* The games in the cafe's colours (TableGames reads the app's tokens): the yellow for what's picked and pressed,
+   black written on it, grey tiles, and a black table and board frame, since darkening a yellow the way the games
+   darken a cafe's primary turns it brown. */
+${Q} .rm-p-games {
+  --gb-primary: var(--pop-accent);
+  --gb-on-primary: var(--pop-ink);
+  /* The how-to fold's round: black, its chevron (the primary) yellow. */
+  --gb-primary-pale: var(--pop-ink);
+  /* Tic-tac-toe's squares: grey, no outline. */
+  --gb-primary-soft: transparent;
+  --gb-text-strong: var(--pop-ink);
+  --gb-card: var(--pop-tile);
+  --gb-line-3: transparent;
+  --gm-table: var(--pop-ink);
+  --gm-wood: linear-gradient(145deg, #3B3832, #26241F 55%, #161512);
+}
+${Q} .rm-p-games [role="tablist"] { gap: 6px !important; }
+/* Each tab as wide as its name, the room left shared out: in equal quarters, MINI SUDOKU ran edge to edge. */
+${Q} .rm-p-games [role="tab"] { flex: 1 1 auto !important; padding: 0 9px !important; white-space: nowrap; border-radius: 999px !important; font-family: var(--pop-display) !important; font-size: 13.5px !important; font-weight: 400 !important; font-synthesis: none; letter-spacing: .03em; text-transform: uppercase; transition: transform 220ms var(--pop-spring); }
+${Q} .rm-p-games [role="tab"][aria-selected="true"] { border-color: var(--pop-ink) !important; box-shadow: 2px 2px 0 var(--pop-ink); }
+${Q} .rm-p-games [role="tab"]:active { transform: scale(.94); }
+/* What's drawn in the yellow on the grey (an O, a number filled in) keeps an ink outline, like a sticker's. */
+${Q} .rm-p-games :is([data-mark="O"], [data-entry]) { -webkit-text-stroke: 2px var(--pop-ink); paint-order: stroke fill; }
+/* 2048's arrows: yellow keys on the black table. */
+${Q} .rm-p-games button[aria-label^="Move "] { background: var(--pop-accent) !important; color: var(--pop-ink) !important; box-shadow: 0 3px 0 rgba(0,0,0,.55) !important; }
+${Q} .rm-p-games button[aria-label^="Move "]:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.55) !important; }
 
 /* The menu: its book serif and school hand become the display capitals, section titles from the left with no
    rules, its text Satoshi as the landing's, prices in the capitals, Add a pill in the accent. Its layout stays. */

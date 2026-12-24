@@ -31,6 +31,7 @@ import type { LoyaltyBalance } from '@/lib/loyalty';
 import { rememberDineInTable, dineInTableCode, setDineInTable as storeDineInTable, setTableVisit, useMenuPath } from '@/lib/dinein';
 import { launchPayment, resumePayment, PENDING_ORDER_KEY, type PaymentSessions } from '@/lib/cashfree';
 import { walletCovers, type CafeWalletConfig, type WalletBalances } from '@/lib/wallet';
+import { CART_POP_CSS, cartDress } from '@/components/dinein/cartPop';
 
 interface SlotsData { slots: GrabbitAvailableSlot[]; label: string | null; }
 
@@ -316,7 +317,7 @@ function Veg({ size = 14, veg }: { size?: number; veg?: boolean | null }) {
 function Stepper({ qty, onChange }: { qty: number; onChange: (n: number) => void }) {
   const cell = { width: 30, height: 32, color: 'var(--gb-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', background: 'transparent', cursor: 'pointer' } as const;
   return (
-    <div style={{ display: 'flex', alignItems: 'center', background: '#fff', border: '1.5px solid #E7DCCC', borderRadius: 10, overflow: 'hidden' }}>
+    <div className="gb-stepper" style={{ display: 'flex', alignItems: 'center', background: '#fff', border: '1.5px solid #E7DCCC', borderRadius: 10, overflow: 'hidden' }}>
       <button style={cell} onClick={() => onChange(qty - 1)}><MS name="remove" size={18} /></button>
       <span style={{ minWidth: 18, textAlign: 'center', fontSize: 14, fontWeight: 800, color: 'var(--gb-text)' }}>{qty}</span>
       <button style={cell} onClick={() => onChange(qty + 1)}><MS name="add" size={18} /></button>
@@ -356,6 +357,7 @@ function OfferBanner({ rows, appliedId, onChoose, onRemove, onOpenPicker }: {
     <div
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
+      className="gb-cart-offer"
       style={{ margin: '10px 16px 0', background: 'linear-gradient(135deg, #FFF7ED, #FFEFD5)', border: '1px solid #F3D9A6', borderRadius: 14, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}
     >
       <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#fff', display: 'grid', placeItems: 'center', flex: 'none' }}>
@@ -556,6 +558,8 @@ function readPendingOrder(): PendingOrder | null {
 
 export default function CartPage() {
   const { slug } = useParams<{ slug: string }>();
+  // The cafe's own dress, where its landing has one (cartPop.ts: The Hims Cafe's Gen-Z pop look, in its logo's colours).
+  const dress = useMemo(() => cartDress(slug), [slug]);
   const cafePath = useCafePath(slug);
   const menuPath = useMenuPath(slug);
   const skin = useSkin();
@@ -758,6 +762,8 @@ export default function CartPage() {
   // Everything downstream reads this rather than slotsData.slots: what the cafe
   // offers, minus what it cannot cook in time, with the exact ready minute first.
   const bookableSlots = asapSlot ? [asapSlot, ...gridSlots] : gridSlots;
+  /** First slot with capacity, used by the leading ASAP option on future-day lists. */
+  const firstOpenSlot = bookableSlots.find(s => s.available_count > 0) ?? null;
   /** The cafe has slots left today, but none of them far enough out for this cart. */
   const tooLateForToday = (slotsData?.slots.length ?? 0) > 0 && bookableSlots.length === 0;
 
@@ -1446,7 +1452,8 @@ export default function CartPage() {
 
   if (items.length === 0) {
     return (
-      <div style={{ minHeight: '100dvh', background: 'var(--gb-surface)' }}>
+      <div className="gb-cart-empty" data-flair={dress.flair} style={{ ...dress.style, minHeight: '100dvh', background: 'var(--gb-surface)' }}>
+        {dress.flair && <style>{CART_POP_CSS}</style>}
         <div style={{ background: '#fff', padding: 'calc(14px + env(safe-area-inset-top)) 18px 16px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '1px solid var(--gb-line)' }}>
           <button onClick={() => router.push(menuPath())} aria-label="Back" style={{ width: 38, height: 38, borderRadius: '50%', border: '1px solid #EEE5D8', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><MS name="arrow_back" size={22} color="var(--gb-ink)" /></button>
           <div className="gb-serif" style={{ fontSize: 21, fontWeight: 500 }}>Your order</div>
@@ -1467,14 +1474,15 @@ export default function CartPage() {
           </div>
           <div className="gb-serif" style={{ fontSize: 22, fontWeight: 500 }}>Your cart is empty</div>
           <div style={{ fontSize: 13.5, color: 'var(--gb-muted)', fontWeight: 500, maxWidth: 240 }}>Add a few things from the menu and pick a pickup slot.</div>
-          <Link href={menuPath()} style={{ background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', borderRadius: 14, padding: '13px 22px', fontSize: 15, fontWeight: 800 }}>Browse the menu</Link>
+          <Link href={menuPath()} className="gb-cart-go" style={{ background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', borderRadius: 14, padding: '13px 22px', fontSize: 15, fontWeight: 800 }}>Browse the menu</Link>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="gb-cart-root gb-wide-lg" style={{ minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: showOutletRow ? 214 : 170 }}>
+    <div className="gb-cart-root gb-wide-lg" data-flair={dress.flair} style={{ ...dress.style, minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: showOutletRow ? 214 : 170 }}>
+      {dress.flair && <style>{CART_POP_CSS}</style>}
       {showOfferPicker && (
         <OfferPicker
           rows={offerRows}
@@ -1489,7 +1497,7 @@ export default function CartPage() {
       )}
 
       {/* header - sticky so the back arrow is always reachable, not just at scroll top */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 20, background: '#fff', padding: 'calc(11px + env(safe-area-inset-top)) 16px 12px', borderBottom: '1px solid var(--gb-line)' }}>
+      <div className="gb-cart-bar" style={{ position: 'sticky', top: 0, zIndex: 20, background: '#fff', padding: 'calc(11px + env(safe-area-inset-top)) 16px 12px', borderBottom: '1px solid var(--gb-line)' }}>
         {/* The bar stays full-bleed; what is written on it lines up with the columns
             below, so the back arrow isn't stranded in the far corner of a wide screen. */}
         <div className="gb-cart-head" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1636,11 +1644,12 @@ export default function CartPage() {
           );
         })}
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-          <Link href={menuPath()} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, border: '1px solid var(--gb-line-3)', borderRadius: 11, padding: '9px 10px', color: 'var(--gb-primary)', fontSize: 12.5, fontWeight: 700 }}>
+          <Link href={menuPath()} className="gb-cart-more" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, border: '1px solid var(--gb-line-3)', borderRadius: 11, padding: '9px 10px', color: 'var(--gb-primary)', fontSize: 12.5, fontWeight: 700 }}>
             <MS name="add" size={16} />Add more items
           </Link>
           <button
             onClick={() => setShowNoteInput((v) => !v)}
+            className="gb-cart-more"
             style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, border: '1px solid var(--gb-line-3)', borderRadius: 11, padding: '9px 10px', background: '#fff', color: 'var(--gb-text)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}
           >
             <MS name="edit_note" size={16} />{notes ? 'Edit note' : 'Add a note'}
@@ -1653,6 +1662,7 @@ export default function CartPage() {
             onChange={(e) => setNotes(e.target.value.slice(0, 200))}
             rows={2}
             placeholder="Less sugar, no ice, extra spicy…"
+            className="gb-cart-note"
             style={{ width: '100%', marginTop: 8, border: '1px solid #EEE4D6', borderRadius: 12, padding: '10px 12px', fontSize: 13, fontFamily: 'var(--gb-sans)', fontWeight: 500, color: 'var(--gb-text)', background: 'var(--gb-surface)', outline: 'none', resize: 'none' }}
           />
         )}
@@ -1661,12 +1671,13 @@ export default function CartPage() {
       {/* pickup, delivery and dine in: each only when this cafe actually offers it. A table
           scanned from a QR counts as already being on Dine in. */}
       {(deliveryEnabled || dineInEnabled) && (!dineInTable || dineInEnabled) && (
-        <div style={{ margin: '14px 16px 0', display: 'flex', gap: 3, background: 'var(--gb-surface)', border: '1px solid var(--gb-line-2)', borderRadius: 13, padding: 3 }}>
+        <div className="gb-cart-modes" style={{ margin: '14px 16px 0', display: 'flex', gap: 3, background: 'var(--gb-surface)', border: '1px solid var(--gb-line-2)', borderRadius: 13, padding: 3 }}>
           {(['pickup', ...(deliveryEnabled ? ['delivery'] : []), ...(dineInEnabled ? ['dine_in'] : [])] as Array<'pickup' | 'delivery' | 'dine_in'>).map((m) => {
             const active = dineInTable ? m === 'dine_in' : m === mode;
             return (
               <button
                 key={m}
+                aria-pressed={active}
                 onClick={() => {
                   if (m === 'dine_in') {
                     // The table comes from the tag on it, not a number the guest picks: send them to scan.
@@ -1701,13 +1712,13 @@ export default function CartPage() {
 
       {dineInTable ? (
         /* dine-in: table service, no pickup slot */
-        <div style={{ margin: '22px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 20, padding: 18, boxShadow: '0 12px 26px -20px rgba(15,23,42,.4)' }}>
+        <div className="gb-cart-dine" style={{ margin: '22px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 20, padding: 18, boxShadow: '0 12px 26px -20px rgba(15,23,42,.4)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <MS name="restaurant" size={20} fill color="var(--gb-primary)" />
             <div className="gb-serif" style={{ fontSize: 18, fontWeight: 500, flex: 1 }}>Dine-in · Table {dineInTable}</div>
             <a
               href={cafePath(`/table`)}
-              style={{ flex: 'none', border: '1.5px solid #EEE4D6', background: '#fff', color: '#5A4E42', fontSize: 11.5, fontWeight: 700, padding: '6px 11px', borderRadius: 10 }}
+              className="gb-cart-pill" style={{ flex: 'none', border: '1.5px solid #EEE4D6', background: '#fff', color: '#5A4E42', fontSize: 11.5, fontWeight: 700, padding: '6px 11px', borderRadius: 10 }}
             >
               Wrong table?
             </a>
@@ -1723,7 +1734,7 @@ export default function CartPage() {
           {address && (
             <button
               onClick={() => setAddressSheetOpen(true)}
-              style={{ flex: 'none', border: '1.5px solid #EEE4D6', background: '#fff', color: '#5A4E42', fontSize: 11.5, fontWeight: 700, padding: '6px 11px', borderRadius: 10, cursor: 'pointer' }}
+              className="gb-cart-pill" style={{ flex: 'none', border: '1.5px solid #EEE4D6', background: '#fff', color: '#5A4E42', fontSize: 11.5, fontWeight: 700, padding: '6px 11px', borderRadius: 10, cursor: 'pointer' }}
             >
               Change
             </button>
@@ -1775,6 +1786,8 @@ export default function CartPage() {
             showCustomTime ? (
               <button
                 onClick={() => setPickerOpen(true)}
+                className="gb-cart-pill"
+                data-on=""
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 'none', border: '1.5px solid var(--gb-primary)', background: 'var(--gb-primary-pale)', color: 'var(--gb-primary)', fontSize: 12.5, fontWeight: 700, padding: '6px 11px', borderRadius: 10, cursor: 'pointer' }}
               >
                 {fmtWallClock(customTimeIso ?? bookableSlots[0].slot_start)}
@@ -1783,7 +1796,7 @@ export default function CartPage() {
             ) : (
               <button
                 onClick={() => setPickerOpen(true)}
-                style={{ flex: 'none', border: '1.5px solid #EEE4D6', background: '#fff', color: '#5A4E42', fontSize: 11.5, fontWeight: 700, padding: '6px 11px', borderRadius: 10, cursor: 'pointer' }}
+                className="gb-cart-pill" style={{ flex: 'none', border: '1.5px solid #EEE4D6', background: '#fff', color: '#5A4E42', fontSize: 11.5, fontWeight: 700, padding: '6px 11px', borderRadius: 10, cursor: 'pointer' }}
               >
                 Custom +
               </button>
@@ -1811,16 +1824,45 @@ export default function CartPage() {
             This cart needs about {prepMinutes} min and the counter closes before that. Try a smaller order, or tomorrow.
           </p>
         )}
-        <div className="gb-scroll" style={{ display: 'flex', gap: 7, overflowX: 'auto', marginTop: 11 }}>
+        <div className="gb-scroll gb-slots" style={{ display: 'flex', gap: 7, overflowX: 'auto', marginTop: 11 }}>
+          {slotsData?.label && bookableSlots.length > 0 && (() => {
+            const full = !firstOpenSlot;
+            const sel = asapChosen && !showCustomTime && !full && selectedSlot === firstOpenSlot.slot_start;
+            return (
+              <button
+                key="asap-tomorrow"
+                disabled={full}
+                className="gb-slot"
+                aria-pressed={sel}
+                onClick={() => {
+                  if (!firstOpenSlot) return;
+                  setSelectedSlot(firstOpenSlot.slot_start);
+                  setAsapChosen(true);
+                  setShowCustomTime(false);
+                  setCustomTimeIso(null);
+                }}
+                style={{
+                  flex: 'none', border: `1.5px solid ${sel ? 'var(--gb-primary)' : full ? 'var(--gb-line-4)' : '#EEE4D6'}`,
+                  background: sel ? 'var(--gb-primary-pale)' : '#fff', color: sel ? 'var(--gb-primary)' : full ? 'var(--gb-muted-2)' : '#5A4E42',
+                  fontSize: 12, fontWeight: 700, padding: '9px 13px', borderRadius: 11, textAlign: 'center', lineHeight: 1.1,
+                  cursor: full ? 'not-allowed' : 'pointer', opacity: full ? 0.6 : 1,
+                }}
+              >
+                ASAP
+              </button>
+            );
+          })()}
           {bookableSlots.map((slot, idx) => {
             const full = slot.available_count === 0;
-            const sel = selectedSlot === slot.slot_start;
-            const time = new Date(slot.slot_start).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
             const asap = !slotsData?.label && idx === 0;
+            const sel = selectedSlot === slot.slot_start && (!slotsData?.label || !asapChosen);
+            const time = new Date(slot.slot_start).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
             return (
               <button
                 key={slot.slot_start}
                 disabled={full}
+                className="gb-slot"
+                aria-pressed={sel}
                 onClick={() => { setSelectedSlot(slot.slot_start); setAsapChosen(asap); setShowCustomTime(false); setCustomTimeIso(null); }}
                 style={{
                   flex: 'none', border: `1.5px solid ${sel ? 'var(--gb-primary)' : full ? 'var(--gb-line-4)' : '#EEE4D6'}`,
@@ -1834,6 +1876,11 @@ export default function CartPage() {
             );
           })}
         </div>
+        {slotsData?.label && asapChosen && !showCustomTime && firstOpenSlot && selectedSlot === firstOpenSlot.slot_start && (
+          <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 8 }}>
+            Earliest available: {new Date(firstOpenSlot.slot_start).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })} · {slotsData.label}
+          </div>
+        )}
       </div>
       )}
       {addressSheetOpen && (
@@ -1874,9 +1921,9 @@ export default function CartPage() {
           </div>
           {recCats.length > 1 && (
             <div style={{ margin: '0 14px 10px', display: 'flex', gap: 2, background: 'var(--gb-surface)', borderRadius: 11, padding: 3, overflowX: 'auto' }} className="gb-scroll gb-rec-tabs">
-              <button onClick={() => setRecCat('all')} style={{ flex: 'none', padding: '6px 12px', borderRadius: 9, fontSize: 11.5, fontWeight: 700, border: 'none', background: activeRecCat === 'all' ? '#fff' : 'transparent', color: activeRecCat === 'all' ? 'var(--gb-text)' : '#8A7C6C', boxShadow: activeRecCat === 'all' ? '0 1px 4px rgba(15,23,42,.15)' : 'none', cursor: 'pointer' }}>Popular</button>
+              <button onClick={() => setRecCat('all')} aria-pressed={activeRecCat === 'all'} style={{ flex: 'none', padding: '6px 12px', borderRadius: 9, fontSize: 11.5, fontWeight: 700, border: 'none', background: activeRecCat === 'all' ? '#fff' : 'transparent', color: activeRecCat === 'all' ? 'var(--gb-text)' : '#8A7C6C', boxShadow: activeRecCat === 'all' ? '0 1px 4px rgba(15,23,42,.15)' : 'none', cursor: 'pointer' }}>Popular</button>
               {recCats.map(c => (
-                <button key={c} onClick={() => setRecCat(c)} style={{ flex: 'none', padding: '6px 12px', borderRadius: 9, fontSize: 11.5, fontWeight: 700, border: 'none', background: activeRecCat === c ? '#fff' : 'transparent', color: activeRecCat === c ? 'var(--gb-text)' : '#8A7C6C', boxShadow: activeRecCat === c ? '0 1px 4px rgba(15,23,42,.15)' : 'none', cursor: 'pointer', textTransform: 'capitalize' }}>{c}</button>
+                <button key={c} onClick={() => setRecCat(c)} aria-pressed={activeRecCat === c} style={{ flex: 'none', padding: '6px 12px', borderRadius: 9, fontSize: 11.5, fontWeight: 700, border: 'none', background: activeRecCat === c ? '#fff' : 'transparent', color: activeRecCat === c ? 'var(--gb-text)' : '#8A7C6C', boxShadow: activeRecCat === c ? '0 1px 4px rgba(15,23,42,.15)' : 'none', cursor: 'pointer', textTransform: 'capitalize' }}>{c}</button>
               ))}
             </div>
           )}
@@ -1917,13 +1964,13 @@ export default function CartPage() {
 
       <aside className="gb-cart-aside">
       {/* bill */}
-      <div style={{ margin: '12px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 16, padding: 14 }}>
+      <div className="gb-cart-bill" style={{ margin: '12px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 16, padding: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#6E6155', fontWeight: 600, padding: '4px 0' }}><span>Item total</span><span>{inr(subtotal)}</span></div>
-        {!dineInTable && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#6E6155', fontWeight: 600, padding: '4px 0' }}><span>Platform fee</span><span style={{ color: 'var(--gb-green)', fontWeight: 700 }}>FREE</span></div>}
+        {!dineInTable && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#6E6155', fontWeight: 600, padding: '4px 0' }}><span>Platform fee</span><span className="gb-free" style={{ color: 'var(--gb-green)', fontWeight: 700 }}>FREE</span></div>}
         {delivering && quote?.serviceable && (
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#6E6155', fontWeight: 600, padding: '4px 0' }}>
             <span>Delivery{quote.distance_km ? ` · ${quote.distance_km} km` : ''}</span>
-            <span>{deliveryFee > 0 ? inr(deliveryFee) : <span style={{ color: 'var(--gb-green)', fontWeight: 700 }}>FREE</span>}</span>
+            <span>{deliveryFee > 0 ? inr(deliveryFee) : <span className="gb-free" style={{ color: 'var(--gb-green)', fontWeight: 700 }}>FREE</span>}</span>
           </div>
         )}
         {offersLoading && (
@@ -2002,7 +2049,7 @@ export default function CartPage() {
           </div>
         )}
         <div style={{ height: 1, background: 'var(--gb-line)', margin: '8px 0' }} />
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, fontWeight: 800, color: 'var(--gb-text)' }}><span>To pay</span><span>{inr(toPay)}</span></div>
+        <div className="gb-cart-topay" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, fontWeight: 800, color: 'var(--gb-text)' }}><span>To pay</span><span>{inr(toPay)}</span></div>
       </div>
 
       {error && (
@@ -2034,7 +2081,7 @@ export default function CartPage() {
       {(codEnabled || walletOn) && (
         <div
           ref={paymentRef}
-          className={shakePayment ? 'gb-shake' : undefined}
+          className={`gb-cart-pay${shakePayment ? ' gb-shake' : ''}`}
           style={{ margin: '22px 16px 0', background: '#fff', border: `1px solid ${shakePayment ? 'var(--gb-primary)' : 'var(--gb-line-2)'}`, borderRadius: 20, padding: 14, boxShadow: '0 12px 26px -20px rgba(15,23,42,.4)' }}
         >
           <div className="gb-serif" style={{ fontSize: 16, fontWeight: 500, padding: '2px 4px 10px' }}>Pay using</div>
@@ -2072,6 +2119,8 @@ export default function CartPage() {
                 <button
                   key={opt.id}
                   disabled={opt.disabled}
+                  className="gb-pay-opt"
+                  aria-pressed={selected}
                   onClick={() => setPaymentMethod(opt.id)}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer',
@@ -2139,7 +2188,7 @@ export default function CartPage() {
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               Pickup from {outlets.current.brand_name ?? outlets.current.name}{outlets.current.outlet_area ? ` · ${outlets.current.outlet_area}` : ''}
             </span>
-            <button type="button" onClick={outlets.openSheet} style={{ background: 'none', border: 'none', color: '#0055D4', fontWeight: 800, fontSize: 13, cursor: 'pointer', flex: 'none' }}>Change</button>
+            <button type="button" onClick={outlets.openSheet} className="gb-cart-link" style={{ background: 'none', border: 'none', color: '#0055D4', fontWeight: 800, fontSize: 13, cursor: 'pointer', flex: 'none' }}>Change</button>
           </div>
         )}
         <div style={{ display: 'flex', alignItems: 'stretch', gap: 10 }}>
@@ -2156,14 +2205,15 @@ export default function CartPage() {
           <button
             disabled={placing || checkingAuth}
             onClick={placeOrder}
+            className="gb-pay-cta"
             style={{
               flex: 1.4, border: 'none', borderRadius: 15, padding: '10px 16px', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)',
               display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
               boxShadow: '0 12px 24px -10px color-mix(in srgb, var(--gb-primary) 60%, transparent)', cursor: placing || checkingAuth ? 'not-allowed' : 'pointer', opacity: placing || checkingAuth ? 0.65 : 1,
             }}
           >
-            <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.02em' }}>{inr(toPay)} TOTAL</span>
-            <span style={{ fontSize: 15, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            <span className="gb-pay-cta-total" style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.02em' }}>{inr(toPay)} TOTAL</span>
+            <span className="gb-pay-cta-label" style={{ fontSize: 15, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               {placing ? 'Placing…' : checkingAuth ? 'Checking…' : canProceed ? 'Place Order' : delivering ? (address ? 'Check address' : 'Add address') : !slotOk ? 'Pick a slot' : 'Choose payment'}<MS name="arrow_forward" size={18} />
             </span>
           </button>

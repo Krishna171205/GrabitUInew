@@ -150,7 +150,7 @@ export default function Ludo() {
       <div style={table}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>{chip(0)}{chip(1)}</div>
 
-        <div style={{ position: 'relative', width: 'min(100%, 360px)', aspectRatio: '1', margin: '0 auto', padding: 7, boxSizing: 'border-box', borderRadius: 16, background: `linear-gradient(145deg, #6B4630, ${WALNUT} 55%, #2E1D14)`, boxShadow: '0 14px 26px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.18)' }}>
+        <div style={{ position: 'relative', width: 'min(100%, 360px)', aspectRatio: '1', margin: '0 auto', padding: 7, boxSizing: 'border-box', borderRadius: 16, background: `var(--gm-wood, linear-gradient(145deg, #6B4630, ${WALNUT} 55%, #2E1D14))`, boxShadow: '0 14px 26px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.18)' }}>
           <div style={{ position: 'relative', width: '100%', height: '100%', background: IVORY, borderRadius: 9, overflow: 'hidden' }}>
             {BASE_CORNER.map(([r, c], s) => (
               <div key={`b${s}`} style={{ ...box(r, c, 6, 6), background: `linear-gradient(145deg, ${COLOURS[s]}, ${DEEP[s]})`, padding: pct(0.75), filter: seats.includes(s) ? undefined : 'grayscale(.85) opacity(.55)' }}>

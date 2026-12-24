@@ -30,6 +30,7 @@ export default function TicTacToe() {
           <button
             key={i}
             aria-label={`Square ${i + 1}${m ? `, ${m}` : ''}`}
+            data-mark={m ?? undefined}
             disabled={!!m || !xTurn || !!result}
             onClick={() => setB((cur) => cur.map((v, j) => (j === i ? 'X' : v)))}
             style={{

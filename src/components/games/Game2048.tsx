@@ -85,7 +85,7 @@ export default function Game2048() {
             go(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
           }}
           // touch-action none keeps the page from scrolling while swiping on the board
-          style={{ position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${SIZE}, 1fr)`, gap: 8, padding: 10, borderRadius: 18, width: 'min(100%, 340px)', margin: '0 auto', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', boxSizing: 'border-box', background: 'linear-gradient(145deg, #6B4630, #4A2F20 55%, #2E1D14)', boxShadow: '0 12px 22px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.18)' }}
+          style={{ position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${SIZE}, 1fr)`, gap: 8, padding: 10, borderRadius: 18, width: 'min(100%, 340px)', margin: '0 auto', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', boxSizing: 'border-box', background: 'var(--gm-wood, linear-gradient(145deg, #6B4630, #4A2F20 55%, #2E1D14))', boxShadow: '0 12px 22px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.18)' }}
         >
           {board.map((v, i) => {
             const [face, text] = tile(v);
