@@ -171,6 +171,7 @@ export default function LandingExperience({
       topPicks={config.topPicks}
       palette={config.palette}
       nameLogo={config.logoUrl ?? null}
+      flair={config.flair}
       footerInfo={
         footerPhoto
           ? {
@@ -227,6 +228,7 @@ export default function LandingExperience({
           rails={config.rails ?? []}
           cart={cart}
           palette={config.palette}
+          flair={config.flair}
         />
       )}
     />

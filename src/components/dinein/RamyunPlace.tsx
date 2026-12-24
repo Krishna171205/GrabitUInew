@@ -22,9 +22,10 @@ import type { LoyaltyBalance, StampStatus } from '@/lib/loyalty';
 import { formatPaise } from '@/lib/utils';
 import { GoogleG } from './DineInParts';
 import { RewardMilestones } from './RewardMilestones';
-import GrabbitMascot, { MascotRoute, type MascotHandle } from './GrabbitMascot';
+import GrabbitMascot, { MascotRoute, wornShades, type MascotHandle } from './GrabbitMascot';
 import type { Place } from './RamyunHome';
 import { copyText, paletteVars, reducedMotion, shareLink, useFlash, type CafePalette } from './ramyunKit';
+import type { CafeFlair } from './popFlair';
 import { SPUN, Said, Swap, talkMs } from './ramyunTalk';
 
 /** The games come with their page; RamyunExperience fetches them early, once the landing has settled. */
@@ -719,6 +720,7 @@ export default function RamyunPlace({
   initialRating,
   grabbit,
   palette,
+  flair,
 }: {
   place: PagePlace;
   cafeName: string;
@@ -737,6 +739,8 @@ export default function RamyunPlace({
   grabbit?: GrabbitPlaces;
   /** The cafe's own colours, as on its landing. */
   palette?: CafePalette | null;
+  /** The landing's dress (popFlair.ts), as on its landing. */
+  flair?: CafeFlair;
 }) {
   const bunny = useRef<MascotHandle>(null);
   const [line, setLine] = useState(
@@ -780,6 +784,8 @@ export default function RamyunPlace({
   const tickle = () => {
     bunny.current?.hop('small');
     bunny.current?.hearts();
+    // In its sunglasses (put on over the cards: the pop flair), a peace sign.
+    if (flair === 'pop' && wornShades()) bunny.current?.shades();
     quip(GIGGLES[giggle.current++ % GIGGLES.length], 2400);
   };
   /** Flicked round in a spin: hearts, and a whee. */
@@ -789,7 +795,7 @@ export default function RamyunPlace({
   };
 
   return (
-    <div className="gb-wide rm-root rm-p" data-place={place} data-palette={palette ? '' : undefined} style={paletteVars(palette)}>
+    <div className="gb-wide rm-root rm-p" data-place={place} data-palette={palette ? '' : undefined} data-flair={flair} style={paletteVars(palette)}>
       <header className="rm-p-bar">
         <button type="button" className="rm-p-back" onClick={onBack} aria-label={`Back to ${cafeName}`}>
           <MS name="arrow_back" size={22} />
@@ -808,7 +814,7 @@ export default function RamyunPlace({
         <div className="rm-p-stage">
           {place === 'directions' && <MascotRoute className="rm-p-route" drawn={drawn} />}
           <button type="button" className="rm-p-mascot rm-place-bunny" onClick={tickle} aria-label="Say hi to Grabbit">
-            <GrabbitMascot ref={bunny} pose={place} onGrab={(what) => what === 'spin' && spun()} />
+            <GrabbitMascot ref={bunny} pose={place} onGrab={(what) => what === 'spin' && spun()} shades={flair === 'pop'} />
           </button>
         </div>
       </div>

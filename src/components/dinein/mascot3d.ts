@@ -10,7 +10,8 @@
  * shadow in the creases (ears, arms, eye sockets, feet) baked into the skin, real shadows from a key light,
  * reflections of a small studio. Every pose's props are modelled too, with bevels: a ramen bowl (broth,
  * noodles, egg, naruto, nori, scallions, chopsticks, steam), a game pad, a phone, a Wi-Fi signal, rating
- * stars, a map pin, a coin with a reeded edge, a price tag on a string, a calendar, sparkles and hearts.
+ * stars, a map pin, a coin with a reeded edge, a price tag on a string, a calendar, sparkles and hearts. And a
+ * pair of oversized sunglasses it pulls from behind its back and puts on, then throws a peace sign (shades()).
  *
  * One WebGL renderer serves every mascot on the page. Each mascot has a scene of its own and a plain 2D
  * canvas; a frame renders into a corner of the shared renderer and is copied across. That keeps a page to
@@ -33,6 +34,7 @@ import {
   CylinderGeometry,
   DirectionalLight,
   DoubleSide,
+  Euler,
   ExtrudeGeometry,
   Group,
   LatheGeometry,
@@ -51,6 +53,7 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   QuadraticBezierCurve3,
+  Quaternion,
   RepeatWrapping,
   Scene,
   Shape,
@@ -359,6 +362,59 @@ function skinStroke(x0: number, y0: number, qx: number, qy: number, x1: number, 
   const capB = new SphereGeometry(radius, 12, 8).translate(pts[pts.length - 1].x, pts[pts.length - 1].y, pts[pts.length - 1].z);
   return { parts: [tube, capA, capB], mid: path.getPoint(0.5) };
 }
+/** Wraps a flat part (x across it, z out of it) round an upright cylinder of radius `R` whose front is at z 0:
+    the sunglasses, round the face. Its normals turn with it, so its creases stay crisp. */
+function bend(geo: BufferGeometry, R: number) {
+  const p = geo.attributes.position, n = geo.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const a = p.getX(i) / R, r = R + p.getZ(i), c = Math.cos(a), s = Math.sin(a);
+    p.setXYZ(i, r * s, p.getY(i), r * c - R);
+    const nx = n.getX(i), nz = n.getZ(i);
+    n.setXYZ(i, nx * c + nz * s, n.getY(i), nz * c - nx * s);
+  }
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/* ── The sunglasses ──────────────────────────────────────────────────────────────────────────────── */
+/* Oversized and wrapped round the face (Gen Z's bug-eyed, shield-ish shades), a frame in the cafe's accent,
+   smoky gradient lenses. Built flat, each lens round (side * LENS.x, 0), then bent round the face (bend). */
+
+/** Each lens: half LENS.a wide and LENS.b high, its middle LENS.x out from the nose. */
+const LENS = { x: 0.3, a: 0.285, b: 0.205 };
+/** Worn: the bend's radius (about the face's own curve at the eyes), where the pair's middle sits, and how far
+    it's tipped back (as the face is, there). */
+const SHADES = { R: 0.72, y: 1.39, z: 0.64, tilt: -0.15 };
+/** A point given on the flat pair (x across, y up, z out of it), where it ends up once bent. */
+const onShades = (x: number, y: number, z = 0) => {
+  const a = x / SHADES.R, r = SHADES.R + z;
+  return new Vector3(r * Math.sin(a), y, r * Math.cos(a) - SHADES.R);
+};
+/** A lens's outline (its rim's, `grow` bigger), anticlockwise: flat along the top with the outer corner swept up
+    (a cat's-eye flick), round underneath, cut in by the nose. `side` 1 is the lens on the right of the screen. */
+function lensPoints(side: 1 | -1, grow: number) {
+  const { x: cx, a, b } = LENS;
+  const pts: Vector2[] = [];
+  for (let i = 0; i < 72; i++) {
+    // The left lens is the right one mirrored: taken the other way round, it's still anticlockwise.
+    const t = ((side > 0 ? i : 72 - i) / 72) * TAU;
+    const c = Math.cos(t), s = Math.sin(t);
+    const e = 2 / (s > 0 ? 5 : 2.6);
+    const x = (a + grow) * Math.sign(c) * Math.abs(c) ** e;
+    let y = (b + grow) * Math.sign(s) * Math.abs(s) ** e;
+    // Out from the nose is +x, either side.
+    if (s > 0) y += 0.035 * Math.max(0, x / a) ** 2;
+    else y += 0.06 * Math.max(0, -x / a) ** 2;
+    pts.push(new Vector2(side * (cx + x), y));
+  }
+  return pts;
+}
+/** A lens's shape, or with `hole` a rim's: its outline `grow` bigger, round a hole `hole` bigger (clockwise). */
+function lensShape(side: 1 | -1, grow: number, hole?: number) {
+  const s = new Shape(lensPoints(side, grow));
+  if (hole !== undefined) s.holes.push(new Path(lensPoints(side, hole).reverse()));
+  return s;
+}
 
 /* ── The shared renderer and studio ──────────────────────────────────────────────────────────────── */
 
@@ -608,6 +664,44 @@ function kit(): Kit {
     g.stroke();
     t.steam = tex(c);
   }
+  {
+    // The sunglasses' lenses: smoky, darkest at the top, a plum tint at the bottom. Laid over the lenses' own
+    // outline (the front's uv is its x, y), bottom to top.
+    const [c, g] = canvas(4, 128);
+    const gr = g.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, '#05070D');
+    gr.addColorStop(0.55, '#141626');
+    gr.addColorStop(1, '#3B2C4F');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 4, 128);
+    t.lens = tex(c);
+    t.lens.repeat.set(1, 1 / 0.54);
+    t.lens.offset.set(0, 0.25 / 0.54);
+  }
+  {
+    // The glint that sweeps across them (an emissive map, slid along: shades()): a slanted streak and a thin
+    // one after it, on black, clear of the edges (which repeat past the ends).
+    const [c, g] = canvas(256, 64);
+    g.fillStyle = '#000000';
+    g.fillRect(0, 0, 256, 64);
+    g.filter = 'blur(2px)';
+    g.fillStyle = '#FFFFFF';
+    for (const [x, w] of [
+      [112, 24],
+      [148, 7],
+    ]) {
+      g.beginPath();
+      g.moveTo(x, 64);
+      g.lineTo(x + w, 64);
+      g.lineTo(x + w + 24, 0);
+      g.lineTo(x + 24, 0);
+      g.closePath();
+      g.fill();
+    }
+    t.glint = tex(c);
+    t.glint.repeat.set(2, 1 / 0.54);
+    t.glint.offset.set(2.2, 0.25 / 0.54);
+  }
 
   const m: Kit['mat'] = {};
   m.skin = phys({
@@ -658,6 +752,8 @@ function kit(): Kit {
   m.starEmpty = phys({ color: '#E3EEFF', roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.1 });
   m.starFill = phys({ color: '#2E7BE6', roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.05 });
   m.starTop = phys({ color: '#0055D4', roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.05 });
+  // Glossy, a little mirrored (the studio shows in them); the glint is dark till shades() lights it.
+  m.lens = phys({ map: t.lens, emissive: '#FFFFFF', emissiveMap: t.glint, emissiveIntensity: 0, roughness: 0.05, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.02 });
 
   const g: Kit['geo'] = {};
   // The body, lathed from its profile, with shade baked in where light can't easily reach: underneath, round
@@ -794,6 +890,20 @@ function kit(): Kit {
   g.dpadBar = extrude(roundRect(0.13, 0.042, 0.018), 0.016, 0.008, 2);
   g.padBtn = new CylinderGeometry(0.04, 0.042, 0.03, 24).rotateX(Math.PI / 2);
   g.padSlot = extrude(roundRect(0.14, 0.04, 0.02), 0.01, 0.004, 2);
+  // The sunglasses: the lenses, a rim round each (over their edges), a bridge across the top between them, and
+  // arms back to the ears; all bent round the face but the arms.
+  for (const s of [-1, 1] as const) {
+    const k = s < 0 ? 'L' : 'R';
+    g[`lens${k}`] = bend(extrude(lensShape(s, 0), 0.014, 0.007, 2), SHADES.R);
+    g[`rim${k}`] = bend(extrude(lensShape(s, 0.036, -0.006), 0.032, 0.012, 2), SHADES.R);
+  }
+  g.bridge = bend(extrude(roundRect(0.17, 0.05, 0.025, 0, 0.13), 0.03, 0.01, 2), SHADES.R);
+  g.temple = new BoxGeometry(0.03, 0.042, 0.34);
+  // A finger, for the peace sign: a stubby round one, standing up from its root.
+  g.finger = shade(
+    lathe([[0, 0], [0.032, 0.006], [0.045, 0.036], [0.047, 0.11], [0.041, 0.158], [0.025, 0.183], [0, 0.19]], 20, 24),
+    (p) => 1 - 0.3 * smooth(0.06, 0, p.y),
+  );
 
   K = { geo: g, mat: m, tex: t };
   return K;
@@ -1169,6 +1279,10 @@ export interface MascotView {
   /** Jumps for joy, turning right round in the air (joyFrame), the welcome's bunny popping up first (popFrame),
       in about 0.9s; settles once it has landed, by its own frames (at once with motion reduced). */
   joy(): Promise<void>;
+  /** Reaches behind its back for its sunglasses and puts them on, then throws a peace sign; wearing them, the
+      peace sign alone (a glint off the lenses first). `play` false: just wearing them, at once (so with motion
+      reduced). It keeps them on. */
+  shades(play?: boolean): void;
   dispose(): void;
 }
 export interface MountOptions {
@@ -1182,6 +1296,10 @@ export interface MountOptions {
   onLost: () => void;
   /** It was picked up ('start'), put down ('end'), or flicked into a spin ('spin'). */
   onGrab?: (what: 'start' | 'end' | 'spin') => void;
+  /** Wearing its sunglasses from its first frame (shades() put them on earlier, on this page). */
+  shades?: boolean;
+  /** The sunglasses' frame, #RRGGBB: the cafe's accent. Near-black without one. */
+  tint?: string;
 }
 
 /** How far a pointer moves before a press is a grab rather than a tap, in px. */
@@ -1237,6 +1355,108 @@ function joyFrame(u: number) {
   };
 }
 
+/* The sunglasses (shades()): it reaches behind its back, brings them round and up in front of its face, and
+   they go on with a click; a glint sweeps the lenses and it nods; then a peace sign by its face (the pose Gen Z
+   and Gen Alpha throw in photos), leaning into it with a grin. Wearing them already, it's the glint and the
+   peace sign alone. Times in ms. */
+const SH = {
+  /** The pair comes out from behind its back (which hides it till then)… */
+  out: 380,
+  /** …is on the face… */
+  on: 960,
+  /** …and the peace sign starts; and it's all over. */
+  peace: 1380,
+  done: 2440,
+};
+/** The glint and the peace sign alone: when the peace sign starts, and when it's over. */
+const SH_POSE = { peace: 200, done: 1260 };
+/** Where the right paw goes, in the body's own space (the arms' parent): behind its back, out at its side, up in
+    front of its cheek, up with the pair as it goes on, down by its side, up by its face for the peace sign. */
+const PAW = {
+  back: new Vector3(0.62, 0.74, -0.2),
+  side: new Vector3(0.95, 0.97, 0.18),
+  cheek: new Vector3(0.54, 1.14, 0.62),
+  push: new Vector3(0.53, 1.24, 0.6),
+  rest: new Vector3(0.79, 0.665, 0.17),
+  peace: new Vector3(0.86, 1.2, 0.3),
+};
+/** Where the right shoulder slides to, round the body, to reach up in front (as for holding a bowl). */
+const SH_SHOULDER = new Vector3(0.6, 0.98, 0.34);
+
+/** The right arm aimed from `shoulder` at `paw` (the body's own space): its turn, Euler XYZ as `hold` works it
+    out, but up over the shoulder rather than round in front when the paw is raised; and how far it stretches. */
+function aimAt(shoulder: Vector3, paw: Vector3) {
+  const d = paw.clone().sub(shoulder);
+  const reach = d.length() / 0.3;
+  d.normalize();
+  let z = Math.asin(clamp(d.x, -1, 1));
+  let x = Math.atan2(-d.z, -d.y);
+  if (Math.abs(x) > Math.PI / 2) {
+    x -= Math.sign(x) * Math.PI;
+    z = Math.PI - z;
+  }
+  return { x, z, reach };
+}
+
+/** The sunglasses' run, `ms` in: `put` puts them on first, else it's the glint and the peace sign alone. How much
+    the right arm is the run's (0: the pose's own), where its paw is aimed and how far its shoulder slides; the
+    pair in the paw (0) or on the face (1), its size and turn in the paw; and the rest of the body and face. */
+function shadesFrame(ms: number, put: boolean) {
+  const p0 = put ? SH.peace : SH_POSE.peace;
+  // The peace sign: up by its face, a little shake, down again.
+  const up = kf([[p0, 0], [p0 + 170, 1], [p0 + 760, 1], [p0 + 1040, 0]], ms);
+  const f = {
+    arm: up,
+    paw: PAW.peace.clone(),
+    slide: 0.45,
+    on: 1,
+    size: 1,
+    yaw: 0,
+    roll: 0,
+    turn: 0,
+    lookX: 0,
+    lookY: 0,
+    nod: 0,
+    squash: 0,
+    lid: 1,
+    /** How far the glint has swept the lenses (0 to 1; -1: it isn't). */
+    glint: put ? (ms >= 1020 && ms < 1400 ? (ms - 1020) / 380 : -1) : ms < 380 ? ms / 380 : -1,
+    spark: put ? kf([[1250, 0], [1350, 1.15], [1450, 0.9], [1560, 0]], ms) : kf([[220, 0], [320, 1.15], [420, 0.9], [540, 0]], ms),
+    /** The fingers out. */
+    peace: kf([[p0 + 110, 0], [p0 + 250, 1.18], [p0 + 330, 1], [p0 + 800, 1], [p0 + 960, 0]], ms),
+    // Its head tips away from the V (the selfie's head tilt), which keeps the fingers in the host's frame too.
+    tilt: 0.09 * up,
+    grin: kf([[p0 + 80, 0], [p0 + 180, 1], [p0 + 820, 1], [p0 + 920, 0]], ms) > 0.5,
+  };
+  if (put) {
+    // The arm is the run's from the start, along the paw's way to the peace sign.
+    f.arm = kf([[0, 0], [300, 1], [p0 + 760, 1], [p0 + 1040, 0]], ms);
+    const way: [number, Vector3][] = [
+      [300, PAW.back], [470, PAW.back], [640, PAW.side], [840, PAW.cheek], [980, PAW.push], [1160, PAW.rest], [p0, PAW.rest], [p0 + 170, PAW.peace],
+    ];
+    for (const k of ['x', 'y', 'z'] as const) f.paw[k] = kf(way.map(([t, v]) => [t, v[k]] as const), ms);
+    // Rummaging behind its back.
+    if (ms > 300 && ms < 470) f.paw.y += 0.025 * Math.sin((ms - 300) / 26);
+    f.slide = kf([[640, 0], [840, 1], [1000, 1], [1160, 0.2], [p0, 0.2], [p0 + 170, 0.45]], ms);
+    f.on = kf([[860, 0], [960, 1]], ms);
+    f.size = kf([[SH.out, 0.45], [840, 0.9], [960, 1]], ms);
+    // Edge on in the paw, turning to face out as it comes up.
+    f.yaw = kf([[SH.out, 1.35], [700, 0.55], [860, 0.12], [960, 0]], ms);
+    f.roll = kf([[SH.out, -0.5], [760, 0.1], [960, 0]], ms);
+    // Its right side round towards you as it reaches back; its eyes after its paw, then on the pair.
+    f.turn = kf([[0, 0], [280, -0.3], [470, -0.3], [760, 0.05], [980, 0]], ms);
+    f.lookX = kf([[0, 0], [200, 0.34], [470, 0.34], [640, 0.2], [840, 0.08], [960, 0]], ms);
+    f.lookY = kf([[0, 0], [200, 0.12], [470, 0.12], [700, 0.24], [900, 0.1], [960, 0]], ms);
+    f.squash = kf([[930, 0], [985, 1], [1070, -0.45], [1160, 0]], ms);
+    f.nod = 0.06 * kf([[1000, 0], [1110, 1], [1240, -0.35], [1360, 0]], ms);
+    // Its eyes shut under the lenses as they go on.
+    f.lid = smooth(930, 990, ms);
+  }
+  // Peace, peace.
+  if (ms > p0 + 380 && ms < p0 + 760) f.paw.y += 0.022 * Math.sin((ms - p0 - 380) / 55);
+  return f;
+}
+
 const views = new WeakMap<Element, Mascot>();
 
 class Mascot implements MascotView {
@@ -1275,6 +1495,20 @@ class Mascot implements MascotView {
   shadowMat: MeshBasicMaterial;
   props = new Map<PropName, Prop>();
   heartsG: { g: Group; mat: MeshPhysicalMaterial }[] = [];
+  /** Its sunglasses (shades()): on the face where they're worn, or in the right paw. */
+  shadesG = new Group();
+  lensMat: MeshPhysicalMaterial;
+  frameMat: MeshPhysicalMaterial;
+  sparkMat: MeshPhysicalMaterial;
+  /** The glint's sparkle, off the right lens's top corner. */
+  spark: Mesh;
+  /** The peace sign's two fingers, out of the right paw. */
+  vSign = new Group();
+  /** Wearing them: from the start (MountOptions.shades), or since shades() put them on. */
+  shadesOn: boolean;
+  /** When shades() last started a run (performance.now()), and whether it puts them on (else: the pose alone). */
+  shadesAt = -1e9;
+  shadesPut = false;
 
   pose: MascotPose;
   still: boolean;
@@ -1329,6 +1563,18 @@ class Mascot implements MascotView {
     this.shadow = new Mesh(k.geo.shadow, this.shadowMat);
     this.open = new Mesh();
     this.talkM = new Mesh();
+    this.shadesOn = !!o.shades;
+    // Lenses with a glint of their own to slide along; the frame in the cafe's accent, a little under it as the
+    // studio's light lifts it (as tintIcon does).
+    this.lensMat = (k.mat.lens as MeshPhysicalMaterial).clone();
+    this.lensMat.emissiveMap = k.tex.glint.clone();
+    this.frameMat = phys({ color: '#15171F', roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.08 });
+    if (o.tint && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(o.tint)) {
+      const { h, s, l } = new Color(o.tint).getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
+      this.frameMat.color.setHSL(h, s, l * 0.86, SRGBColorSpace);
+    }
+    this.sparkMat = phys({ color: '#FFFFFF', emissive: '#FFFFFF', emissiveIntensity: 0.6, roughness: 0.2, clearcoat: 1, transparent: true });
+    this.spark = new Mesh();
     this.build();
     this.ro = new ResizeObserver(() => this.measure());
     this.ro.observe(box);
@@ -1556,6 +1802,7 @@ class Mascot implements MascotView {
     }
 
     this.buildProps(g, m, t);
+    this.buildShades(g, m);
 
     // Hearts, when tapped.
     [
@@ -1895,6 +2142,38 @@ class Mascot implements MascotView {
     }
   }
 
+  /** The sunglasses, on the face where they're worn, hidden till they're out (and casting their shade on it);
+      the peace sign's two fingers on the right paw, folded away till then. */
+  private buildShades(g: Kit['geo'], m: Kit['mat']) {
+    const S = this.shadesG;
+    S.visible = false;
+    S.position.set(0, SHADES.y, SHADES.z);
+    S.rotation.x = SHADES.tilt;
+    this.breathe.add(S);
+    for (const k of ['L', 'R']) {
+      this.mesh(g[`lens${k}`], this.lensMat, S);
+      this.mesh(g[`rim${k}`], this.frameMat, S);
+    }
+    this.mesh(g.bridge, this.frameMat, S);
+    // The arms, from the rims' outer edges back into the head.
+    for (const s of [-1, 1]) {
+      const arm = this.mesh(g.temple, this.frameMat, S);
+      arm.position.copy(onShades(s * (LENS.x + LENS.a + 0.024), 0.1)).add(new Vector3(s * 0.01, 0, -0.17));
+    }
+    this.spark = this.mesh(g.sparkle, this.sparkMat, S, false);
+    this.spark.position.copy(onShades(LENS.x + 0.23, 0.25, 0.06));
+    this.spark.visible = false;
+    // Two fingers out of the right paw's tip in a V across the arm, so it shows from in front when it's raised.
+    this.vSign.position.set(0, -0.045, -0.03);
+    for (const s of [-1, 1]) {
+      const f = this.mesh(g.finger, m.skin, this.vSign);
+      f.position.x = s * 0.034;
+      f.rotation.z = Math.PI + s * 0.27;
+    }
+    this.vSign.visible = false;
+    this.arms[1].hand.add(this.vSign);
+  }
+
   /* ── Size ── */
 
   measure() {
@@ -1958,6 +2237,16 @@ class Mascot implements MascotView {
     const pu = !welcome ? 1 : this.popAt < 0 ? 0 : clamp((this.joyClock - this.popAt) / POP_MS, 0, 1);
     const pf = pu < 1 ? popFrame(pu) : null;
     const joyFace = welcome ? this.popAt >= 0 && ju < 1.35 : joying && ju > 0.1 && ju < 1.35;
+    // Its sunglasses (shades()): how far through a run, in ms, and that moment of it (sh, null with none on).
+    // Picked up before they're on, they're on at once.
+    let sms = now - this.shadesAt;
+    if (held && this.shadesPut && sms >= 0 && sms < SH.on) {
+      this.shadesAt = now - SH.on;
+      sms = SH.on;
+    }
+    if (this.shadesPut && sms >= SH.on) this.shadesOn = true;
+    const shf = moving && sms >= 0 && sms < (this.shadesPut ? SH.done : SH_POSE.done) ? shadesFrame(sms, this.shadesPut) : null;
+    const shShown = this.shadesOn || (!!shf && this.shadesPut && sms >= SH.out);
 
     // Arms.
     let r = P.r;
@@ -2015,18 +2304,37 @@ class Mascot implements MascotView {
       a.arm.scale.set(1, reach, 1);
       a.hand.position.y = -0.3 * reach;
     });
+    // A run of the sunglasses has the right arm for a while: aimed from its shoulder (slid round the body to reach
+    // up in front) at the run's mark for the paw, blended in from the pose's own.
+    if (shf && shf.arm > 0.001) {
+      const a = this.arms[1];
+      const from = a.pivot.position.clone();
+      const at = from.clone().lerp(SH_SHOULDER, shf.slide);
+      const k = aimAt(at, shf.paw);
+      a.pivot.position.lerpVectors(from, at, shf.arm);
+      a.pivot.rotation.set(lerp(a.pivot.rotation.x, k.x, shf.arm), 0, lerp(a.pivot.rotation.z, k.z, shf.arm));
+      const long = lerp(a.arm.scale.y, k.reach, shf.arm);
+      a.arm.scale.set(1, long, 1);
+      a.hand.position.y = -0.3 * long;
+    }
+    const peace = shf ? shf.peace : 0;
+    this.vSign.visible = peace > 0.01;
+    // A shade bigger than the paw would grow them: at a phone's 66px the V still reads.
+    this.vSign.scale.setScalar(Math.max(peace, 0.001) * 1.2);
 
     // Face.
     const talking = now < this.talkUntil;
     // Held, it gasps and goes pink, its eyes on the finger; after a spin, and jumping for joy, it beams with
     // its eyes shut.
-    const open = !talking && (P.open || held || giggling || joyFace) ? 1 : 0;
+    // Throwing a peace sign (shades()), it grins.
+    const grin = !!shf?.grin;
+    const open = !talking && (P.open || held || giggling || joyFace || grin) ? 1 : 0;
     S(sp.talk, talking ? 1 : 0, 400, 40);
     S(sp.open, open, 400, 40);
     S(sp.smile, talking || open ? 0 : 1, 400, 40);
     const happy = S(sp.happy, P.happy || giggling || joyFace ? 1 : 0, 300, 35);
     const brows = S(sp.brows, P.brows ? 1 : 0, 260, 22);
-    const blush = S(sp.blush, P.blush || held || giggling || joyFace ? 1 : 0, 200, 22);
+    const blush = S(sp.blush, P.blush || held || giggling || joyFace || grin ? 1 : 0, 200, 22);
     const pop = (o: Object3D, a: number, sy_ = a) => {
       o.visible = a > 0.02;
       o.scale.set(Math.max(a, 0.001), Math.max(sy_, 0.001), 1);
@@ -2068,8 +2376,8 @@ class Mascot implements MascotView {
       const u = loop(now, 10500, 6000);
       if (u >= 0) glance = kf([[0, 0], [0.7, 0], [0.73, -0.1], [0.8, -0.1], [0.84, 0.08], [0.9, 0.08], [0.93, 0], [1, 0]], u);
     }
-    const yaw = lookX * 0.04 + sp.gx.x * 0.3 + glance;
-    const pitch = 0.04 + lookY * 0.042 + sp.gy.x * 0.24;
+    const yaw = lookX * 0.04 + sp.gx.x * 0.3 + glance + (shf ? shf.lookX : 0);
+    const pitch = 0.04 + lookY * 0.042 + sp.gy.x * 0.24 + (shf ? shf.lookY : 0);
     // Blinks, at uneven times, now and then twice.
     if (moving && now >= this.nextBlink) {
       this.blinkAt = now;
@@ -2079,15 +2387,17 @@ class Mascot implements MascotView {
     const blink = b < 55 ? b / 55 : b < 165 ? 1 - (b - 55) / 110 : 0;
     // The upper lid follows the eye down a little when it looks down, as real lids do.
     const hOpen = 1.1 - Math.max(0, pitch - 0.08) * 1.5;
-    const closed = Math.max(blink, happy);
+    // Under its sunglasses its eyes are shut, so nothing white shows round the lenses (nor a lid's dark edge).
+    const under = this.shadesOn ? 1 : shf && this.shadesPut ? shf.lid : 0;
+    const closed = Math.max(blink, happy, under);
     const h = lerp(hOpen, -1.08, ease(closed));
     this.eyes.forEach((e) => {
       e.look.rotation.set(pitch, -e.side * 0.15 + yaw, 0);
       e.lidPlane.set(new Vector3(0, 1, 0), -h);
       e.lashPlanes[0].set(new Vector3(0, 1, 0), -h);
       e.lashPlanes[1].set(new Vector3(0, -1, 0), h + 0.1);
-      e.lash.visible = h < 1 && happy < 0.5;
-      e.arc.visible = happy > 0.02;
+      e.lash.visible = h < 1 && happy < 0.5 && under < 0.5;
+      e.arc.visible = happy > 0.02 && under < 0.5;
       e.arc.scale.set(1, Math.max(happy, 0.001), 1);
     });
 
@@ -2151,8 +2461,8 @@ class Mascot implements MascotView {
     const lift = Math.max(0, -py);
     const stretch = 1 - 0.18 * py;
     this.grabG.position.set(0.24 * px, 0.14 * lift, 0);
-    // Jumping for joy, it turns right round in the air.
-    this.grabG.rotation.set(0.24 * py, spin + (jf ? jf.turn : 0), -0.32 * px + rock * DEG);
+    // Jumping for joy, it turns right round in the air; in its sunglasses, it nods, and leans into a peace sign.
+    this.grabG.rotation.set(0.24 * py + (shf ? shf.nod : 0), spin + (jf ? jf.turn : 0), -0.32 * px + rock * DEG + (shf ? shf.tilt : 0));
     this.grabG.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
 
     // Jump, landing, breath, and a slow sway that shows it's round.
@@ -2181,6 +2491,11 @@ class Mascot implements MascotView {
         kx *= kf([[0, 1], [0.28, 1.09], [0.58, 0.97], [0.8, 1.015], [1, 1]], lu);
         ky *= kf([[0, 1], [0.28, 0.88], [0.58, 1.04], [0.8, 0.985], [1, 1]], lu);
       }
+      // The click of its sunglasses going on.
+      if (shf && shf.squash) {
+        kx *= 1 + 0.05 * shf.squash;
+        ky *= 1 - 0.07 * shf.squash;
+      }
       // Popping up, it grows from the floor (hopG's origin), and its shadow with it.
       if (pf) {
         kx *= pf.kx;
@@ -2201,14 +2516,14 @@ class Mascot implements MascotView {
     const br = moving ? 0.5 - 0.5 * Math.cos((t / 4200) * TAU) : 0;
     this.breathe.scale.set(1 + 0.012 * br, 1 - 0.01 * br, 1 + 0.012 * br);
     const turn = S(sp.turn, sp.gx.x * 0.24, 40, 13);
-    this.turn.rotation.set(sp.gy.x * 0.05, (moving ? Math.sin(now / 1800) * 0.07 : 0) + turn, 0);
+    this.turn.rotation.set(sp.gy.x * 0.05, (moving ? Math.sin(now / 1800) * 0.07 : 0) + turn + (shf ? shf.turn : 0), 0);
 
     // Props: out quickly, in on a spring once the jump has peaked.
     for (const name of PROPS) {
       const p = this.props.get(name) as Prop;
       let on = P.props.includes(name);
-      // The welcome's sparkle as it comes down to land, ta-da.
-      if (name === 'sparkles' && (this.still || (welcome && (this.popAt < 0 || ju < 0.6)))) on = false;
+      // The welcome's sparkle as it comes down to land, ta-da; none while its paw is busy with its sunglasses.
+      if (name === 'sparkles' && (this.still || shf || (welcome && (this.popAt < 0 || ju < 0.6)))) on = false;
       if (on !== p.on) {
         p.on = on;
         p.at = now;
@@ -2238,6 +2553,32 @@ class Mascot implements MascotView {
       const p = this.props.get(P.held) as Prop;
       const hand = this.arms[1].hand.getWorldPosition(new Vector3());
       p.g.position.copy(this.breathe.worldToLocal(hand)).add(new Vector3(0, -0.03, 0.05));
+    }
+    // Its sunglasses: worn, or in the right paw (held by the right rim's outer edge) on their way to its face.
+    const pair = this.shadesG;
+    pair.visible = shShown;
+    if (shShown) {
+      const on = shf && this.shadesPut ? shf.on : 1;
+      pair.position.set(0, SHADES.y, SHADES.z);
+      pair.rotation.set(SHADES.tilt, 0, 0);
+      pair.scale.setScalar(1);
+      if (shf && on < 1) {
+        const a = this.arms[1];
+        const paw = this.breathe.worldToLocal(a.pivot.localToWorld(new Vector3(0, -0.3 * a.arm.scale.y, 0)));
+        const inPaw = new Quaternion().setFromEuler(new Euler(SHADES.tilt * 0.5, shf.yaw, shf.roll));
+        const inHand = paw.add(onShades(LENS.x + LENS.a + 0.02, 0.06).multiplyScalar(-shf.size).applyQuaternion(inPaw));
+        pair.position.lerpVectors(inHand, pair.position.clone(), on);
+        pair.quaternion.slerpQuaternions(inPaw, pair.quaternion.clone(), on);
+        pair.scale.setScalar(lerp(shf.size, 1, on));
+      }
+      // The glint across the lenses (their emissive map, slid along), and its sparkle off the corner.
+      const gl = shf ? shf.glint : -1;
+      this.lensMat.emissiveIntensity = gl < 0 ? 0 : 1.7 * kf([[0, 0], [0.15, 1], [0.85, 1], [1, 0]], gl);
+      if (gl >= 0) (this.lensMat.emissiveMap as Texture).offset.x = lerp(2.2, -1.2, gl);
+      const sk = shf ? shf.spark : 0;
+      this.spark.visible = sk > 0.01;
+      this.spark.scale.setScalar(Math.max(sk, 0.001) * 1.45);
+      this.spark.rotation.z = now / 700;
     }
     this.eyes.forEach((e) => {
       const lid = (e.lid.material as Material).clippingPlanes as Plane[];
@@ -2339,6 +2680,17 @@ class Mascot implements MascotView {
     this.joyDone?.();
     kick();
     return new Promise<void>((landed) => (this.joyDone = landed));
+  }
+  shades(play = true) {
+    const now = performance.now();
+    if (play && !this.reduced) {
+      // Not over a run that's still going.
+      if (now - this.shadesAt < (this.shadesPut ? SH.done : SH_POSE.done)) return;
+      this.shadesPut = !this.shadesOn;
+      this.shadesAt = now;
+    } else this.shadesOn = true;
+    this.dirty = true;
+    kick();
   }
   dispose() {
     // Gone mid-jump: nothing's left to wait for.

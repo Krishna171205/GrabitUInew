@@ -10,7 +10,8 @@
  * transitions (arms swing on springs, props pop in, the eyes look over) rather than a redraw.
  * Life comes from small loops: breathing, ear twitches, glances, uneven blinks, eyes that follow the
  * pointer, a mouth that moves while it talks. `hop()` jumps with squash and stretch and the ears trail the
- * jump; `joy()` jumps for joy, turning right round in the air (the 3D one only); an ancestor
+ * jump; `joy()` jumps for joy, turning right round in the air (the 3D one only); `shades()` pulls a pair of
+ * sunglasses from behind its back and puts them on, then throws a peace sign; an ancestor
  * with `data-land` (landBunny) makes it squash down as if it had just landed.
  * A landing shows several at once, so each one's gradients and clips carry ids of its own.
  * MascotRoute is the prop too big to hold: a dotted way to the cafe, drawn beside it.
@@ -49,6 +50,12 @@ export interface MascotHandle {
   hearts: () => void;
   /** Looks over at `target` for `ms`, then back. */
   look: (target: Element | null | undefined, ms?: number) => void;
+  /**
+   * Reaches behind its back for a pair of sunglasses and puts them on, a glint off the lenses, then throws a
+   * peace sign by its face; wearing them already, the peace sign alone. It keeps them on, and every mascot on
+   * the page with `shades` wears them from then on.
+   */
+  shades: () => void;
 }
 
 /** Head and body in one: a flat-topped crown with rounded corners, the sides sloping out to a full, low belly. */
@@ -60,6 +67,10 @@ const STAR =
   'M0 -1 L.294 -.405 L.951 -.309 L.476 .155 L.588 .809 L0 .5 L-.588 .809 L-.476 .155 L-.951 -.309 L-.294 -.405Z';
 const HEART = 'M0 3.2 C-3.4 .4 -6.4 -1.2 -6.4 -4.2 C-6.4 -6.6 -3.6 -7.8 0 -4.6 C3.6 -7.8 6.4 -6.6 6.4 -4.2 C6.4 -1.2 3.4 .4 0 3.2Z';
 const ROUTE = 'M10 14 C52 14 60 50 110 47 S176 28 190 20';
+/** The sunglasses' two lenses: flat along the top with the outer corners swept up, round underneath, cut in
+    by the nose; big enough to cover the eyes. */
+const LENSES =
+  'M127 92 L168 88.5 Q176.5 88 175.8 96 C175 116 167 131 150 131 C136 131 128.5 121 127 108 Z M113 92 L72 88.5 Q63.5 88 64.2 96 C65 116 73 131 90 131 C104 131 111.5 121 113 108 Z';
 /** The Wi-Fi signal between the ears: three arcs over a dot at (120, 58). */
 const SIGNAL = [
   'M114.34 52.34 A8 8 0 0 1 125.66 52.34',
@@ -71,6 +82,14 @@ const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matc
 const vars = (o: Record<string, string | number>) => o as CSSProperties;
 /** An id prefix of this instance's own, safe in an SVG url(#…) reference. */
 const useUid = (prefix: string) => `${prefix}${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+
+/** Whether a mascot on this page has put its sunglasses on (shades()): those with `shades` wear them from then on. */
+let shadesWorn = false;
+export const wornShades = () => shadesWorn;
+/** How long the sunglasses take going on (and the peace sign after), and the peace sign alone, in ms: SH and
+    SH_POSE in mascot3d, and the flat drawing's animations (MASCOT_CSS). */
+const SHADES_PUT_MS = 2440;
+const SHADES_POSE_MS = 1260;
 
 /** Makes the mascot inside `host` squash down as if it had just landed (after flying in from a card). */
 export function landBunny(host: Element | null | undefined) {
@@ -110,6 +129,8 @@ interface MascotProps {
   only3d?: boolean;
   /** The 3D one was picked up ('start'), put down ('end') or flicked into a spin ('spin'). */
   onGrab?: (what: 'start' | 'end' | 'spin') => void;
+  /** Can wear sunglasses (shades()), and does from the start once a mascot on the page has put them on. */
+  shades?: boolean;
 }
 
 /** What the flat drawing can be asked: the page's handle, but for the jump for joy, which is 3D's alone. */
@@ -144,7 +165,7 @@ if (typeof window !== 'undefined') void load3d();
  * the flat drawing out.
  */
 const GrabbitMascot = forwardRef<MascotHandle, MascotProps>(function GrabbitMascot(
-  { pose, still = false, className = '', uid, only3d = false, onGrab },
+  { pose, still = false, className = '', uid, only3d = false, onGrab, shades = false },
   ref,
 ) {
   const flat = useRef<FlatHandle>(null);
@@ -155,6 +176,9 @@ const GrabbitMascot = forwardRef<MascotHandle, MascotProps>(function GrabbitMasc
   const grabbed = useRef(onGrab);
   grabbed.current = onGrab;
   const [live, setLive] = useState(false);
+  // Wearing sunglasses from the start: a mascot put them on earlier on this page (kept as it was at mount).
+  const [wearing] = useState(() => shades && shadesWorn);
+  const shadesNow = useRef(wearing);
   /** The 3D one shown over the flat drawing: now, not at React's next commit, so it's there before the next paint. */
   const show = () => {
     box.current?.setAttribute('data-live', '');
@@ -182,6 +206,17 @@ const GrabbitMascot = forwardRef<MascotHandle, MascotProps>(function GrabbitMasc
       talk: (ms) => (view.current ? view.current.talk(ms) : flat.current?.talk(ms)),
       hearts: () => (view.current ? view.current.hearts() : flat.current?.hearts()),
       look: (target, ms) => (view.current ? view.current.look(target, ms) : flat.current?.look(target, ms)),
+      shades: () => {
+        shadesWorn = true;
+        shadesNow.current = true;
+        const v = view.current;
+        // The 3D one, once it's showing; till then the flat drawing does it, and the 3D one comes in wearing them.
+        if (v && box.current?.hasAttribute('data-live')) v.shades();
+        else {
+          flat.current?.shades();
+          v?.shades(false);
+        }
+      },
     }),
     [],
   );
@@ -197,6 +232,9 @@ const GrabbitMascot = forwardRef<MascotHandle, MascotProps>(function GrabbitMasc
         ...latest.current,
         bornAt,
         intro,
+        shades: shadesNow.current,
+        // Its sunglasses' frame in the cafe's accent (data-palette), as its icons are.
+        tint: getComputedStyle(el).getPropertyValue('--pal-accent').trim() || undefined,
         onLost: () => {
           view.current = null;
           el.removeAttribute('data-live');
@@ -226,7 +264,7 @@ const GrabbitMascot = forwardRef<MascotHandle, MascotProps>(function GrabbitMasc
 
   return (
     <span ref={box} className={`rm-m3 ${className}`} data-live={live ? '' : undefined}>
-      {!only3d && <FlatMascot ref={flat} pose={pose} still={still} uid={uid} />}
+      {!only3d && <FlatMascot ref={flat} pose={pose} still={still} uid={uid} shades={wearing} />}
       <canvas ref={gl} className="rm-m3-gl" aria-hidden="true" />
     </span>
   );
@@ -315,8 +353,10 @@ const FlatMascot = forwardRef<
      * that lazy load mid-hydration it drops a level of the id path, so the server's and the browser's ids differ.
      */
     uid?: string;
+    /** Wearing its sunglasses from the start. */
+    shades?: boolean;
   }
->(function FlatMascot({ pose, still = false, className = '', uid: fixedUid }, ref) {
+>(function FlatMascot({ pose, still = false, className = '', uid: fixedUid, shades = false }, ref) {
   const svg = useRef<SVGSVGElement>(null);
   const hopEl = useRef<SVGGElement>(null);
   const shadow = useRef<SVGEllipseElement>(null);
@@ -325,6 +365,7 @@ const FlatMascot = forwardRef<
   const heartEls = useRef<(SVGGElement | null)[]>([]);
   const talkTimer = useRef<number | undefined>(undefined);
   const lookTimer = useRef<number | undefined>(undefined);
+  const shadesTimer = useRef<number | undefined>(undefined);
   const ownUid = useUid('rmm');
   const uid = fixedUid ?? ownUid;
   const id = (name: string) => `${uid}-${name}`;
@@ -334,6 +375,7 @@ const FlatMascot = forwardRef<
     return () => {
       window.clearTimeout(talkTimer.current);
       window.clearTimeout(lookTimer.current);
+      window.clearTimeout(shadesTimer.current);
     };
   }, []);
 
@@ -409,6 +451,19 @@ const FlatMascot = forwardRef<
         window.clearTimeout(lookTimer.current);
         lookTimer.current = window.setTimeout(() => unaim(el), ms);
       },
+      shades() {
+        const el = svg.current;
+        if (!el) return;
+        const was = el.getAttribute('data-shades');
+        if (reduced()) return el.setAttribute('data-shades', 'on');
+        // A run still going: it finishes.
+        if (was === 'put' || was === 'pose') return;
+        // Wearing them already: the peace sign alone.
+        const run = was === 'on' ? 'pose' : 'put';
+        el.setAttribute('data-shades', run);
+        window.clearTimeout(shadesTimer.current);
+        shadesTimer.current = window.setTimeout(() => el.setAttribute('data-shades', 'on'), run === 'put' ? SHADES_PUT_MS : SHADES_POSE_MS);
+      },
     }),
     [],
   );
@@ -474,6 +529,7 @@ const FlatMascot = forwardRef<
       className={`rm-m ${className}`}
       data-pose={pose}
       data-still={still ? '' : undefined}
+      data-shades={shades ? 'on' : undefined}
       viewBox="0 0 240 260"
       aria-hidden="true"
       focusable="false"
@@ -575,6 +631,15 @@ const FlatMascot = forwardRef<
         <clipPath id={id('eyes')}>
           <ellipse cx="91" cy="111" rx="20.5" ry="19.5" />
           <ellipse cx="149" cy="111" rx="20.5" ry="19.5" />
+        </clipPath>
+        {/* Sunglasses' lenses: smoky, a plum tint at the bottom; the glint kept inside them. */}
+        <linearGradient id={id('lens')} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#05070D" />
+          <stop offset=".55" stopColor="#141626" />
+          <stop offset="1" stopColor="#3B2C4F" />
+        </linearGradient>
+        <clipPath id={id('lenses')}>
+          <path d={LENSES} />
         </clipPath>
       </defs>
 
@@ -715,6 +780,21 @@ const FlatMascot = forwardRef<
           <ellipse cx="120" cy="132.2" rx="3.2" ry="1.8" fill="#7FB2FF" />
         </g>
 
+        {/* Sunglasses (shades): pulled from behind its back and put on, then worn. Oversized, a frame in the
+            cafe's accent, smoky lenses and a glint that sweeps across them. */}
+        <g className="rm-m-shades">
+          <path d={LENSES} fill={url('lens')} />
+          <g clipPath={url('lenses')}>
+            <ellipse cx="80" cy="98" rx="9" ry="3.6" transform="rotate(-10 80 98)" fill="#fff" opacity=".2" />
+            <ellipse cx="140" cy="98" rx="9" ry="3.6" transform="rotate(-10 140 98)" fill="#fff" opacity=".2" />
+            <path className="rm-m-glint" d="M44 84 h10 l-17 54 h-10z M59 84 h3.5 l-17 54 h-3.5z" fill="#fff" />
+          </g>
+          <g className="rm-m-shades-rim" fill="none" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d={LENSES} />
+            <path d="M112.5 95.5 Q120 91.5 127.5 95.5" />
+          </g>
+        </g>
+
         {/* Menu: a steaming bowl of ramen, chopsticks dipping in and out */}
         <g className="rm-m-prop rm-m-bowl">
           <g className="rm-m-steam" fill="none" stroke="#99BBFF" strokeWidth="3" strokeLinecap="round">
@@ -763,6 +843,11 @@ const FlatMascot = forwardRef<
           <g className="rm-m-limb rm-m-limb-r">
             <g className="rm-m-wave">
               <rect x="176" y="146" width="24" height="46" rx="12" fill={url('arm')} />
+              {/* The peace sign (shades): two fingers out of the paw, in a V. */}
+              <g className="rm-m-vsign" fill={url('arm')}>
+                <rect x="178.5" y="183" width="9" height="22" rx="4.5" transform="rotate(14 183 186)" />
+                <rect x="190.5" y="183" width="9" height="22" rx="4.5" transform="rotate(-14 195 186)" />
+              </g>
             </g>
           </g>
         </g>
@@ -1076,6 +1161,25 @@ export const MASCOT_CSS = `
 .rm-intro .rm-m[data-pose="hello"] :is(.rm-m-eyes, .rm-m-smile) { animation: rm-m-greet-a 4s linear both; }
 .rm-intro .rm-m[data-pose="hello"] :is(.rm-m-happy, .rm-m-open) { animation: rm-m-greet-b 4s linear both; }
 
+/* Sunglasses (shades()): worn once they're on (data-shades); on their way from behind its back to its face,
+   then a peace sign by its face (data-shades="put", 2.44s); wearing them, a glint and the peace sign alone
+   ("pose", 1.26s). In step with the 3D one's (SH in mascot3d): the paw behind its back at 12-19%, out at its
+   side by 26%, up by its cheek by 34%, the pair on at 39%, the glint at 42-57%, the peace sign at 57-99%. */
+.rm-m-shades { opacity: 0; transform-origin: 120px 110px; }
+.rm-m[data-shades] .rm-m-shades { opacity: 1; }
+.rm-m-shades-rim { stroke: var(--pal-accent, #15171F); }
+.rm-m-glint { opacity: 0; }
+.rm-m-vsign { opacity: 0; transform-origin: 188px 188px; transform: scale(.2); }
+.rm-m:is([data-shades="put"], [data-shades="pose"]) .rm-m-wave { --rm-amp: 0; }
+.rm-m[data-shades="put"] .rm-m-arm-r { animation: rm-m-sh-arm 2.44s cubic-bezier(.3,0,.2,1) both; }
+.rm-m[data-shades="put"] .rm-m-limb-r { animation: rm-m-sh-limb 2.44s ease both; }
+.rm-m[data-shades="put"] .rm-m-shades { animation: rm-m-sh-put 2.44s cubic-bezier(.3,0,.2,1) both; }
+.rm-m[data-shades="put"] .rm-m-glint { animation: rm-m-sh-glint 2.44s linear both; }
+.rm-m[data-shades="put"] .rm-m-vsign { animation: rm-m-sh-v 2.44s ease both; }
+.rm-m[data-shades="pose"] .rm-m-arm-r { animation: rm-m-sh-arm-pose 1.26s cubic-bezier(.3,0,.2,1) both; }
+.rm-m[data-shades="pose"] .rm-m-glint { animation: rm-m-sh-glint-pose 1.26s linear both; }
+.rm-m[data-shades="pose"] .rm-m-vsign { animation: rm-m-sh-v-pose 1.26s ease both; }
+
 /* The route to the cafe (MascotRoute), sized and placed where it is used. */
 .rm-mr { display: block; overflow: visible; }
 .rm-mr * { transform-box: view-box; }
@@ -1119,6 +1223,51 @@ export const MASCOT_CSS = `
 @keyframes rm-m-flop-in-r { 0% { transform: rotate(-28deg); } 34% { transform: rotate(20deg); } 56% { transform: rotate(-11deg); } 74% { transform: rotate(5deg); } 88% { transform: rotate(-2deg); } 100% { transform: rotate(0deg); } }
 @keyframes rm-mr-march { to { stroke-dashoffset: -18.2; } }
 @keyframes rm-mr-ping { from { transform: scale(1); opacity: .6; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes rm-m-sh-arm {
+  0% { transform: rotate(var(--a)); }
+  12% { transform: rotate(12deg); }
+  19% { transform: rotate(9deg); }
+  26% { transform: rotate(-70deg); }
+  34%, 39% { transform: rotate(-195deg); }
+  47%, 57% { transform: rotate(-30deg); }
+  64% { transform: rotate(-140deg); }
+  70% { transform: rotate(-134deg); }
+  76% { transform: rotate(-146deg); }
+  82%, 88% { transform: rotate(-140deg); }
+  100% { transform: rotate(var(--a)); }
+}
+@keyframes rm-m-sh-limb { 0%, 27%, 100% { transform: none; } 10%, 20% { transform: scale(.72, .74); } }
+@keyframes rm-m-sh-put {
+  0%, 21% { opacity: 0; transform: translate(70px, 50px) scale(.4) rotate(25deg); }
+  24% { opacity: 1; transform: translate(70px, 50px) scale(.45) rotate(25deg); }
+  34% { opacity: 1; transform: translate(28px, 14px) scale(.9) rotate(6deg); }
+  39% { opacity: 1; transform: none; }
+  41% { opacity: 1; transform: scale(1.06, .94); }
+  44%, 100% { opacity: 1; transform: none; }
+}
+@keyframes rm-m-sh-glint { 0%, 42% { opacity: 0; transform: none; } 45%, 54% { opacity: .85; } 57%, 100% { opacity: 0; transform: translateX(150px); } }
+@keyframes rm-m-sh-v {
+  0%, 60% { opacity: 0; transform: scale(.2); }
+  62% { opacity: 1; transform: scale(1.15); }
+  64%, 88% { opacity: 1; transform: scale(1); }
+  92%, 100% { opacity: 0; transform: scale(.2); }
+}
+@keyframes rm-m-sh-arm-pose {
+  0%, 16% { transform: rotate(var(--a)); }
+  29% { transform: rotate(-140deg); }
+  46% { transform: rotate(-140deg); }
+  56% { transform: rotate(-134deg); }
+  66% { transform: rotate(-146deg); }
+  76% { transform: rotate(-140deg); }
+  100% { transform: rotate(var(--a)); }
+}
+@keyframes rm-m-sh-glint-pose { 0% { opacity: 0; transform: none; } 6%, 24% { opacity: .85; } 30%, 100% { opacity: 0; transform: translateX(150px); } }
+@keyframes rm-m-sh-v-pose {
+  0%, 25% { opacity: 0; transform: scale(.2); }
+  36% { opacity: 1; transform: scale(1.15); }
+  42%, 76% { opacity: 1; transform: scale(1); }
+  89%, 100% { opacity: 0; transform: scale(.2); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .rm-m, .rm-m *, .rm-mr * { animation: none !important; transition: none !important; }

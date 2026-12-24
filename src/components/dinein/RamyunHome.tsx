@@ -22,10 +22,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { getImageProps } from 'next/image';
 import { MS } from '@/components/gb/kit';
 import { GoogleG, InstagramIcon } from './DineInParts';
-import GrabbitMascot, { Prop3D, landBunny, type MascotHandle } from './GrabbitMascot';
+import GrabbitMascot, { Prop3D, landBunny, wornShades, type MascotHandle } from './GrabbitMascot';
 import type { PropIcon } from './mascot3d';
 import { StudioShowcase, type ShowcaseConfig } from './StudioShowcase';
 import { StudioDishRows } from './StudioDishRows';
+import type { CafeFlair } from './popFlair';
 import {
   DishPhoto,
   canTransition,
@@ -172,6 +173,9 @@ const LANDED_MS = 220;
 /** Over the bento the bunny waves for a moment, then rests its paw for a good while before waving again. */
 const WAVE_MS = 2600;
 const REST_MS = [12000, 18000];
+/** The Gen-Z flair (pop): this long after it's over the cards, the bunny reaches behind its back for a pair of
+    sunglasses and puts them on (once a visit: it comes back to the cards wearing them). */
+const SHADES_MS = 1400;
 
 type Daypart = 'morning' | 'afternoon' | 'evening' | 'night';
 /** The part of the day on the guest's own clock: they're at the cafe, so it's the cafe's too. */
@@ -257,11 +261,14 @@ export default function RamyunHome({
   dishRows,
   palette,
   nameLogo,
+  flair,
 }: {
   /** The cafe's own colours, in place of Grabbit's blue: none keeps Grabbit's. */
   palette?: CafePalette | null;
   /** The cafe's logo, at the top of the landing in place of its name (which stays as its text alternative). */
   nameLogo?: string | null;
+  /** A bolder dress over the same layout (popFlair.ts): none keeps the look's own. */
+  flair?: CafeFlair;
   /** The studio look's rows of dishes under the menu card: none without them. */
   dishRows?: DishRows;
   /** The bunny's lines that belong to the cafe. */
@@ -402,6 +409,13 @@ export default function RamyunHome({
     return () => window.clearTimeout(t);
   }, [phase]);
 
+  // The Gen-Z flair: once it has asked what the guest would like, the bunny puts its sunglasses on.
+  useEffect(() => {
+    if (flair !== 'pop' || phase !== 'bento' || !asked || wornShades()) return;
+    const t = window.setTimeout(() => host.current?.shades(), SHADES_MS);
+    return () => window.clearTimeout(t);
+  }, [flair, phase, asked]);
+
   /** The bunny says `text` in place of its question for `ms`; a card it pointed out drops back after. */
   const say = (text: string, ms: number) => {
     const t = timers.current;
@@ -468,6 +482,8 @@ export default function RamyunHome({
     const t = timers.current;
     host.current?.hop('small');
     host.current?.hearts();
+    // In its sunglasses, a peace sign.
+    if (flair === 'pop' && wornShades()) host.current?.shades();
     setHint(null);
     const lines = giggles(talk);
     say(lines[giggle.current++ % lines.length], 2600);
@@ -855,7 +871,7 @@ export default function RamyunHome({
   const hostAndSay = (
     <div className="rm-hs">
       <button type="button" className="rm-hs-host" onClick={tickle} aria-label="Say hi to Grabbit">
-        <GrabbitMascot ref={host} pose="hello" still={still} uid="rmm-host" onGrab={grabbed} />
+        <GrabbitMascot ref={host} pose="hello" still={still} uid="rmm-host" onGrab={grabbed} shades={flair === 'pop'} />
       </button>
       <div className="rm-hs-say" aria-live="polite">
         <Swap k={line ?? ''} kind="pop">
@@ -896,6 +912,7 @@ export default function RamyunHome({
       data-look={look === 'studio' ? 'studio' : undefined}
       data-cover={cover ? '' : undefined}
       data-palette={palette ? '' : undefined}
+      data-flair={flair}
       style={paletteVars(palette)}
     >
       <div className="rm-c-bg" aria-hidden="true" />
@@ -950,7 +967,7 @@ export default function RamyunHome({
             <nav className="rm-s-grid" data-rows={dishRows ? '' : undefined} aria-label="Explore the cafe">
               {cards.includes('menu') && hero}
               {/* Under the menu card on a phone; on a wide screen, across the page under it and the sections. */}
-              {dishRows && <StudioDishRows explore={dishRows.explore} picks={dishRows.picks} onOpen={(p, el, from) => open(p, el, from)} />}
+              {dishRows && <StudioDishRows explore={dishRows.explore} picks={dishRows.picks} onOpen={(p, el, from) => open(p, el, from)} flair={flair} />}
               {sections.length > 0 && (
                 <div className="rm-s-side">
                   {sections.map((s) => (

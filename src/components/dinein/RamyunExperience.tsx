@@ -40,6 +40,7 @@ import RamyunMenu from './RamyunMenu';
 import RamyunPlace, { type GrabbitPlaces } from './RamyunPlace';
 import RamyunDishSheet from './RamyunDishSheet';
 import { RAMYUN_CSS } from './ramyunStyles';
+import { POP_CSS, type CafeFlair } from './popFlair';
 import {
   GROUP_ORDER,
   ROW_GROUPS,
@@ -203,11 +204,14 @@ export default function RamyunExperience({
   topPicks,
   palette,
   nameLogo,
+  flair,
 }: {
   /** The cafe's own colours on the landing and its places, in place of Grabbit's blue. */
   palette?: CafePalette | null;
   /** The cafe's logo, at the top of the landing in place of its name (which stays as its text alternative). */
   nameLogo?: string | null;
+  /** A bolder dress over the same layout (popFlair.ts), on the landing and its places: none keeps the look's own. */
+  flair?: CafeFlair;
   /**
    * The studio look's "Top picks" row of photos: these dishes, by name (those on this menu with a photo, in
    * this order; its best sellers where too few are).
@@ -592,6 +596,7 @@ export default function RamyunExperience({
           dishRows={dishRows}
           palette={palette}
           nameLogo={nameLogo}
+          flair={flair}
         />
       ) : view === 'menu' && renderMenu ? (
         renderMenu({ dishes, groups, status, start, onBack: goHome, onPlace: (p) => enterPlace(p, null, true) })
@@ -624,6 +629,7 @@ export default function RamyunExperience({
           initialRating={view === 'feedback' ? start.rating : undefined}
           grabbit={grabbit}
           palette={palette}
+          flair={flair}
         />
       )}
 
@@ -639,7 +645,7 @@ export default function RamyunExperience({
         />
       )}
 
-      <style>{RAMYUN_CSS + MASCOT_CSS + SHEET_CSS}</style>
+      <style>{RAMYUN_CSS + MASCOT_CSS + SHEET_CSS + (flair === 'pop' ? POP_CSS : '')}</style>
     </>
   );
 }

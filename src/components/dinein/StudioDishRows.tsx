@@ -7,11 +7,15 @@
  *   stretches over the whole card, so a tap anywhere on the card works.
  * The picks step along only while the row is on screen and nobody is touching, pointing at or tabbing
  * through it, and not at all under reduced motion.
+ * In the pop flair (popFlair.ts) Explore more's title carries a round button into the whole menu, and a pick's
+ * View is a round "+" (it still opens the dish, whose sheet adds it).
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { MS } from '@/components/gb/kit';
 import { inr } from '@/components/gb/format';
 import { DishPhoto, reducedMotion, type Dish } from './ramyunKit';
 import type { MenuSection, Place, PlaceStart } from './RamyunHome';
+import type { CafeFlair } from './popFlair';
 
 const STEP_MS = 3600;
 
@@ -26,12 +30,30 @@ const kindOf = (d: Dish): Kind | null =>
         : null;
 const KIND_LABEL: Record<Kind, string> = { veg: 'Vegetarian', non: 'Non-vegetarian', egg: 'Contains egg' };
 
-/** A row's heading, styled as the landing's other section titles are (between two rules in a cafe's own look). */
-function RowTitle({ id, children }: { id: string; children: string }) {
-  return (
+/** An icon kept out of its button's accessible name: its ligature text would be read out. */
+const Ic = ({ name, size }: { name: string; size: number }) => (
+  <span className="rm-ic" aria-hidden="true">
+    <MS name={name} size={size} />
+  </span>
+);
+
+/**
+ * A row's heading, styled as the landing's other section titles are (between two rules in a cafe's own look),
+ * with a round button beside it where it has one.
+ */
+function RowTitle({ id, children, more }: { id: string; children: string; more?: ReactNode }) {
+  const title = (
     <h2 id={id} className="rm-s-title">
       {children}
     </h2>
+  );
+  return more ? (
+    <div className="rm-dr-head">
+      {title}
+      {more}
+    </div>
+  ) : (
+    title
   );
 }
 
@@ -39,17 +61,32 @@ export function StudioDishRows({
   explore,
   picks,
   onOpen,
+  flair,
 }: {
   explore: MenuSection[];
   picks: Dish[];
   onOpen: (place: Place, el: HTMLElement, from?: PlaceStart) => void;
+  /** The cafe's flair: in the pop flair, a round button into the menu by Explore more, and a "+" for View. */
+  flair?: CafeFlair;
 }) {
   if (explore.length === 0 && picks.length === 0) return null;
+  const pop = flair === 'pop';
   return (
     <div className="rm-dr">
       {explore.length > 0 && (
         <section className="rm-dr-sec" aria-labelledby="rm-dr-explore">
-          <RowTitle id="rm-dr-explore">Explore more</RowTitle>
+          <RowTitle
+            id="rm-dr-explore"
+            more={
+              pop ? (
+                <button type="button" className="rm-dr-more" aria-label="Open the whole menu" onClick={(e) => onOpen('menu', e.currentTarget)}>
+                  <Ic name="chevron_right" size={24} />
+                </button>
+              ) : undefined
+            }
+          >
+            Explore more
+          </RowTitle>
           <ul className="rm-dr-cats">
             {explore.map((s) => (
               <li key={s.group}>
@@ -67,12 +104,21 @@ export function StudioDishRows({
           </ul>
         </section>
       )}
-      {picks.length > 0 && <TopPicks picks={picks} onOpen={onOpen} />}
+      {picks.length > 0 && <TopPicks picks={picks} onOpen={onOpen} plus={pop} />}
     </div>
   );
 }
 
-function TopPicks({ picks, onOpen }: { picks: Dish[]; onOpen: (place: Place, el: HTMLElement, from?: PlaceStart) => void }) {
+function TopPicks({
+  picks,
+  onOpen,
+  plus,
+}: {
+  picks: Dish[];
+  onOpen: (place: Place, el: HTMLElement, from?: PlaceStart) => void;
+  /** View as a round "+" (the pop flair). */
+  plus: boolean;
+}) {
   const track = useRef<HTMLUListElement>(null);
   // Where the row can come to rest: at each card, as far as the row scrolls (the last few share the end).
   const [stops, setStops] = useState<number[]>([0]);
@@ -188,7 +234,7 @@ function TopPicks({ picks, onOpen }: { picks: Dish[]; onOpen: (place: Place, el:
                       aria-label={`View ${d.name}`}
                       onClick={(e) => onOpen('menu', e.currentTarget, { dish: d.id })}
                     >
-                      View
+                      {plus ? <Ic name="add" size={24} /> : 'View'}
                     </button>
                   </div>
                 </div>

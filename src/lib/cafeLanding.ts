@@ -1,5 +1,6 @@
 import type { HomeTalk } from '@/components/dinein/RamyunHome';
 import type { CafePalette } from '@/components/dinein/ramyunKit';
+import type { CafeFlair } from '@/components/dinein/popFlair';
 import type { ShowcaseBanner, ShowcaseVibe } from '@/components/dinein/StudioShowcase';
 
 /**
@@ -47,6 +48,11 @@ export type LandingCafe = {
   offerBanners?: ShowcaseBanner[];
   /** The cafe's own colours, worn by its landing, places and menu in place of Grabbit's blue. */
   palette?: CafePalette;
+  /**
+   * A bolder dress for the landing and its places over the same layout (popFlair.ts): 'pop' is condensed capitals
+   * for titles and prices, light grey tiles, round buttons and sticker touches. None keeps the studio look's own.
+   */
+  flair?: CafeFlair;
 };
 
 const HIMS_KNOWLEDGE_PARK: LandingCafe = {
@@ -55,6 +61,8 @@ const HIMS_KNOWLEDGE_PARK: LandingCafe = {
   // page: the yellow fills the buttons, chips and marks, black is everything written on it (8.6:1; white on that
   // yellow is only 2:1) and the footer, the places' main button and the menu's books.
   palette: { paper: '#FFFFFF', accent: '#FFA53C', deep: '#1B1A18', on: '#1B1A18', ink: '#1B1A18' },
+  // The user's Gen-Z ask (2026-12-24), after a quick-commerce app reference: condensed capitals, grey tiles, round "+".
+  flair: 'pop',
   // The outlet has no cover of its own yet: the brand's photo stands in until it does.
   coverUrl: 'https://d1k5bio7n5wlqi.cloudfront.net/hims/cover.jpg',
   // The brand's own logo, as thehims.cafe shows it (2026-12-24), trimmed to its edges. It's on white, as the page is.

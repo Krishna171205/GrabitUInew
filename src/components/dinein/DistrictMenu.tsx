@@ -39,6 +39,7 @@ import type { MenuSlot } from './RamyunExperience';
 import type { Place } from './RamyunHome';
 import { paletteVars, type CafePalette, type Dish } from './ramyunKit';
 import { DISTRICT_CSS } from './districtStyles';
+import type { CafeFlair } from './popFlair';
 
 type Item = GrabbitMenuItem;
 
@@ -791,6 +792,7 @@ export default function DistrictMenu({
   rails,
   cart,
   palette,
+  flair,
 }: {
   slot: MenuSlot;
   slug: string;
@@ -807,6 +809,8 @@ export default function DistrictMenu({
   cart: DistrictCart;
   /** The cafe's own colours for District's blue (the glow, the books, the tints): none keeps District's. */
   palette?: CafePalette | null;
+  /** The landing's flair (popFlair.ts, whose sheet the landing brings): its type and Add buttons here too. */
+  flair?: CafeFlair;
 }) {
   const { dishes, groups, start, onBack, onPlace } = slot;
   const router = useRouter();
@@ -990,7 +994,7 @@ export default function DistrictMenu({
     ));
 
   return (
-    <div className={`dm-root ${FONTS}`} data-palette={palette ? '' : undefined} style={paletteVars(palette)}>
+    <div className={`dm-root ${FONTS}`} data-palette={palette ? '' : undefined} data-flair={flair} style={paletteVars(palette)}>
       <main className="dm-page" aria-hidden={book ? true : undefined}>
         <header className="dm-hero">
           <button type="button" className="dm-back" onClick={onBack} aria-label="Back">
