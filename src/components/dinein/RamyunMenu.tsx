@@ -15,7 +15,8 @@ import { RAMYUN_HEAT_PRESETS, type RamyunHeatPreset } from '@/lib/ramyunCatalog'
 import { Logo } from './DineInParts';
 import GrabbitMascot from './GrabbitMascot';
 import { RamyunVegMark } from './RamyunArtwork';
-import { DishPhoto, Flames, ROW_GROUPS, hasHeat, scrollBehavior, type Dish } from './ramyunKit';
+import { DishPhoto, Flames, ROW_GROUPS, hasHeat, paletteVars, scrollBehavior, type CafePalette, type Dish } from './ramyunKit';
+import type { CafeFlair } from './popFlair';
 
 export type OpenDish = (dish: Dish, photo: HTMLElement | null) => void;
 
@@ -69,6 +70,8 @@ export default function RamyunMenu({
   onOpen,
   heatGuide = true,
   searchHint = 'Search Buldak, Ramen, Corn Dog...',
+  palette,
+  flair,
 }: {
   cafeName: string;
   logoUrl?: string | null;
@@ -82,6 +85,9 @@ export default function RamyunMenu({
   heatGuide?: boolean;
   /** The search box's placeholder: a few of the cafe's own dishes. */
   searchHint?: string;
+  /** The cafe's own colours and flair, as its landing wears them. */
+  palette?: CafePalette | null;
+  flair?: CafeFlair;
 }) {
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -230,7 +236,7 @@ export default function RamyunMenu({
   };
 
   return (
-    <div className="gb-wide rm-root rm-menu">
+    <div className="gb-wide rm-root rm-menu" data-palette={palette ? '' : undefined} data-flair={flair} style={paletteVars(palette)}>
       {/* Topmost atmospheric cafe cover banner */}
       {!q && (
         <div className="rm-banner-wrap">

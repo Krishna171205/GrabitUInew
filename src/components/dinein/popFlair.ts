@@ -8,6 +8,7 @@
  * - round buttons: the cafe's accent for a pick's "+" (it opens the dish, whose sheet adds it), grey elsewhere;
  * - the menu button, the carousel's tags and the footer's tags as stickers.
  * It sits over the studio look and the cafe's palette. Without data-flair on a root, none of it applies.
+ * Ramyun House wears it too (lib/browseOnly.ts), in its sign's red, with its own menu and dish sheet.
  * ("Flair", not "skin": a skin here is a cafe's own address, lib/skinContext.)
  */
 export type CafeFlair = 'pop';
@@ -18,13 +19,18 @@ const P = '.rm-c[data-look="studio"][data-flair="pop"]';
 const Q = '.rm-p[data-flair="pop"]';
 /** The menu (DistrictMenu). */
 const M = '.dm-root[data-flair="pop"]';
+/** Ramyun House's own menu (RamyunMenu), and a dish's sheet over it (RamyunDishSheet). */
+const R = '.rm-menu[data-flair="pop"]';
+const S = '.rm-layer[data-flair="pop"]';
 
 // A template literal: never put a backtick in these comments.
 export const POP_CSS = `
-${P}, ${Q} {
+${P}, ${Q}, ${R}, ${S} {
   --pop-tile: #F6F5F1;
   --pop-tile-hover: #EFEDE7;
   --pop-ink: var(--pal-deep, #1B1A18);
+  /* What's written on the accent: black on a light one (The Hims Cafe's yellow), white on a deep one (a red). */
+  --pop-on: var(--pal-on, #1B1A18);
   --pop-grey: #6B675F;
   --pop-accent: var(--pal-accent, #FFA53C);
   --pop-display: var(--font-anton), Impact, 'Arial Narrow', sans-serif;
@@ -46,6 +52,11 @@ ${P} :is(.rm-dr-more, .rm-dr-cat, .rm-dr-view):focus-visible { outline: 2.5px so
 
 /* The cafe's line beside its logo. */
 ${P} .rm-s-plain-sub { font-size: 13px; font-weight: 500; color: color-mix(in srgb, var(--pop-ink) 74%, transparent); }
+/* No logo (Ramyun House has a photo of its sign, not a logo): the name as one, stacked capitals in the accent,
+   its line beside it as a logo's is. */
+${P} .rm-s-plain-head:not([data-logo]) { display: flex; align-items: center; gap: 14px; }
+${P} .rm-s-plain-head:not([data-logo]) .rm-s-plain-name { flex: none; width: min-content; font-family: var(--pop-display); font-size: 29px; font-weight: 400; font-synthesis: none; line-height: .9; letter-spacing: .02em; text-transform: uppercase; color: var(--pop-accent); }
+${P} .rm-s-plain-head:not([data-logo]) .rm-s-plain-sub { margin: 0; white-space: normal; text-wrap: balance; }
 
 /* The menu card: rounder, its button a sticker (an ink edge and a hard shadow that presses flat). */
 ${P} .rm-s-hero { border-radius: 22px; }
@@ -56,7 +67,7 @@ ${P} .rm-s-cta-pill { font-weight: 700; }
 ${P} .rm-s-cta-go { background: var(--pop-ink); color: var(--pop-accent); box-shadow: none; }
 /* The carousel's own slides: their headline in the display capitals, their tag a sticker. */
 ${P} .rm-sc-headline { font-family: var(--pop-display); font-size: 25px; font-weight: 400; font-synthesis: none; line-height: 1; letter-spacing: .012em; word-spacing: 0; text-transform: uppercase; }
-${P} .rm-sc-tag { rotate: -3deg; background: var(--pop-accent); color: var(--pop-ink); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+${P} .rm-sc-tag { rotate: -3deg; background: var(--pop-accent); color: var(--pop-on); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
 
 /* Explore more: a grey tile per section, its name at the top and its photo, round, tucked into the corner. */
 ${P} .rm-dr-cats { grid-auto-columns: 108px; gap: 10px; padding: 2px 16px 6px; }
@@ -73,7 +84,7 @@ ${P} .rm-dr-pick-body { gap: 4px; padding: 8px 10px 10px 11px; }
 ${P} .rm-dr-pick-name { font-family: var(--font-ui), sans-serif; font-size: 13.5px; font-weight: 500; line-height: 1.24; color: var(--pop-ink); }
 ${P} .rm-dr-pick-foot { margin-top: 4px; }
 ${P} .rm-dr-pick-price { font-family: var(--pop-display); font-size: 21px; font-weight: 400; font-synthesis: none; line-height: 1; letter-spacing: .012em; color: var(--pop-ink); }
-${P} .rm-dr-view { width: 38px; height: 38px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--pop-accent); color: var(--pop-ink); transition: transform 240ms var(--pop-spring), filter 160ms ease; }
+${P} .rm-dr-view { width: 38px; height: 38px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--pop-accent); color: var(--pop-on); transition: transform 240ms var(--pop-spring), filter 160ms ease; }
 ${P} .rm-dr-view .rm-ic { display: grid; place-items: center; }
 ${P} .rm-dr-pick:active .rm-dr-view { transform: scale(.88); }
 ${P} .rm-dr-dot { width: 6px; height: 6px; border-radius: 999px; transition: width 240ms var(--rm-ease), background-color 200ms ease; }
@@ -101,7 +112,7 @@ ${P} .rm-s-rows-pair .rm-s-sub { font-size: 11.5px; }
 ${P} .rm-s-rows-pair .rm-s-sq { width: 30px; height: 30px; border-radius: 50%; }
 ${P} .rm-s-txt .rm-b-star { color: #DCD8CE; }
 ${P} .rm-s-txt .rm-b-star[data-on] { color: var(--pop-accent); }
-${P} .rm-b-card[data-hint] :is(.rm-s-go, .rm-s-sq) { background: var(--pop-accent); color: var(--pop-ink); }
+${P} .rm-b-card[data-hint] :is(.rm-s-go, .rm-s-sq) { background: var(--pop-accent); color: var(--pop-on); }
 
 /* Share and Book: grey rounds, their names in ink. */
 ${P} .rm-x { margin-top: 20px; gap: 18px; }
@@ -112,7 +123,7 @@ ${P} .rm-x-label { font-size: 12px; font-weight: 700; color: var(--pop-ink); }
 ${P} .rm-s-footer-title { font-family: var(--pop-display); font-size: 40px; font-weight: 400; font-synthesis: none; line-height: .98; letter-spacing: .012em; text-transform: uppercase; }
 ${P} .rm-s-footer-chips { gap: 9px 7px; margin-top: 18px; }
 ${P} .rm-s-footer-chips > li { padding: 7px 13px; border: 0; background: #FAF7F2; color: var(--pop-ink); font-size: 12.5px; font-weight: 700; rotate: -2deg; box-shadow: 0 2px 0 rgba(0,0,0,.28); }
-${P} .rm-s-footer-chips > li:nth-child(even) { rotate: 1.6deg; background: var(--pop-accent); }
+${P} .rm-s-footer-chips > li:nth-child(even) { rotate: 1.6deg; background: var(--pop-accent); color: var(--pop-on); }
 ${P} .rm-s-footer-chips > li:nth-child(3n) { rotate: -.8deg; }
 
 /* A place's title in the display capitals too, and the rewards' list title as the landing's section titles. */
@@ -131,7 +142,7 @@ ${Q} .rm-p-refer .rm-ms-h { margin-top: 24px; font-size: 18px; letter-spacing: .
    darken a cafe's primary turns it brown. */
 ${Q} .rm-p-games {
   --gb-primary: var(--pop-accent);
-  --gb-on-primary: var(--pop-ink);
+  --gb-on-primary: var(--pop-on);
   /* The how-to fold's round: black, its chevron (the primary) yellow. */
   --gb-primary-pale: var(--pop-ink);
   /* Tic-tac-toe's squares: grey, no outline. */
@@ -150,7 +161,7 @@ ${Q} .rm-p-games [role="tab"]:active { transform: scale(.94); }
 /* What's drawn in the yellow on the grey (an O, a number filled in) keeps an ink outline, like a sticker's. */
 ${Q} .rm-p-games :is([data-mark="O"], [data-entry]) { -webkit-text-stroke: 2px var(--pop-ink); paint-order: stroke fill; }
 /* 2048's arrows: yellow keys on the black table. */
-${Q} .rm-p-games button[aria-label^="Move "] { background: var(--pop-accent) !important; color: var(--pop-ink) !important; box-shadow: 0 3px 0 rgba(0,0,0,.55) !important; }
+${Q} .rm-p-games button[aria-label^="Move "] { background: var(--pop-accent) !important; color: var(--pop-on) !important; box-shadow: 0 3px 0 rgba(0,0,0,.55) !important; }
 ${Q} .rm-p-games button[aria-label^="Move "]:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.55) !important; }
 
 /* The menu: its book serif and school hand become the display capitals, section titles from the left with no
@@ -175,7 +186,54 @@ ${M} :is(.dm-card-txt span, .dm-flow-price, .dm-row-foot > span) { font-family: 
 ${M} .dm-card-txt span { font-size: 17px; line-height: 1.05; }
 ${M} .dm-flow-price { font-size: 21px; line-height: 1.1; }
 ${M} .dm-row-foot > span { font-size: 21px; }
-${M} .dm-add { border-color: transparent; background: var(--pal-accent, #FFA53C); color: var(--pal-deep, #1B1A18); font-weight: 700; }
+${M} .dm-add { border-color: transparent; background: var(--pal-accent, #FFA53C); color: var(--pal-on, var(--pal-deep, #1B1A18)); font-weight: 700; }
+
+/* Ramyun House's own menu (RamyunMenu) and a dish's sheet: the white page, grey tiles with no lines or shadows,
+   the display capitals for its titles, section heads and prices, the tabs' pill in the accent with its on colour,
+   the picked heat in ink, its heat level a sticker. Its layout stays. */
+${R}, ${S} {
+  --rm-card: #fff;
+  --rm-chip: #EFEDE7;
+  --rm-line: #EFEDE7;
+  --rm-line-2: #DCD8CE;
+  --rm-body: var(--pop-ink);
+  --rm-muted: var(--pop-grey);
+  --rm-faint: #8C877D;
+  --rm-shadow: none;
+}
+${R} .rm-banner-title { font-family: var(--pop-display); font-size: 34px; font-weight: 400; font-synthesis: none; line-height: .98; letter-spacing: .012em; text-transform: uppercase; }
+${R} .rm-bar-name { font-family: var(--pop-display); font-size: 19px; font-weight: 400; font-synthesis: none; letter-spacing: .02em; text-transform: uppercase; }
+${R} :is(.rm-veg, .rm-search) { border-color: transparent; background: var(--pop-tile); }
+${R} .rm-tab { font-family: var(--pop-display); font-size: 15px; font-weight: 400; font-synthesis: none; letter-spacing: .03em; text-transform: uppercase; color: var(--pop-grey); }
+${R} .rm-tabs-ink { background: var(--pop-accent); }
+${R} .rm-tab[aria-current="true"] { color: var(--pop-on); }
+${R} .rm-heat-box { border: 0; border-radius: 22px; background: var(--pop-tile); box-shadow: none; }
+${R} .rm-heat-icon { border-radius: 50%; background: #fff; color: var(--pop-accent); }
+${R} .rm-heat-title-row h2 { font-family: var(--pop-display); font-size: 21px; font-weight: 400; font-synthesis: none; letter-spacing: .012em; text-transform: uppercase; }
+${R} :is(.rm-heat-filter-btn, .rm-heat-pill) { border-color: transparent; background: #fff; }
+${R} :is(.rm-heat-filter-btn[aria-pressed="true"], .rm-heat-pill[aria-selected="true"]) { border-color: var(--pop-ink); background: var(--pop-ink); color: #fff; }
+${R} .rm-heat-badge { rotate: -2deg; background: var(--pop-accent); color: var(--pop-on); box-shadow: 0 2px 0 rgba(0,0,0,.28); }
+${R} .rm-heat-card { border-color: transparent; background: #fff; }
+${R} .rm-sec-head { padding-bottom: 0; border-bottom: 0; }
+${R} .rm-sec-head h2 { font-family: var(--pop-display); font-size: 25px; font-weight: 400; font-synthesis: none; line-height: 1.02; letter-spacing: .012em; text-transform: uppercase; color: var(--pop-ink); }
+${R} :is(.rm-card, .rm-row) { border: 0; border-radius: 18px; background: var(--pop-tile); box-shadow: none; }
+${R} .rm-card-ph { margin: 7px 7px 0; border-radius: 13px; }
+${R} .rm-row-ph { border-radius: 13px; }
+/* A dish with no photo: its drawing on white in a grey tile, on the grey where its tile is white. */
+${R} .rm-ph:has(> .rm-ph-art) { background-color: #fff; }
+${R} .rm-heat-card .rm-ph:has(> .rm-ph-art), ${S} .rm-ph:has(> .rm-ph-art) { background-color: var(--pop-tile); }
+${R} :is(.rm-card-name, .rm-row-name) { font-weight: 600; }
+${R} .rm-price, ${S} .rm-price { font-family: var(--pop-display); font-size: 19px; font-weight: 400; font-synthesis: none; letter-spacing: .012em; }
+${R} .rm-heat-meta .rm-price { font-size: 16px; }
+${R} .rm-empty b { font-family: var(--pop-display); font-size: 24px; font-weight: 400; font-synthesis: none; letter-spacing: .012em; text-transform: uppercase; }
+${R} .rm-pill-btn { border: 2px solid var(--pop-ink); background: var(--pop-accent); color: var(--pop-on); box-shadow: 3px 3px 0 var(--pop-ink); font-family: var(--pop-display); font-size: 16px; font-weight: 400; font-synthesis: none; letter-spacing: .04em; text-transform: uppercase; }
+${R} .rm-pill-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--pop-ink); }
+${S} .rm-sheet-title { font-family: var(--pop-display); font-size: 32px; font-weight: 400; font-synthesis: none; line-height: 1; letter-spacing: .012em; text-transform: uppercase; }
+${S} .rm-sheet-price { font-family: var(--pop-display); font-size: 32px; font-weight: 400; font-synthesis: none; letter-spacing: .012em; }
+${S} .rm-badge { rotate: -2deg; background: var(--pop-accent); color: var(--pop-on); box-shadow: 0 2px 0 rgba(0,0,0,.28); }
+${S} :is(.rm-heat:not([data-none]), .rm-counter) { background: var(--pop-tile); }
+${S} .rm-counter { border-radius: 16px; }
+${S} .rm-pair-row { border: 0; background: var(--pop-tile); }
 
 @media (min-width: 860px) {
   ${P} .rm-s-title { font-size: 34px; margin-top: 28px; }
@@ -215,17 +273,22 @@ ${M} .dm-add { border-color: transparent; background: var(--pal-accent, #FFA53C)
   ${P} .rm-s-footer-title { font-size: 52px; }
   ${Q} .rm-p-title { font-size: 42px; }
   ${Q} .rm-ms-h { font-size: 30px; }
+  ${P} .rm-s-plain-head:not([data-logo]) { gap: 20px; }
+  ${P} .rm-s-plain-head:not([data-logo]) .rm-s-plain-name { font-size: 44px; }
+  ${R} .rm-banner-title { font-size: 46px; }
+  ${R} .rm-sec-head h2 { font-size: 30px; }
 }
 @media (hover: hover) and (pointer: fine) {
   ${P} :is(.rm-s-tile, .rm-s-row):hover { transform: translateY(-2px); background: var(--pop-tile-hover); box-shadow: none; }
-  ${P} :is(.rm-s-tile, .rm-s-row):hover :is(.rm-s-go, .rm-s-sq) { background: var(--pop-accent); color: var(--pop-ink); }
+  ${P} :is(.rm-s-tile, .rm-s-row):hover :is(.rm-s-go, .rm-s-sq) { background: var(--pop-accent); color: var(--pop-on); }
   ${P} :is(.rm-dr-cat, .rm-dr-pick):hover { transform: translateY(-2px); background: var(--pop-tile-hover); box-shadow: none; }
   ${P} .rm-dr-cat:hover .rm-dr-cat-ph { transform: rotate(-8deg) scale(1.05); }
   ${P} .rm-dr-pick:hover .rm-dr-view { transform: scale(1.08) rotate(90deg); filter: none; }
-  ${P} .rm-dr-more:hover { background: var(--pop-accent); }
-  ${P} .rm-x-btn:hover .rm-x-ic { background: var(--pop-accent); color: var(--pop-ink); }
+  ${P} .rm-dr-more:hover { background: var(--pop-accent); color: var(--pop-on); }
+  ${P} .rm-x-btn:hover .rm-x-ic { background: var(--pop-accent); color: var(--pop-on); }
   ${P} .rm-s-cta:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--pop-ink); filter: none; }
   ${P} .rm-s-footer-chips > li:hover { animation: pop-wiggle 420ms ease; }
+  ${R} :is(.rm-card, .rm-row):hover { background: var(--pop-tile-hover); box-shadow: none; }
 }
 @keyframes pop-wiggle { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-5deg); } 60% { transform: rotate(4deg); } }
 `;

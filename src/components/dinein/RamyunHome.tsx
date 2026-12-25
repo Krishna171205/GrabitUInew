@@ -197,7 +197,7 @@ const GREETING: Record<Daypart, string> = {
  * while (HINT_IDLE[0] in the bento, then HINT_IDLE[1]), each on screen for HINT_MS, never a place they've
  * already been to. Once each per page load, however often they come back to the landing.
  */
-const HINTS: { place: Place; line: (c: { when: Daypart; password: boolean; talk: HomeTalk }) => string }[] = [
+const HINTS: { place: Place; line: (c: { when: Daypart; password: boolean; wifi: boolean; talk: HomeTalk }) => string }[] = [
   {
     place: 'menu',
     line: ({ when, talk }) =>
@@ -211,7 +211,9 @@ const HINTS: { place: Place; line: (c: { when: Daypart; password: boolean; talk:
   { place: 'games', line: () => 'Waiting for your food? Play a game!' },
   {
     place: 'wifi',
-    line: ({ password }) => (password ? 'Need Wi-Fi? Copy the password here!' : 'Need Wi-Fi? It’s free for guests!'),
+    // Free only where the cafe has given its Wi-Fi (an open network); else asked about at the counter.
+    line: ({ password, wifi }) =>
+      password ? 'Need Wi-Fi? Copy the password here!' : wifi ? 'Need Wi-Fi? It’s free for guests!' : 'Need Wi-Fi? Ask at the counter!',
   },
 ];
 const HINT_IDLE = [6500, 15000];
@@ -431,6 +433,7 @@ export default function RamyunHome({
   // swipe starts the wait over.
   const cardsKey = cards.join(' ');
   const password = !!wifi?.password;
+  const known = !!wifi;
   useEffect(() => {
     if (phase !== 'bento' || reducedMotion()) return;
     let wait = 0;
@@ -446,7 +449,7 @@ export default function RamyunHome({
       hinted.add(h.place);
       const card = root.current?.querySelector(`.rm-b-card[data-place="${h.place}"]`);
       setHint(h.place);
-      say(h.line({ when: daypart(), password, talk }), HINT_MS);
+      say(h.line({ when: daypart(), password, wifi: known, talk }), HINT_MS);
       host.current?.look(card?.querySelector('.rm-b-cta, .rm-b-act') ?? card, HINT_MS - 600);
       arm();
     };
@@ -799,7 +802,9 @@ export default function RamyunHome({
       glyph(c, size)
     );
   };
-  const sub = (c: Card) => (isOut(c) ? S_SUB[c] : (acts[c] ?? S_SUB[c] ?? ACT[c])) ?? '';
+  // Wi-Fi the page knows nothing of: asked at the counter, not "Free for guests", which nobody has said.
+  const sub = (c: Card) =>
+    (isOut(c) ? S_SUB[c] : (acts[c] ?? (c === 'wifi' && !wifi ? 'Ask at the counter' : (S_SUB[c] ?? ACT[c])))) ?? '';
   const stars = (
     <div className="rm-b-stars" role="group" aria-label="Rate your visit">
       {[1, 2, 3, 4, 5].map((n) => (

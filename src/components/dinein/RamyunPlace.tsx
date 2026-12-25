@@ -64,6 +64,8 @@ const COPY: Record<PagePlace, { title: string; line: string }> = {
   offers: { title: 'Offers & refer a friend', line: 'Bring a friend along next time!' },
   book: { title: 'Book a table', line: 'How many of you are coming?' },
 };
+/** Wi-Fi the cafe hasn't given us: asked about at the counter, not called free, which nobody has said. */
+const NO_WIFI = { title: 'Wi-Fi', line: 'Ask the team at the counter!' };
 /** The customer's token, not a staff one, for what a guest fetches here (a staff member can be a guest too). */
 const AS_GUEST = { 'x-grabbit-actor': 'customer' };
 const count = (n: number) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -83,7 +85,7 @@ const Ic = (props: { name: string; size?: number; fill?: boolean }) => (
 function WifiBody({ wifi, say }: { wifi: { ssid: string; password: string | null } | null; say: Say }) {
   const [copied, flash] = useFlash();
   if (!wifi) {
-    return <p className="rm-p-lead">It&apos;s free for guests: ask at the counter for the password.</p>;
+    return <p className="rm-p-lead">Ask at the counter whether there&apos;s Wi-Fi and how to join.</p>;
   }
   const copy = async (what: 'network name' | 'password', text: string) => {
     if (!(await copyText(text))) return;
@@ -746,7 +748,7 @@ export default function RamyunPlace({
 }) {
   const bunny = useRef<MascotHandle>(null);
   const [line, setLine] = useState(
-    place === 'feedback' && initialRating ? RATED[initialRating] : COPY[place].line,
+    place === 'feedback' && initialRating ? RATED[initialRating] : (place === 'wifi' && !wifi ? NO_WIFI : COPY[place]).line,
   );
   // A giggle, in place of the line for a moment, when the bunny is tapped or spun.
   const [aside, setAside] = useState<string | null>(null);
@@ -756,6 +758,10 @@ export default function RamyunPlace({
   const shown = aside ?? line;
 
   useEffect(() => () => window.clearTimeout(asideTimer.current), []);
+  // Wi-Fi that arrives after the page opens (it's fetched): the bunny's line for it.
+  useEffect(() => {
+    if (place === 'wifi' && wifi) setLine((l) => (l === NO_WIFI.line ? COPY.wifi.line : l));
+  }, [place, wifi]);
   // The way there draws itself once the page has grown into place.
   useEffect(() => {
     if (place !== 'directions') return;
@@ -823,7 +829,7 @@ export default function RamyunPlace({
 
       <main className="rm-p-main">
         <h1 id="rm-place-title" tabIndex={-1} className="rm-p-title">
-          {COPY[place].title}
+          {(place === 'wifi' && !wifi ? NO_WIFI : COPY[place]).title}
         </h1>
         {place === 'wifi' && <WifiBody wifi={wifi} say={say} />}
         {place === 'feedback' && (

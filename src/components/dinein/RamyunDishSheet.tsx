@@ -5,7 +5,8 @@ import { MS } from '@/components/gb/kit';
 import { inr } from '@/components/gb/format';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import { RamyunVegMark, heatLabel } from './RamyunArtwork';
-import { DishPhoto, Flames, hasHeat, type Dish } from './ramyunKit';
+import { DishPhoto, Flames, hasHeat, paletteVars, type CafePalette, type Dish } from './ramyunKit';
+import type { CafeFlair } from './popFlair';
 import type { OpenDish } from './RamyunMenu';
 
 export default function RamyunDishSheet({
@@ -16,6 +17,8 @@ export default function RamyunDishSheet({
   animate,
   onPick,
   onClose,
+  palette,
+  flair,
 }: {
   dish: Dish;
   pairing: Dish | null;
@@ -27,6 +30,9 @@ export default function RamyunDishSheet({
   animate: boolean;
   onPick: OpenDish;
   onClose: () => void;
+  /** The cafe's own colours and flair, as its menu wears them. */
+  palette?: CafePalette | null;
+  flair?: CafeFlair;
 }) {
   useBodyScrollLock();
   const scroller = useRef<HTMLDivElement>(null);
@@ -51,7 +57,7 @@ export default function RamyunDishSheet({
   }, [dish.id]);
 
   return (
-    <div className="rm-root rm-layer">
+    <div className="rm-root rm-layer" data-palette={palette ? '' : undefined} data-flair={flair} style={paletteVars(palette)}>
       <div className={`rm-scrim${animate ? ' gb-tt-fade' : ''}`} onClick={onClose} aria-hidden="true" />
       <div
         role="dialog"

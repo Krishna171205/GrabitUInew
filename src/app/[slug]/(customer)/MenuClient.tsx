@@ -46,7 +46,7 @@ import DineInLanding, { type CafeHours } from '@/components/dinein/DineInLanding
 const RamyunExperience = dynamic(() => import('@/components/dinein/RamyunExperience'));
 const DistrictExperience = dynamic(() => import('@/components/dinein/DistrictExperience'));
 const LandingExperience = dynamic(() => import('@/components/dinein/LandingExperience'));
-import { isBrowseOnly } from '@/lib/browseOnly';
+import { browseCafe, isBrowseOnly } from '@/lib/browseOnly';
 import { districtCafe } from '@/lib/districtMenu';
 import { landingCafe } from '@/lib/cafeLanding';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
@@ -759,12 +759,21 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
   if (isBrowseOnly(slug)) {
     const c = cafe as typeof cafe & { cover_url?: string | null };
     if (slug === 'the-ramyun-house') {
+      // Its studio dress (browseOnly.ts), as The Hims Cafe's: the landing opens on its name, the cover heads its menu.
+      const studio = browseCafe(slug)?.studio;
       return (
         <RamyunExperience
           slug={slug}
           cafeName={cafe.name}
           logoUrl={cafe.logo_url}
-          coverUrl={c.cover_url}
+          coverUrl={studio ? null : c.cover_url}
+          menuCoverUrl={c.cover_url}
+          look={studio ? 'studio' : undefined}
+          palette={studio?.palette}
+          flair={studio?.flair}
+          showcase={studio && { title: 'Food & vibe', vibes: studio.vibes }}
+          topPicks={studio && []}
+          footerInfo={studio && { ...studio.footer, address: cafe.address }}
           bio={cafe.bio}
           instagramHandle={cafe.instagram_handle}
           address={cafe.address}

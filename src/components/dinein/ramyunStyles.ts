@@ -1184,6 +1184,16 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
   --c-chip: color-mix(in srgb, var(--pal-accent) 20%, #fff);
   --c-mist: color-mix(in srgb, var(--pal-accent) 11%, #fff);
 }
+/* Its own menu and a dish's sheet (RamyunMenu, RamyunDishSheet) in its colours too: its ink shade where Grabbit's
+   blue was (the tabs' pill, the labels, the focus rings; white reads on it), its paper for the page. */
+.rm-root[data-palette] {
+  --rm-blue: var(--pal-ink);
+  --rm-blue-pale: color-mix(in srgb, var(--pal-accent) 12%, #fff);
+  --rm-surface: var(--pal-paper);
+  --rm-ink: var(--pal-deep);
+}
+.rm-menu[data-palette] .rm-bar { background: color-mix(in srgb, var(--pal-paper) 90%, transparent); }
+.rm-menu[data-palette] .rm-search:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-accent) 16%, transparent); }
 .rm-c[data-look="studio"][data-palette] { --s-paper: var(--pal-paper); }
 .rm-c[data-palette] .rm-b-card[data-hint] { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--pal-ink) 55%, transparent), 0 22px 34px -24px rgba(18,20,24,.45); }
 .rm-c[data-look="studio"][data-palette]:not([data-cover]) .rm-hs-voice { color: color-mix(in srgb, var(--pal-ink) 70%, transparent); }

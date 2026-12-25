@@ -84,6 +84,22 @@ function dishCopy(label: string, idx: number): { tag: string; headline: string; 
   if (/pizza/.test(low)) {
     return { tag: 'Must try', headline: 'Find the best pizzas here', sub: 'Cheesy crusts baked fresh' };
   }
+  // A Korean ramyun spot's sections (Ramyun House's, by their short names), each line true of its menu.
+  if (/instant/.test(low)) {
+    return { tag: 'Korean instant', headline: 'Buldak, Shin & more', sub: 'Korea’s cult noodle packs' };
+  }
+  if (/ramen|ramyun|rapokki/.test(low)) {
+    return { tag: idx === 0 ? 'Signature' : 'Bowls', headline: 'Steaming ramyun bowls', sub: 'Pick your heat, mild to Buldak' };
+  }
+  if (/snack/.test(low)) {
+    return { tag: 'Snacks', headline: 'Korean street snacks', sub: 'Fried chicken, corn dogs & more' };
+  }
+  if (/drink/.test(low)) {
+    return { tag: 'Drinks', headline: 'Korean drinks & coolers', sub: 'Binggrae, Demisoda & more' };
+  }
+  if (/dessert/.test(low)) {
+    return { tag: 'Sweet finish', headline: 'Korean ice cream', sub: 'Cool down after the heat' };
+  }
   return {
     tag: idx === 0 ? 'Signature' : 'Popular',
     headline: `Explore our ${low}`,

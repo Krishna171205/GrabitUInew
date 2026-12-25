@@ -178,6 +178,7 @@ export default function RamyunExperience({
   cafeName,
   logoUrl,
   coverUrl,
+  menuCoverUrl,
   bio,
   instagramHandle,
   address,
@@ -214,7 +215,7 @@ export default function RamyunExperience({
   flair?: CafeFlair;
   /**
    * The studio look's "Top picks" row of photos: these dishes, by name (those on this menu with a photo, in
-   * this order; its best sellers where too few are).
+   * this order; its best sellers where too few are). An empty list: its best sellers, else Explore more alone.
    */
   topPicks?: string[];
   /** The landing's look (RamyunHome): Ramyun House's bento, or the studio look. */
@@ -257,6 +258,8 @@ export default function RamyunExperience({
   cafeName: string;
   logoUrl?: string | null;
   coverUrl?: string | null;
+  /** The cover over the menu, where the landing goes without one (the studio look opening on the name): else the cover. */
+  menuCoverUrl?: string | null;
   bio?: string | null;
   instagramHandle?: string | null;
   address?: string | null;
@@ -383,7 +386,9 @@ export default function RamyunExperience({
       .map((n) => shot.find((d) => d.name.trim().toLowerCase() === n.trim().toLowerCase()))
       .filter((d): d is Dish => !!d);
     const best = shot.filter((d) => d.is_bestseller);
-    const picks = named.length >= 3 ? named : best.length >= 3 ? best.slice(0, 8) : explore.map((s) => s.dish).slice(0, 8);
+    // With no picks named, only the menu's own best sellers: no row rather than picks made up.
+    const picks =
+      named.length >= 3 ? named : best.length >= 3 ? best.slice(0, 8) : topPicks.length ? explore.map((s) => s.dish).slice(0, 8) : [];
     return { explore, picks };
   }, [topPicks, groups, dishes, shortcuts, coverOf]);
 
@@ -592,7 +597,7 @@ export default function RamyunExperience({
           talk={talk}
           look={look}
           showcase={showcase}
-          footerInfo={footerInfo}
+          footerInfo={footerInfo && { hours: dailyHours(hours), ...footerInfo }}
           dishRows={dishRows}
           palette={palette}
           nameLogo={nameLogo}
@@ -604,7 +609,7 @@ export default function RamyunExperience({
         <RamyunMenu
           cafeName={cafeName}
           logoUrl={logoUrl}
-          coverUrl={coverUrl}
+          coverUrl={menuCoverUrl ?? coverUrl}
           status={status}
           dishes={dishes}
           groups={groups}
@@ -612,6 +617,8 @@ export default function RamyunExperience({
           onOpen={openDish}
           heatGuide={menuLook?.heatGuide}
           searchHint={menuLook?.searchHint}
+          palette={palette}
+          flair={flair}
         />
       ) : (
         <RamyunPlace
@@ -642,6 +649,8 @@ export default function RamyunExperience({
           animate={sheetDish.animate}
           onPick={openDish}
           onClose={closeLayer}
+          palette={palette}
+          flair={flair}
         />
       )}
 
