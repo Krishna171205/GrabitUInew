@@ -8,6 +8,32 @@ import { StayIcon, type IconName } from '@/components/stay/StayIcon';
  * ends, so the two sets sit together.
  */
 const PATHS: Record<HotelOwnIcon, ReactNode> = {
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  wrench: (
+    <path d="M14.6 6.4a4.2 4.2 0 0 0-5.3 5.3l-5.5 5.5a1.8 1.8 0 0 0 2.5 2.5l5.5-5.5a4.2 4.2 0 0 0 5.3-5.3l-2.5 2.5-2.2-.3-.3-2.2z" />
+  ),
+  cloche: (
+    <>
+      <path d="M4 17a8 8 0 0 1 16 0z" />
+      <path d="M2.5 19.5h19M12 9V7.6" />
+      <circle cx="12" cy="6.4" r="1.2" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+    </>
+  ),
+  send: <path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5z" />,
+  walk: (
+    <>
+      <circle cx="13.5" cy="4.5" r="1.8" />
+      <path d="m9.5 21 2.6-6.6M12.1 14.4l-1.4-3.6 3-2.8 1.8 3.4 3 1.4M10.7 10.8 7.5 12.6V16M13.6 14.6 16 21" />
+    </>
+  ),
+  edit: <path d="M4 20v-3.5L15.5 5a2.1 2.1 0 0 1 3 3L7 19.5zM13.5 7l3 3" />,
   key: (
     <>
       <circle cx="7.5" cy="16.5" r="4" />

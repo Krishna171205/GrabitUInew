@@ -10,11 +10,11 @@ export interface HotelNavItem {
 }
 
 /**
- * The guide's contents as a row of chips that sticks to the top of the screen, with the
- * section being read marked. On phones the row scrolls sideways and keeps that chip in
+ * A page's sections as a row of chips that sticks to the top of the screen, with the
+ * section being read marked: the menu's courses, for one. On phones the row scrolls sideways and keeps that chip in
  * view. Without script the links still jump to their sections.
  */
-export function HotelNav({ items }: { items: HotelNavItem[] }) {
+export function HotelNav({ items, label = 'In this guide' }: { items: HotelNavItem[]; label?: string }) {
   const list = useRef<HTMLUListElement>(null);
   const [active, setActive] = useState<string | null>(null);
   // Which ends of the row have chips scrolled out of sight, for a fade that says so.
@@ -116,7 +116,7 @@ export function HotelNav({ items }: { items: HotelNavItem[] }) {
   }
 
   return (
-    <nav className={s.nav} aria-label="In this guide">
+    <nav className={s.nav} aria-label={label}>
       <ul ref={list} className={s.navList} data-more={more}>
         {items.map((item) => (
           <li key={item.id}>

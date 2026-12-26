@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { distanceKm } from '@/components/stay/map';
+import { toMinutes, type HotelHours } from '@/lib/hotel/hours';
 import { HOTELS, hotelBySlug, type Hotel, type HotelPlace } from './hotels';
 
 /** Every place a hotel's guide shows: the groups nearby and the ones under Help. */
@@ -7,6 +8,21 @@ const placesOf = (hotel: Hotel): HotelPlace[] => [
   ...hotel.nearby.flatMap((group) => group.places),
   ...hotel.help.places,
 ];
+
+/** Every photo the guide shows of a place or a service. */
+const photosOf = (hotel: Hotel) =>
+  [...placesOf(hotel), ...hotel.services].flatMap((thing) => (thing.photo ? [thing.photo] : []));
+
+/** Every set of opening hours the guide works out "open now" from. */
+const hoursOf = (hotel: Hotel): HotelHours[] => [
+  ...(hotel.breakfast ? [hotel.breakfast.hours] : []),
+  ...hotel.dining.flatMap((outlet) => outlet.hours.map((h) => h.open)),
+  ...[...hotel.services, ...hotel.room].flatMap((item) => (item.open ? [item.open] : [])),
+  ...(hotel.menu?.sections.map((section) => section.hours) ?? []),
+];
+
+/** The pages of a hotel's guide, under /hotel/<slug>/: '' is its home. */
+const PAGES = ['', 'dining', 'cart', 'requests', 'nearby'];
 
 describe('hotel guides', () => {
   it('gives every hotel its own URL-safe slug', () => {
@@ -70,32 +86,30 @@ describe('hotel guides', () => {
 
   it('serves every photo over https, with its size and no tracking parameters', () => {
     for (const hotel of HOTELS)
-      for (const place of placesOf(hotel)) {
-        if (!place.photo) continue;
-        expect(place.photo.src).toMatch(/^https:\/\//);
-        expect(place.photo.src).not.toMatch(/[?&]utm_/);
-        expect(place.photo.w).toBeGreaterThan(0);
-        expect(place.photo.h).toBeGreaterThan(0);
+      for (const photo of photosOf(hotel)) {
+        expect(photo.src).toMatch(/^https:\/\//);
+        expect(photo.src).not.toMatch(/[?&]utm_/);
+        expect(photo.w).toBeGreaterThan(0);
+        expect(photo.h).toBeGreaterThan(0);
       }
   });
 
   it('credits every photo: its own page, its author and an open licence', () => {
     for (const hotel of HOTELS)
-      for (const place of placesOf(hotel)) {
-        if (!place.photo) continue;
-        expect(place.photo.credit.author.trim()).not.toBe('');
-        expect(place.photo.credit.url).toMatch(
+      for (const photo of photosOf(hotel)) {
+        expect(photo.credit.author.trim()).not.toBe('');
+        expect(photo.credit.url).toMatch(
           /^https:\/\/(?:commons\.wikimedia\.org\/wiki\/File:|www\.flickr\.com\/photos\/[^/]+\/\d+$)/,
         );
         // Reusable with credit: no NonCommercial or NoDerivatives.
-        expect(place.photo.credit.license).toMatch(/^(?:CC BY(?:-SA)? \d\.\d|CC0|Public domain)$/);
+        expect(photo.credit.license).toMatch(/^(?:CC BY(?:-SA)? \d\.\d|CC0|Public domain)$/);
       }
   });
 
   it('says on the photo when a photo is not of the place itself, in a line that fits a card', () => {
     for (const hotel of HOTELS)
-      for (const place of placesOf(hotel)) {
-        const caption = place.photo?.caption;
+      for (const photo of photosOf(hotel)) {
+        const caption = photo.caption;
         if (caption === undefined) continue;
         expect(caption.trim()).not.toBe('');
         expect(caption.length).toBeLessThanOrEqual(34);
@@ -142,6 +156,105 @@ describe('hotel guides', () => {
       for (const source of hotel.sources) {
         expect(source.url).toMatch(/^https:\/\//);
         expect(source.for.trim()).not.toBe('');
+      }
+    }
+  });
+
+  it('keeps its clock in a real time zone, and every opening time as 24-hour HH:MM', () => {
+    for (const hotel of HOTELS) {
+      expect(() => new Intl.DateTimeFormat('en-GB', { timeZone: hotel.timeZone })).not.toThrow();
+      if (hotel.checkOut.at) expect(() => toMinutes(hotel.checkOut.at ?? '')).not.toThrow();
+      for (const hours of hoursOf(hotel)) {
+        if (hours === 'always') continue;
+        expect(hours.length).toBeGreaterThan(0);
+        for (const window of hours)
+          for (const time of [window.from, window.to]) {
+            expect(time).toMatch(/^\d{2}:\d{2}$/);
+            expect(() => toMinutes(time)).not.toThrow();
+          }
+      }
+    }
+  });
+
+  it('lists the first things to do once each, and sends each one somewhere real', () => {
+    for (const hotel of HOTELS) {
+      const ids = hotel.settle.map((item) => item.id);
+      expect(ids.length).toBeGreaterThan(0);
+      expect(new Set(ids).size).toBe(ids.length);
+      const requests = new Set(hotel.requests.map((type) => type.id));
+      for (const { action } of hotel.settle) {
+        if (!action) continue;
+        expect(action.label.trim()).not.toBe('');
+        if ('request' in action) expect(requests.has(action.request)).toBe(true);
+        if ('copy' in action) expect(action.copy.trim()).not.toBe('');
+        if ('href' in action) {
+          const [page, anchor] = action.href.split('#');
+          expect(PAGES).toContain(page);
+          if (page === 'dining' && anchor) expect(hotel.menu?.sections.some((section) => section.id === anchor)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('lets guests ask for things by id, each going to a team with a way to say what is needed', () => {
+    for (const hotel of HOTELS) {
+      const ids = hotel.requests.map((type) => type.id);
+      const labels = hotel.requests.map((type) => type.label);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(new Set(labels).size).toBe(labels.length);
+      for (const type of hotel.requests) {
+        expect(type.id).toMatch(/^[a-z]+(?:-[a-z]+)*$/);
+        expect(type.team.trim()).not.toBe('');
+        const ask = type.ask;
+        if (ask.kind === 'count') {
+          expect(ask.max).toBeGreaterThanOrEqual(1);
+          for (const noun of ask.noun) expect(noun.trim()).not.toBe('');
+        }
+        if (ask.kind === 'pick') {
+          expect(ask.options.length).toBeGreaterThanOrEqual(2);
+          expect(new Set(ask.options).size).toBe(ask.options.length);
+        }
+        if (type.steps) {
+          expect(type.steps.length).toBeGreaterThanOrEqual(2);
+          expect(new Set(type.steps).size).toBe(type.steps.length);
+        }
+      }
+    }
+  });
+
+  it('fills whole rows of four with the quick requests', () => {
+    for (const hotel of HOTELS) {
+      const quick = hotel.requests.filter((type) => type.quick).length;
+      expect(quick).toBeGreaterThan(0);
+      expect(quick % 4).toBe(0);
+    }
+  });
+
+  it('links services and room items only to requests that exist', () => {
+    for (const hotel of HOTELS) {
+      const ids = new Set(hotel.requests.map((type) => type.id));
+      for (const item of [...hotel.services, ...hotel.room]) if (item.request) expect(ids.has(item.request)).toBe(true);
+    }
+  });
+
+  it('lists in-room dining among the restaurants exactly when it has a menu', () => {
+    for (const hotel of HOTELS) expect(hotel.dining.filter((outlet) => outlet.menu)).toHaveLength(hotel.menu ? 1 : 0);
+  });
+
+  it('gives every service a photo, each a different one, said to be an example unless it is the hotel’s own', () => {
+    for (const hotel of HOTELS) {
+      const photos = hotel.services.map((item) => item.photo);
+      for (const photo of photos) expect(photo?.caption ?? (hotel.mock ? undefined : '')).toBeDefined();
+      expect(new Set(photos.map((photo) => photo?.src)).size).toBe(photos.length);
+    }
+  });
+
+  it('pictures its restaurants and breakfast only with dishes on its menu that have a photo', () => {
+    for (const hotel of HOTELS) {
+      const dishes = hotel.menu?.sections.flatMap((section) => section.dishes) ?? [];
+      for (const id of [...hotel.dining.map((outlet) => outlet.dish), hotel.breakfast?.dish]) {
+        if (id === undefined) continue;
+        expect(dishes.find((dish) => dish.id === id)?.photo).toBeDefined();
       }
     }
   });

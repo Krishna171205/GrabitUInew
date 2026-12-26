@@ -8,10 +8,20 @@
  * from the airport, what the law asks at check-in, emergency numbers, places around, local
  * tips) are researched, and `sources` says where each came from, for the page's footer.
  */
+import { formatHours, type HotelHours, type HotelWindow } from '@/lib/hotel/hours';
 import type { LatLng, StayCredit, StayIconName, StayPhoto, StayPlace } from './stays';
+import { MOR_KOTHI_MENU, type HotelMenu } from './hotelMenu';
 
 /** Icons the hotel guide draws itself, on top of the stay guide's set. */
 export type HotelOwnIcon =
+  | 'wrench'
+  | 'plus'
+  | 'minus'
+  | 'cloche'
+  | 'sun'
+  | 'send'
+  | 'walk'
+  | 'edit'
   | 'key'
   | 'clock'
   | 'luggage'
@@ -53,6 +63,58 @@ export interface HotelItem {
   when?: string;
   /** The in-room extension that reaches it: "3". */
   dial?: string;
+  /** Its hours, for "Open till 10 PM". */
+  open?: HotelHours;
+  /** The request (an id in the hotel's `requests`) that asks for it from the guide. */
+  request?: string;
+  /** A photo for its tile: an example of the kind of thing, captioned as one, unless it's the hotel's own. */
+  photo?: HotelPhoto;
+}
+
+/** One of the first things to sort once in the room, ticked off on the guest's phone. */
+export interface HotelSettle {
+  /** Keys the tick. */
+  id: string;
+  icon: HotelIconName;
+  title: string;
+  detail: string;
+  /** One thing to do about it: copy a name, ask the team, see the extensions or go to a page of the guide. */
+  action?:
+    | { copy: string; label: string }
+    | { request: string; label: string }
+    | { dial: true; label: string }
+    | { href: string; label: string };
+}
+
+/** How a request asks what the guest needs. */
+export type HotelAsk =
+  /** How many: towels, bottles of water. `noun` is the one and the many. */
+  | { kind: 'count'; max: number; noun: readonly [string, string] }
+  /** One option, or with `multi` any number of them. */
+  | { kind: 'pick'; prompt: string; options: string[]; multi?: boolean }
+  /** A time of day, as for a wake-up call. */
+  | { kind: 'time'; prompt: string }
+  /** In the guest's own words. */
+  | { kind: 'note'; prompt: string }
+  /** Nothing more to say: an iron and board. */
+  | { kind: 'none' };
+
+/** Something a guest can ask the hotel's team for from the guide. */
+export interface HotelRequestType {
+  id: string;
+  label: string;
+  icon: HotelIconName;
+  /** Who it goes to: "Housekeeping". */
+  team: string;
+  ask: HotelAsk;
+  /** An optional note asked for alongside: "Tell us a little more". */
+  note?: string;
+  /** A line about it in the request sheet. */
+  hint?: string;
+  /** What happens to it, in order. The default is sent, seen, on the way, done. */
+  steps?: string[];
+  /** On the home screen's grid of quick requests. */
+  quick?: boolean;
 }
 
 export interface HotelDial {
@@ -71,9 +133,13 @@ export interface HotelOutlet {
   /** Where in the hotel: "Ground floor". */
   where: string;
   /** By meal, or one line with no label. */
-  hours: { label?: string; time: string }[];
+  hours: { label?: string; open: HotelHours }[];
   note?: string;
   dial?: string;
+  /** In-room dining, ordered from the guide's menu. */
+  menu?: boolean;
+  /** A dish from the in-room menu, by id, whose photo stands for it in the slides at the top. */
+  dish?: string;
 }
 
 /** A photo, credited as its licence asks. `caption` says what it shows when that isn't the place. */
@@ -123,11 +189,23 @@ export interface Hotel {
   city: string;
   /** For cabs and deliveries, shown with a copy button. */
   address?: string;
+  /** The address in the local script, large on the card a guest shows a driver. */
+  addressLocal?: string;
+  /** The hotel's clock, an IANA zone: what's open now, and when food can come. */
+  timeZone: string;
   checkIn: { time: string; note?: string };
-  checkOut: { time: string; note?: string };
+  /** `at`, 24-hour, lets the guide remind guests on the morning. */
+  checkOut: { time: string; at?: string; note?: string };
   wifi?: { network: string; password?: string; how?: string };
   frontDesk: { dial: string; hours: string };
-  breakfast?: { time: string; where: string };
+  /** `dish`, an id on the in-room menu, gives the slides at the top a photo for it. */
+  breakfast?: { hours: HotelHours; where: string; dish?: string };
+  /** The first things to sort once in the room, in the order to do them. */
+  settle: HotelSettle[];
+  /** What guests can ask the team for from the guide. */
+  requests: HotelRequestType[];
+  /** In-room dining, to order from the guide. */
+  menu?: HotelMenu;
   /** The room phone's extensions. */
   dial: HotelDial[];
   /** One line under them: "For an outside line, dial 9 first." */
@@ -176,6 +254,9 @@ const THUMB = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/';
  * Delhi's hotels so it isn't one of them. Everything under "the hotel's own" is an example;
  * the Delhi facts, places and numbers are real, from the sources listed at the end.
  */
+const MOR_KOTHI_WIFI = 'MorKothi-Guest';
+const MOR_KOTHI_BREAKFAST: HotelWindow = { from: '07:00', to: '10:30' };
+
 const MOR_KOTHI: Hotel = {
   slug: 'mor-kothi',
   mock: true,
@@ -183,13 +264,189 @@ const MOR_KOTHI: Hotel = {
   area: 'Connaught Place, New Delhi',
   city: 'Delhi',
   address: 'Mor Kothi, Connaught Place, New Delhi 110001',
+  addressLocal: 'मोर कोठी, कनॉट प्लेस, नई दिल्ली 110001',
+  timeZone: 'Asia/Kolkata',
 
   // The hotel's own: examples.
   checkIn: { time: '2:00 PM', note: 'Earlier if your room is ready' },
-  checkOut: { time: '12 noon', note: 'Later on request' },
-  wifi: { network: 'MorKothi-Guest', how: 'Sign in with your room number and last name.' },
+  checkOut: { time: '12 noon', at: '12:00', note: 'Later on request' },
+  wifi: { network: MOR_KOTHI_WIFI, how: 'Sign in with your room number and last name.' },
   frontDesk: { dial: '0', hours: 'Open 24 hours' },
-  breakfast: { time: '7:00–10:30 AM', where: 'The restaurant, ground floor' },
+  breakfast: { hours: [MOR_KOTHI_BREAKFAST], where: 'The restaurant, ground floor', dish: 'chole-bhature' },
+  settle: [
+    {
+      id: 'wifi',
+      icon: 'wifi',
+      title: 'Get online',
+      detail: `Join ${MOR_KOTHI_WIFI} and sign in with your room number and last name.`,
+      action: { copy: MOR_KOTHI_WIFI, label: 'Copy name' },
+    },
+    {
+      id: 'power',
+      icon: 'key',
+      title: 'Switch the power on',
+      detail: 'Slot your key card into the holder by the door for the lights and AC.',
+    },
+    {
+      id: 'phone',
+      icon: 'phone',
+      title: 'Know your room phone',
+      detail: 'Dial 0 for the front desk, 2 for food and 3 for housekeeping.',
+      action: { dial: true, label: 'All numbers' },
+    },
+    { id: 'safe', icon: 'safe', title: 'Lock away valuables', detail: 'The safe is in the wardrobe. Set your own four-digit code.' },
+    { id: 'water', icon: 'bottle', title: 'Drink bottled water', detail: 'Two bottles a day are on us. Don’t drink from the tap.' },
+    { id: 'exit', icon: 'door', title: 'Find your way out', detail: 'The fire exit plan is on the back of your door.' },
+    {
+      id: 'breakfast',
+      icon: 'cup',
+      title: `Breakfast is ${formatHours([MOR_KOTHI_BREAKFAST])}`,
+      detail: 'In the restaurant on the ground floor, or have it brought to your room.',
+      action: { href: 'dining#breakfast', label: 'Breakfast menu' },
+    },
+    {
+      id: 'checkout',
+      icon: 'clock',
+      title: 'Checkout is at 12 noon',
+      detail: 'Need the room for longer? Ask by the night before.',
+      action: { request: 'late', label: 'Ask for late checkout' },
+    },
+  ],
+  requests: [
+    { id: 'towels', label: 'Towels', icon: 'towel', team: 'Housekeeping', ask: { kind: 'count', max: 4, noun: ['towel', 'towels'] }, quick: true },
+    {
+      id: 'toiletries',
+      label: 'Toiletries',
+      icon: 'essentials',
+      team: 'Housekeeping',
+      ask: {
+        kind: 'pick',
+        prompt: 'What do you need?',
+        multi: true,
+        options: ['Toothbrush and paste', 'Shaving kit', 'Comb', 'Shower cap', 'Sanitary pads', 'Sewing kit'],
+      },
+      quick: true,
+    },
+    {
+      id: 'pillows',
+      label: 'Pillows',
+      icon: 'pillow',
+      team: 'Housekeeping',
+      ask: { kind: 'pick', prompt: 'Which kind?', options: ['A firmer pillow', 'A softer pillow', 'One more pillow'] },
+      quick: true,
+    },
+    {
+      id: 'water',
+      label: 'Water',
+      icon: 'bottle',
+      team: 'Housekeeping',
+      ask: { kind: 'count', max: 4, noun: ['bottle of water', 'bottles of water'] },
+      quick: true,
+    },
+    {
+      id: 'cleaning',
+      label: 'Clean my room',
+      icon: 'clean',
+      team: 'Housekeeping',
+      ask: { kind: 'pick', prompt: 'When should we come?', options: ['Now', 'In an hour', 'This afternoon'] },
+      hint: 'Rooms are made up between 9 AM and 5 PM.',
+      quick: true,
+    },
+    {
+      id: 'fix',
+      label: 'Fix something',
+      icon: 'wrench',
+      team: 'Maintenance',
+      ask: {
+        kind: 'pick',
+        prompt: 'What isn’t working?',
+        options: ['AC', 'TV', 'Wi-Fi', 'Lights', 'Hot water', 'Toilet or drain', 'Something else'],
+      },
+      note: 'Tell us a little more (optional)',
+      quick: true,
+    },
+    {
+      id: 'wakeup',
+      label: 'Wake-up call',
+      icon: 'alarm',
+      team: 'Front desk',
+      ask: { kind: 'time', prompt: 'Wake me at' },
+      steps: ['Sent', 'Set'],
+      quick: true,
+    },
+    {
+      id: 'late',
+      label: 'Late checkout',
+      icon: 'clock',
+      team: 'Front desk',
+      ask: {
+        kind: 'pick',
+        prompt: 'Till when?',
+        options: ['Till 2 PM · free if we can', 'Till 6 PM · half a night’s rate', 'After 6 PM · a full night'],
+      },
+      steps: ['Sent', 'Seen', 'Confirmed'],
+      quick: true,
+    },
+    { id: 'blanket', label: 'Extra blanket', icon: 'bed', team: 'Housekeeping', ask: { kind: 'count', max: 2, noun: ['blanket', 'blankets'] } },
+    { id: 'iron', label: 'Iron and board', icon: 'iron', team: 'Housekeeping', ask: { kind: 'none' } },
+    {
+      id: 'purifier',
+      label: 'Air purifier',
+      icon: 'air',
+      team: 'Housekeeping',
+      ask: { kind: 'none' },
+      hint: 'Free. Worth having in winter, when Delhi’s air is at its worst.',
+    },
+    {
+      id: 'laundry',
+      label: 'Laundry pickup',
+      icon: 'washer',
+      team: 'Housekeeping',
+      ask: { kind: 'pick', prompt: 'What needs doing?', multi: true, options: ['Wash and iron', 'Iron only', 'Dry clean'] },
+      hint: 'Back the same evening if we have it by 10 AM.',
+    },
+    {
+      id: 'bags',
+      label: 'Help with bags',
+      icon: 'luggage',
+      team: 'Bell desk',
+      ask: { kind: 'pick', prompt: 'What would help?', options: ['Collect them from my room', 'Keep them after checkout'] },
+    },
+    {
+      id: 'cab',
+      label: 'Book a car',
+      icon: 'car',
+      team: 'Concierge',
+      ask: { kind: 'note', prompt: 'Where to, and when?' },
+      steps: ['Sent', 'Seen', 'Booked'],
+    },
+    {
+      id: 'airport',
+      label: 'Airport drop',
+      icon: 'plane',
+      team: 'Concierge',
+      ask: { kind: 'note', prompt: 'Your flight, and when it leaves' },
+      hint: 'Book at least six hours ahead.',
+      steps: ['Sent', 'Seen', 'Booked'],
+    },
+    {
+      id: 'spa',
+      label: 'Book the spa',
+      icon: 'spa',
+      team: 'Spa',
+      ask: { kind: 'note', prompt: 'What you’d like, and when' },
+      steps: ['Sent', 'Seen', 'Booked'],
+    },
+    {
+      id: 'concierge',
+      label: 'Ask the concierge',
+      icon: 'key',
+      team: 'Concierge',
+      ask: { kind: 'note', prompt: 'A tour, train tickets, a table for dinner…' },
+    },
+    { id: 'other', label: 'Something else', icon: 'chat', team: 'Front desk', ask: { kind: 'note', prompt: 'Tell us what you need' } },
+  ],
+  menu: MOR_KOTHI_MENU,
   dial: [
     { label: 'Front desk', ext: '0', icon: 'bell' },
     { label: 'In-room dining', ext: '2', icon: 'eat' },
@@ -287,10 +544,11 @@ const MOR_KOTHI: Hotel = {
       kind: 'All-day dining · North Indian and continental',
       icon: 'eat',
       where: 'Ground floor',
+      dish: 'dal-makhani',
       hours: [
-        { label: 'Breakfast', time: '7:00–10:30 AM' },
-        { label: 'Lunch', time: '12:30–3:00 PM' },
-        { label: 'Dinner', time: '7:00–11:00 PM' },
+        { label: 'Breakfast', open: [MOR_KOTHI_BREAKFAST] },
+        { label: 'Lunch', open: [{ from: '12:30', to: '15:00' }] },
+        { label: 'Dinner', open: [{ from: '19:00', to: '23:00' }] },
       ],
     },
     {
@@ -298,23 +556,26 @@ const MOR_KOTHI: Hotel = {
       kind: 'Chai, coffee and snacks',
       icon: 'cup',
       where: 'Lobby',
-      hours: [{ time: '7:00 AM–11:00 PM' }],
+      hours: [{ open: [{ from: '07:00', to: '23:00' }] }],
+      dish: 'chai',
     },
     {
       name: 'Rooftop bar',
       kind: 'Cocktails and small plates',
       icon: 'glass',
       where: 'Rooftop',
-      hours: [{ time: '5:00 PM–12:30 AM' }],
+      hours: [{ open: [{ from: '17:00', to: '00:30' }] }],
       note: 'Closed on Delhi’s dry days, a few holidays a year.',
     },
     {
       name: 'In-room dining',
-      kind: 'The menu is in the desk drawer',
-      icon: 'bell',
+      kind: 'Order from this guide, or dial 2',
+      icon: 'cloche',
       where: 'Your room',
-      hours: [{ time: '24 hours' }],
+      hours: [{ open: 'always' }],
       dial: '2',
+      menu: true,
+      dish: 'butter-chicken',
     },
   ],
 
@@ -324,18 +585,184 @@ const MOR_KOTHI: Hotel = {
       title: 'Concierge and travel desk',
       detail: 'Cars by the hour, city tours, train tickets and table bookings.',
       dial: '4',
+      request: 'concierge',
+      photo: photo(
+        `${THUMB}6/61/A_hotel_concierge_handing_room_keys%2C_Rome_-_3566.jpg/330px-A_hotel_concierge_handing_room_keys%2C_Rome_-_3566.jpg`,
+        4368,
+        2912,
+        'Jorge Royan',
+        'CC BY-SA 3.0',
+        `${COMMONS}A_hotel_concierge_handing_room_keys,_Rome_-_3566.jpg`,
+        'A concierge in Rome',
+      ),
     },
-    { icon: 'plane', title: 'Airport transfers', detail: 'Book a car at least six hours ahead.', dial: '4' },
-    { icon: 'luggage', title: 'Luggage room', detail: 'Free, before check-in and after checkout.' },
-    { icon: 'washer', title: 'Laundry and pressing', detail: 'Back the same evening if it’s in by 10 AM.', dial: '3' },
-    { icon: 'clean', title: 'Housekeeping', detail: 'Rooms made up from 9 AM to 5 PM; turndown from 7 to 9 PM.', dial: '3' },
-    { icon: 'doctor', title: 'Doctor on call', detail: 'Day or night, through the front desk.', dial: '0' },
-    { icon: 'rupee', title: 'Currency exchange', detail: 'At the front desk. Bring your passport.' },
-    { icon: 'dumbbell', title: 'Gym', detail: 'Third floor.', when: '6 AM–10 PM' },
-    { icon: 'pool', title: 'Pool', detail: 'On the roof. Towels are by the pool.', when: '7 AM–7 PM' },
-    { icon: 'spa', title: 'Spa', detail: 'Massages and treatments; book ahead.', when: '10 AM–10 PM', dial: '5' },
-    { icon: 'car', title: 'Parking', detail: 'Valet at the main entrance.' },
-    { icon: 'wheelchair', title: 'Step-free access', detail: 'A ramp at the side entrance, and an accessible room.' },
+    {
+      icon: 'plane',
+      title: 'Airport transfers',
+      detail: 'Book a car at least six hours ahead.',
+      dial: '4',
+      request: 'airport',
+      photo: photo(
+        `${THUMB}6/6f/CallTaxi-TamilNadu1.jpg/330px-CallTaxi-TamilNadu1.jpg`,
+        1600,
+        900,
+        'PageImp',
+        'CC BY-SA 4.0',
+        `${COMMONS}CallTaxi-TamilNadu1.jpg`,
+        'A taxi in Tamil Nadu',
+      ),
+    },
+    {
+      icon: 'luggage',
+      title: 'Luggage room',
+      detail: 'Free, before check-in and after checkout.',
+      request: 'bags',
+      photo: photo(
+        `${THUMB}c/c0/Suitcase1.jpg/330px-Suitcase1.jpg`,
+        1267,
+        1535,
+        'JEXP',
+        'CC BY-SA 3.0',
+        `${COMMONS}Suitcase1.jpg`,
+        'A suitcase',
+      ),
+    },
+    {
+      icon: 'washer',
+      title: 'Laundry and pressing',
+      detail: 'Back the same evening if it’s in by 10 AM.',
+      dial: '3',
+      request: 'laundry',
+      photo: photo(
+        `${THUMB}a/af/Ironing_a_shirt.jpg/330px-Ironing_a_shirt.jpg`,
+        3056,
+        4592,
+        'Colin',
+        'CC BY-SA 3.0',
+        `${COMMONS}Ironing_a_shirt.jpg`,
+        'Ironing a shirt',
+      ),
+    },
+    {
+      icon: 'clean',
+      title: 'Housekeeping',
+      detail: 'Rooms made up from 9 AM to 5 PM; turndown from 7 to 9 PM.',
+      dial: '3',
+      request: 'cleaning',
+      photo: photo(
+        `${THUMB}a/ad/Pillows_on_a_hotel_bed.jpg/330px-Pillows_on_a_hotel_bed.jpg`,
+        3531,
+        3120,
+        'Amin',
+        'CC BY-SA 4.0',
+        `${COMMONS}Pillows_on_a_hotel_bed.jpg`,
+        'Another hotel’s bed',
+      ),
+    },
+    {
+      icon: 'doctor',
+      title: 'Doctor on call',
+      detail: 'Day or night, through the front desk.',
+      dial: '0',
+      photo: photo(
+        `${THUMB}d/d2/Stethoscope-2.png/330px-Stethoscope-2.png`,
+        600,
+        519,
+        'Sonarpulse, after Huji',
+        'Public domain',
+        `${COMMONS}Stethoscope-2.png`,
+        'A stethoscope',
+      ),
+    },
+    {
+      icon: 'rupee',
+      title: 'Currency exchange',
+      detail: 'At the front desk. Bring your passport.',
+      photo: photo(
+        `${THUMB}e/ee/Kiloware.JPG/330px-Kiloware.JPG`,
+        2552,
+        2514,
+        'Michael Sander',
+        'CC BY-SA 4.0',
+        `${COMMONS}Kiloware.JPG`,
+        'Coins from around the world',
+      ),
+    },
+    {
+      icon: 'dumbbell',
+      title: 'Gym',
+      detail: 'Third floor.',
+      open: [{ from: '06:00', to: '22:00' }],
+      photo: photo(
+        `${THUMB}1/14/Competition_kettlebell_16_kilo.jpg/330px-Competition_kettlebell_16_kilo.jpg`,
+        3648,
+        5472,
+        'Knuckles',
+        'CC BY-SA 3.0',
+        `${COMMONS}Competition_kettlebell_16_kilo.jpg`,
+        'A kettlebell',
+      ),
+    },
+    {
+      icon: 'pool',
+      title: 'Pool',
+      detail: 'On the roof. Towels are by the pool.',
+      open: [{ from: '07:00', to: '19:00' }],
+      photo: photo(
+        `${THUMB}9/92/Backyardpool.jpg/330px-Backyardpool.jpg`,
+        2288,
+        1712,
+        'Vic Brincat',
+        'CC BY 2.0',
+        `${COMMONS}Backyardpool.jpg`,
+        'A pool in Ontario',
+      ),
+    },
+    {
+      icon: 'spa',
+      title: 'Spa',
+      detail: 'Massages and treatments; book ahead.',
+      open: [{ from: '10:00', to: '22:00' }],
+      dial: '5',
+      request: 'spa',
+      photo: photo(
+        `${THUMB}c/ca/Spa_Picture_2.jpg/330px-Spa_Picture_2.jpg`,
+        2100,
+        1421,
+        'IQP',
+        'CC BY-SA 3.0',
+        `${COMMONS}Spa_Picture_2.jpg`,
+        'A massage, not at this hotel',
+      ),
+    },
+    {
+      icon: 'car',
+      title: 'Parking',
+      detail: 'Valet at the main entrance.',
+      photo: photo(
+        `${THUMB}2/25/Japanese_chauffeur.jpg/330px-Japanese_chauffeur.jpg`,
+        500,
+        375,
+        'James Rosie',
+        'CC BY 2.0',
+        `${COMMONS}Japanese_chauffeur.jpg`,
+        'A chauffeur in Japan',
+      ),
+    },
+    {
+      icon: 'wheelchair',
+      title: 'Step-free access',
+      detail: 'A ramp at the side entrance, and an accessible room.',
+      photo: photo(
+        `${THUMB}9/9c/Mairie_de_Boinville-le-Gaillard_4.jpg/330px-Mairie_de_Boinville-le-Gaillard_4.jpg`,
+        5184,
+        3456,
+        'Lionel Allorge',
+        'CC BY-SA 3.0',
+        `${COMMONS}Mairie_de_Boinville-le-Gaillard_4.jpg`,
+        'A ramp at a town hall in France',
+      ),
+    },
   ],
 
   rules: [
@@ -434,6 +861,14 @@ const MOR_KOTHI: Hotel = {
           note: 'H Block',
           at: [28.63502, 77.21942],
           maps: maps('Nizams Kathi Kabab, H Block, Connaught Place, New Delhi'),
+          photo: photo(
+            `${THUMB}7/77/Nizams_Kathi_Kebab.jpg/500px-Nizams_Kathi_Kebab.jpg`,
+            3949,
+            2962,
+            'Danish971',
+            'CC BY-SA 4.0',
+            `${COMMONS}Nizams_Kathi_Kebab.jpg`,
+          ),
         },
       ],
     },
@@ -601,6 +1036,15 @@ const MOR_KOTHI: Hotel = {
           note: 'Regal Building',
           at: [28.6311, 77.21675],
           maps: maps('Khadi India, Regal Building, Connaught Place, New Delhi'),
+          photo: photo(
+            `${THUMB}c/c5/Blue_khadi_kurta.jpg/500px-Blue_khadi_kurta.jpg`,
+            600,
+            800,
+            'Purva4u',
+            'CC BY-SA 3.0',
+            `${COMMONS}Blue_khadi_kurta.jpg`,
+            'A khadi kurta',
+          ),
         },
       ],
     },
@@ -632,6 +1076,14 @@ const MOR_KOTHI: Hotel = {
           icon: 'train',
           at: [28.63271, 77.21931],
           maps: maps('Rajiv Chowk metro station, New Delhi'),
+          photo: photo(
+            `${THUMB}7/70/Rajiv_Chowk_metro_station.jpg/500px-Rajiv_Chowk_metro_station.jpg`,
+            3264,
+            2448,
+            'Superfast1111',
+            'CC BY-SA 4.0',
+            `${COMMONS}Rajiv_Chowk_metro_station.jpg`,
+          ),
         },
         {
           name: 'Shivaji Stadium',
@@ -640,6 +1092,14 @@ const MOR_KOTHI: Hotel = {
           icon: 'plane',
           at: [28.6289, 77.21132],
           maps: maps('Shivaji Stadium metro station, New Delhi'),
+          photo: photo(
+            `${THUMB}a/a8/Shivaji_stadium_Metro_station_Airport_express.jpg/500px-Shivaji_stadium_Metro_station_Airport_express.jpg`,
+            4632,
+            2608,
+            'आशीष भटनागर',
+            'CC BY-SA 3.0',
+            `${COMMONS}Shivaji_stadium_Metro_station_Airport_express.jpg`,
+          ),
         },
         {
           name: 'New Delhi railway station',
@@ -647,6 +1107,14 @@ const MOR_KOTHI: Hotel = {
           icon: 'train',
           at: [28.64193, 77.22175],
           maps: maps('New Delhi railway station'),
+          photo: photo(
+            `${THUMB}b/b1/Entrances_of_New_Delhi_railway_station.jpg/500px-Entrances_of_New_Delhi_railway_station.jpg`,
+            2400,
+            2500,
+            'Anjalipapreja and FacetsOfNonStickPans',
+            'CC BY-SA 4.0',
+            `${COMMONS}Entrances_of_New_Delhi_railway_station.jpg`,
+          ),
         },
         {
           name: 'State Bank of India ATM',
