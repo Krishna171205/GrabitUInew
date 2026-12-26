@@ -178,6 +178,7 @@ export function Glimpse() {
                 </span>
               )}
               <span className={s.glimpseTag}>{slide.tag}</span>
+              {slide.photo?.caption && <span className={s.glimpseCaption}>{slide.photo.caption}</span>}
               <span className={s.glimpseText}>
                 <span className={s.glimpseTitle}>{slide.title}</span>
                 <span className={s.glimpseDetail}>{slide.detail}</span>

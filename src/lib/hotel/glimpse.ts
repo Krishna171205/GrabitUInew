@@ -3,7 +3,7 @@
  * glance, each a tap away. The first that changes with the hour (breakfast, checkout, what's
  * open) follows the hotel's clock; the rest are always there.
  */
-import type { Hotel, HotelIconName, HotelPhoto, HotelPlace } from '@/content/hotels';
+import type { Hotel, HotelIconName, HotelItem, HotelPhoto, HotelPlace } from '@/content/hotels';
 import { formatHours, formatTime, inWindow, openLabel, toMinutes } from './hours';
 import { awayFrom } from './places';
 
@@ -44,6 +44,22 @@ function dishPhoto(hotel: Hotel, id: string | undefined): HotelPhoto | undefined
   return undefined;
 }
 
+/** A dish for the small hours: the first photographed one from a part of the menu served at any hour. */
+function lateDish(hotel: Hotel): { section: string; name: string; photo: HotelPhoto } | undefined {
+  const skip = hotel.dining.find((outlet) => outlet.menu)?.dish;
+  for (const section of hotel.menu?.sections ?? []) {
+    if (section.hours !== 'always') continue;
+    const dish = section.dishes.find((one) => one.photo && one.id !== skip);
+    if (dish?.photo) return { section: section.id, name: dish.name, photo: dish.photo };
+  }
+  return undefined;
+}
+
+/** The services slide's photo: a service that can be booked from here, else any with a photo. */
+function servicePhoto(services: HotelItem[]): HotelPhoto | undefined {
+  return (services.find((item) => item.request && item.photo) ?? services.find((item) => item.photo))?.photo;
+}
+
 /** A place worth the walk, with a photo of the place itself, for "Around you". */
 function placeToShow(hotel: Hotel): HotelPlace | undefined {
   const pictured = (place: HotelPlace) => place.photo !== undefined && place.photo.caption === undefined;
@@ -53,12 +69,14 @@ function placeToShow(hotel: Hotel): HotelPlace | undefined {
 
 /** The slide for this minute of the hotel's day: breakfast, checkout, what's open, or the kitchen. */
 function nowSlide(hotel: Hotel, minute: number | null): GlimpseSlide {
-  const food: GlimpseGo | undefined = hotel.menu ? { href: 'dining' } : undefined;
+  const late = lateDish(hotel);
+  const food: GlimpseGo | undefined = hotel.menu ? { href: late ? `dining#${late.section}` : 'dining' } : undefined;
   const always: GlimpseSlide = {
     key: 'now',
     tag: 'Any time',
     title: 'Food to your room, day or night',
     detail: food ? 'Order from this guide, and track it to your door.' : `Dial ${hotel.frontDesk.dial} and we’ll help.`,
+    photo: late?.photo,
     icon: 'cloche',
     go: food ?? { anchor: 'ask' },
     action: food ? 'See the menu' : 'Ask us',
@@ -93,15 +111,16 @@ function nowSlide(hotel: Hotel, minute: number | null): GlimpseSlide {
     };
 
   const out = hotel.checkOut.at ? toMinutes(hotel.checkOut.at) : null;
-  const late = hotel.requests.find((type) => type.id === 'late');
-  if (out !== null && late && minute >= out - 120 && minute < out)
+  const stay = hotel.requests.find((type) => type.id === 'late');
+  if (out !== null && stay && minute >= out - 120 && minute < out)
     return {
       key: 'now',
       tag: 'Leaving today?',
       title: `Checkout is at ${hotel.checkOut.time}`,
       detail: 'Need the room a little longer? Just ask.',
+      photo: stay.photo,
       icon: 'clock',
-      go: { request: late.id },
+      go: { request: stay.id },
       action: 'Ask for late checkout',
     };
 
@@ -116,7 +135,7 @@ function nowSlide(hotel: Hotel, minute: number | null): GlimpseSlide {
         tag: 'Open now',
         title: meal.label ? `${meal.label} is on` : `${outlet.name} is open`,
         detail: `${meal.label ? `${outlet.name}, ${lower(outlet.where)}` : outlet.where} · till ${formatTime(window.to)}`,
-        photo: dishPhoto(hotel, outlet.dish),
+        photo: dishPhoto(hotel, outlet.dish) ?? outlet.photo,
         icon: outlet.icon,
         go: { anchor: 'services' },
         action: 'Our restaurants',
@@ -153,6 +172,7 @@ export function glimpseOf(hotel: Hotel, minute: number | null): GlimpseSlide[] {
     tag: 'Just checked in?',
     title: wifi ? `Wi-Fi: ${wifi.network}` : 'The first few things',
     detail: wifi?.how ?? 'Power, the phone, the safe: ticked off as you go.',
+    photo: hotel.settle.find((item) => item.photo)?.photo,
     icon: wifi ? 'wifi' : 'key',
     go: { anchor: 'settle' },
     action: 'Settle in',
@@ -173,6 +193,7 @@ export function glimpseOf(hotel: Hotel, minute: number | null): GlimpseSlide[] {
           return `${item.title} ${minute === null ? formatHours(hours) : lower(openLabel(hours, minute).label)}`;
         })
         .join(' · '),
+      photo: servicePhoto(shown),
       icon: shown.find((item) => item.request)?.icon ?? shown[0].icon,
       go: { anchor: 'services' },
       action: 'See services',
@@ -201,6 +222,7 @@ export function glimpseOf(hotel: Hotel, minute: number | null): GlimpseSlide[] {
       tag: 'Ask us anything',
       title: `${upper(orList(quick.map((type) => lower(type.label))))}?`,
       detail: 'One tap, and it goes straight to the right team.',
+      photo: hotel.requests.find((type) => type.quick && type.photo)?.photo,
       icon: 'bell',
       go: { anchor: 'ask' },
       action: 'Ask now',
@@ -217,9 +239,16 @@ export function glimpsePhotos(hotel: Hotel): { name: string; photo?: HotelPhoto 
     return { name, photo };
   };
   const place = placeToShow(hotel);
+  const late = lateDish(hotel);
+  const timed = hotel.services.filter((item) => item.open !== undefined).slice(0, 3);
+  const service = servicePhoto(timed);
   return [
-    ...hotel.dining.map((outlet) => dish(outlet.dish)),
+    ...hotel.dining.map((outlet) => (outlet.dish ? dish(outlet.dish) : { name: outlet.name, photo: outlet.photo })),
     dish(hotel.breakfast?.dish),
+    ...(late ? [{ name: late.name, photo: late.photo }] : []),
+    ...hotel.settle.map((item) => ({ name: item.title, photo: item.photo })),
+    ...hotel.requests.map((type) => ({ name: type.label, photo: type.photo })),
+    ...(service ? [{ name: timed.find((item) => item.photo === service)?.title ?? '', photo: service }] : []),
     ...(place ? [{ name: place.name, photo: place.photo }] : []),
   ];
 }

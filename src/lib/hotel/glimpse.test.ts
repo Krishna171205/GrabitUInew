@@ -39,8 +39,10 @@ describe('the slides at the top of the guide', () => {
     expect(nowAt('23:45')?.title).toBe('Rooftop bar is open');
   });
 
-  it('points to the kitchen in the small hours', () => {
-    expect(nowAt('02:00')?.title).toBe('The kitchen’s still open');
+  it('points to the kitchen in the small hours, at the dishes served at any hour', () => {
+    const slide = nowAt('02:00');
+    expect(slide?.title).toBe('The kitchen’s still open');
+    expect(slide?.go).toEqual({ href: 'dining#any-hour' });
   });
 
   it('titles the services, places and requests slides from the hotel’s own lists', () => {
@@ -61,6 +63,11 @@ describe('the slides at the top of the guide', () => {
         if ('anchor' in go) expect(['settle', 'services', 'nearby', 'ask']).toContain(go.anchor);
         if ('href' in go) expect(go.href).toMatch(/^dining(?:#[a-z-]+)?$/);
       }
+  });
+
+  it('shows a photo on every slide, at every hour', () => {
+    for (const minute of [null, ...everyQuarter])
+      for (const slide of glimpseOf(hotel, minute)) expect(slide.photo, `${slide.key} at ${minute}`).toBeDefined();
   });
 
   it('credits every photo the slides can show, at any hour', () => {

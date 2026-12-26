@@ -9,9 +9,11 @@ const placesOf = (hotel: Hotel): HotelPlace[] => [
   ...hotel.help.places,
 ];
 
-/** Every photo the guide shows of a place or a service. */
+/** Every photo the guide shows of a place, a service, a restaurant, a request or settling in. */
 const photosOf = (hotel: Hotel) =>
-  [...placesOf(hotel), ...hotel.services].flatMap((thing) => (thing.photo ? [thing.photo] : []));
+  [...placesOf(hotel), ...hotel.services, ...hotel.dining, ...hotel.requests, ...hotel.settle].flatMap((thing) =>
+    thing.photo ? [thing.photo] : [],
+  );
 
 /** Every set of opening hours the guide works out "open now" from. */
 const hoursOf = (hotel: Hotel): HotelHours[] => [

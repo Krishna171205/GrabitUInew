@@ -84,6 +84,8 @@ export interface HotelSettle {
     | { request: string; label: string }
     | { dial: true; label: string }
     | { href: string; label: string };
+  /** A photo for settling in, in the slides at the top: an example, captioned as one. */
+  photo?: HotelPhoto;
 }
 
 /** How a request asks what the guest needs. */
@@ -115,6 +117,8 @@ export interface HotelRequestType {
   steps?: string[];
   /** On the home screen's grid of quick requests. */
   quick?: boolean;
+  /** A photo for it in the slides at the top: an example, captioned as one. */
+  photo?: HotelPhoto;
 }
 
 export interface HotelDial {
@@ -140,6 +144,8 @@ export interface HotelOutlet {
   menu?: boolean;
   /** A dish from the in-room menu, by id, whose photo stands for it in the slides at the top. */
   dish?: string;
+  /** Or, with no dish of its own on the menu (a bar), a photo for it there. */
+  photo?: HotelPhoto;
 }
 
 /** A photo, credited as its licence asks. `caption` says what it shows when that isn't the place. */
@@ -280,6 +286,15 @@ const MOR_KOTHI: Hotel = {
       title: 'Get online',
       detail: `Join ${MOR_KOTHI_WIFI} and sign in with your room number and last name.`,
       action: { copy: MOR_KOTHI_WIFI, label: 'Copy name' },
+      photo: photo(
+        `${THUMB}b/b8/Rumsd%C3%B6rr%2C_Rica_Talk_Hotel.jpg/960px-Rumsd%C3%B6rr%2C_Rica_Talk_Hotel.jpg`,
+        1629,
+        2019,
+        'Wolfgangus Mozart',
+        'Public domain',
+        `${COMMONS}Rumsd%C3%B6rr,_Rica_Talk_Hotel.jpg`,
+        'Another hotel’s door',
+      ),
     },
     {
       id: 'power',
@@ -313,7 +328,23 @@ const MOR_KOTHI: Hotel = {
     },
   ],
   requests: [
-    { id: 'towels', label: 'Towels', icon: 'towel', team: 'Housekeeping', ask: { kind: 'count', max: 4, noun: ['towel', 'towels'] }, quick: true },
+    {
+      id: 'towels',
+      label: 'Towels',
+      icon: 'towel',
+      team: 'Housekeeping',
+      ask: { kind: 'count', max: 4, noun: ['towel', 'towels'] },
+      quick: true,
+      photo: photo(
+        `${THUMB}5/57/Zusammengelegte_Handt%C3%BCcher.jpg/960px-Zusammengelegte_Handt%C3%BCcher.jpg`,
+        2271,
+        1944,
+        'Mattes',
+        'Public domain',
+        `${COMMONS}Zusammengelegte_Handt%C3%BCcher.jpg`,
+        'Folded towels',
+      ),
+    },
     {
       id: 'toiletries',
       label: 'Toiletries',
@@ -386,6 +417,15 @@ const MOR_KOTHI: Hotel = {
       },
       steps: ['Sent', 'Seen', 'Confirmed'],
       quick: true,
+      photo: photo(
+        `${THUMB}d/d4/Turndown_service_%289285555655%29.jpg/960px-Turndown_service_%289285555655%29.jpg`,
+        4608,
+        3456,
+        'Kirt Edblom',
+        'CC BY-SA 2.0',
+        `${COMMONS}Turndown_service_(9285555655).jpg`,
+        'Another hotel’s room',
+      ),
     },
     { id: 'blanket', label: 'Extra blanket', icon: 'bed', team: 'Housekeeping', ask: { kind: 'count', max: 2, noun: ['blanket', 'blankets'] } },
     { id: 'iron', label: 'Iron and board', icon: 'iron', team: 'Housekeeping', ask: { kind: 'none' } },
@@ -566,6 +606,15 @@ const MOR_KOTHI: Hotel = {
       where: 'Rooftop',
       hours: [{ open: [{ from: '17:00', to: '00:30' }] }],
       note: 'Closed on Delhi’s dry days, a few holidays a year.',
+      photo: photo(
+        `${THUMB}d/d4/Gin_and_Tonic_with_ingredients.jpg/960px-Gin_and_Tonic_with_ingredients.jpg`,
+        2215,
+        1896,
+        'NotFromUtrecht',
+        'CC BY-SA 3.0',
+        `${COMMONS}Gin_and_Tonic_with_ingredients.jpg`,
+        'A gin and tonic',
+      ),
     },
     {
       name: 'In-room dining',
