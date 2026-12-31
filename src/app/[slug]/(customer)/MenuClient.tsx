@@ -853,6 +853,8 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
             tableCode={tableCode}
             config={landing}
             cart={districtCart}
+            customerName={customerName ?? null}
+            topItems={liveTopItems}
           />
         ) : (
           <DistrictExperience

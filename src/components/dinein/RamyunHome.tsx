@@ -68,7 +68,7 @@ export type MenuSection = { group: string; label: string; dish: Dish };
  */
 export type PlaceStart = { group?: string; dish?: number; rating?: number };
 /** The studio look's dish rows (StudioDishRows): a tile into each section, and the cafe's own picks. */
-export type DishRows = { explore: MenuSection[]; picks: Dish[] };
+export type DishRows = { explore: MenuSection[]; picks: Dish[]; tiles?: 'app' };
 /**
  * The round buttons under the cards, in this order: Instagram (its link), the map (the directions page), a
  * call (the number), sharing the page (its title and path here) and booking a table (its page). One left out
@@ -264,6 +264,7 @@ export default function RamyunHome({
   palette,
   nameLogo,
   flair,
+  soft,
 }: {
   /** The cafe's own colours, in place of Grabbit's blue: none keeps Grabbit's. */
   palette?: CafePalette | null;
@@ -271,6 +272,8 @@ export default function RamyunHome({
   nameLogo?: string | null;
   /** A bolder dress over the same layout (popFlair.ts): none keeps the look's own. */
   flair?: CafeFlair;
+  /** That dress without its hard edges. */
+  soft?: boolean;
   /** The studio look's rows of dishes under the menu card: none without them. */
   dishRows?: DishRows;
   /** The bunny's lines that belong to the cafe. */
@@ -918,6 +921,7 @@ export default function RamyunHome({
       data-cover={cover ? '' : undefined}
       data-palette={palette ? '' : undefined}
       data-flair={flair}
+      data-soft={soft ? '' : undefined}
       style={paletteVars(palette)}
     >
       <div className="rm-c-bg" aria-hidden="true" />
@@ -972,7 +976,7 @@ export default function RamyunHome({
             <nav className="rm-s-grid" data-rows={dishRows ? '' : undefined} aria-label="Explore the cafe">
               {cards.includes('menu') && hero}
               {/* Under the menu card on a phone; on a wide screen, across the page under it and the sections. */}
-              {dishRows && <StudioDishRows explore={dishRows.explore} picks={dishRows.picks} onOpen={(p, el, from) => open(p, el, from)} flair={flair} />}
+              {dishRows && <StudioDishRows explore={dishRows.explore} picks={dishRows.picks} onOpen={(p, el, from) => open(p, el, from)} flair={flair} tiles={dishRows.tiles} />}
               {sections.length > 0 && (
                 <div className="rm-s-side">
                   {sections.map((s) => (

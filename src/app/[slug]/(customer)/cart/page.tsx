@@ -10,6 +10,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
+import dynamic from 'next/dynamic';
 import * as Sentry from '@sentry/nextjs';
 import { useCart, cartLineKey } from '@/store/cart';
 import { pushAddToCart, pushBeginCheckout, pushPlaceOrderClick } from '@/lib/ecommerceEvents';
@@ -21,7 +22,7 @@ import { inr } from '@/components/gb/format';
 import { offerHeadline, offerTerms, personalAsOffer, type GrabbitOffer, type PersonalOffer } from '@/components/gb/offers';
 import { useOfferRotation, OFFER_SLIDE_MS } from '@/components/gb/useOfferRotation';
 import { useBackTo } from '@/lib/useBackTo';
-import { menuImageSrc } from '@/lib/menu-image';
+import { hasRealPhoto, menuImageSrc } from '@/lib/menu-image';
 import { useSkin, useCafePath } from '@/lib/skinContext';
 import { AddressSheet } from '@/components/gb/AddressSheet';
 import { getPickedAddress, listAddresses, quoteDelivery, saveAddress, setPickedAddress, shortAddress, type DeliveryQuote, type DraftAddress } from '@/components/gb/delivery';
@@ -31,7 +32,13 @@ import type { LoyaltyBalance } from '@/lib/loyalty';
 import { rememberDineInTable, dineInTableCode, setDineInTable as storeDineInTable, setTableVisit, useMenuPath } from '@/lib/dinein';
 import { launchPayment, resumePayment, PENDING_ORDER_KEY, type PaymentSessions } from '@/lib/cashfree';
 import { walletCovers, type CafeWalletConfig, type WalletBalances } from '@/lib/wallet';
-import { CART_POP_CSS, cartDress } from '@/components/dinein/cartPop';
+import { CART_APP_CSS, CART_POP_CSS, cartDress } from '@/components/dinein/cartPop';
+
+/** The mascot on the menu app's empty cart: fetched only there (it brings three.js with it). */
+const EmptyCartBunny = dynamic(() => import('@/components/dinein/EmptyCartBunny'), {
+  ssr: false,
+  loading: () => <span className="gb-cart-bun" />,
+});
 
 interface SlotsData { slots: GrabbitAvailableSlot[]; label: string | null; }
 
@@ -560,9 +567,15 @@ export default function CartPage() {
   const { slug } = useParams<{ slug: string }>();
   // The cafe's own dress, where its landing has one (cartPop.ts: The Hims Cafe's Gen-Z pop look, in its logo's colours).
   const dress = useMemo(() => cartDress(slug), [slug]);
+  // A cafe with a menu app (AppMenu) gets that app's cart layout (cartPop.ts CART_APP_CSS): among other things its
+  // bill folds to one Total bill row until it's opened.
+  const appLayout = dress.layout === 'app';
+  const [billOpen, setBillOpen] = useState(false);
   const cafePath = useCafePath(slug);
   const menuPath = useMenuPath(slug);
   const skin = useSkin();
+  // In the menu app's cart a dish with no photo shows the cafe's logo, as its menu does.
+  const logoTile = (imageUrl: string | null | undefined) => (dress.logo && !hasRealPhoto(imageUrl, skin) ? '' : undefined);
   const router = useRouter();
   // Retry-from-order does router.replace() onto this page, so the entry behind it
   // is the spent Cashfree checkout. Browser back matches the header back arrow.
@@ -1452,15 +1465,25 @@ export default function CartPage() {
 
   if (items.length === 0) {
     return (
-      <div className="gb-cart-empty" data-flair={dress.flair} style={{ ...dress.style, minHeight: '100dvh', background: 'var(--gb-surface)' }}>
-        {dress.flair && <style>{CART_POP_CSS}</style>}
+      <div className="gb-cart-empty" data-flair={dress.flair} data-layout={dress.layout} style={{ ...dress.style, minHeight: '100dvh', background: 'var(--gb-surface)' }}>
+        {dress.flair && <style>{appLayout ? CART_POP_CSS + CART_APP_CSS : CART_POP_CSS}</style>}
+        {appLayout ? (
+          <div className="gb-cart-bar" style={{ background: '#fff', padding: 'calc(11px + env(safe-area-inset-top)) 16px 12px' }}>
+            <div className="gb-cart-head">
+              <button onClick={() => router.push(menuPath())} aria-label="Back" style={{ display: 'grid', placeItems: 'center', cursor: 'pointer' }}><MS name="chevron_left" size={30} color="var(--gb-ink)" /></button>
+              <h1 className="gb-cart-title">Cart</h1>
+            </div>
+          </div>
+        ) : (
         <div style={{ background: '#fff', padding: 'calc(14px + env(safe-area-inset-top)) 18px 16px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '1px solid var(--gb-line)' }}>
           <button onClick={() => router.push(menuPath())} aria-label="Back" style={{ width: 38, height: 38, borderRadius: '50%', border: '1px solid #EEE5D8', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><MS name="arrow_back" size={22} color="var(--gb-ink)" /></button>
           <div className="gb-serif" style={{ fontSize: 21, fontWeight: 500 }}>Your order</div>
         </div>
+        )}
         <div style={{ padding: '48px 32px 70px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
           {/* The cup carries the empty state instead of a bag glyph. Falls back to
               the old icon wherever WebGL isn't available. */}
+          {appLayout ? <EmptyCartBunny /> : (
           <div style={{ width: 180, height: 180, marginBottom: -8 }}>
             <GrabbitCup3D
               variant="spot"
@@ -1472,6 +1495,7 @@ export default function CartPage() {
               }
             />
           </div>
+          )}
           <div className="gb-serif" style={{ fontSize: 22, fontWeight: 500 }}>Your cart is empty</div>
           <div style={{ fontSize: 13.5, color: 'var(--gb-muted)', fontWeight: 500, maxWidth: 240 }}>Add a few things from the menu and pick a pickup slot.</div>
           <Link href={menuPath()} className="gb-cart-go" style={{ background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', borderRadius: 14, padding: '13px 22px', fontSize: 15, fontWeight: 800 }}>Browse the menu</Link>
@@ -1480,9 +1504,11 @@ export default function CartPage() {
     );
   }
 
+  const payUsing = paymentMethod === 'cash_on_delivery' ? 'Cash' : paymentMethod === 'counter' ? 'Counter' : paymentMethod === 'wallet' ? 'Wallet' : paymentMethod === 'online' ? 'UPI' : (codEnabled || walletOn) ? 'Select' : 'UPI';
+
   return (
-    <div className="gb-cart-root gb-wide-lg" data-flair={dress.flair} style={{ ...dress.style, minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: showOutletRow ? 214 : 170 }}>
-      {dress.flair && <style>{CART_POP_CSS}</style>}
+    <div className="gb-cart-root gb-wide-lg" data-flair={dress.flair} data-layout={dress.layout} style={{ ...dress.style, minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: showOutletRow ? 214 : 170 }}>
+      {dress.flair && <style>{appLayout ? CART_POP_CSS + CART_APP_CSS : CART_POP_CSS}</style>}
       {showOfferPicker && (
         <OfferPicker
           rows={offerRows}
@@ -1501,11 +1527,15 @@ export default function CartPage() {
         {/* The bar stays full-bleed; what is written on it lines up with the columns
             below, so the back arrow isn't stranded in the far corner of a wide screen. */}
         <div className="gb-cart-head" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button onClick={() => router.push(menuPath())} aria-label="Back" style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid #EEE5D8', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><MS name="arrow_back" size={19} color="var(--gb-ink)" /></button>
-          <div>
-            <div className="gb-serif" style={{ fontSize: 17.5, fontWeight: 500, lineHeight: 1 }}>{cafeName}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 2 }}>{items.length} item{items.length > 1 ? 's' : ''} · {dineInTable ? 'Dine-in' : delivering ? 'Delivery' : 'Pickup'}</div>
-          </div>
+          <button onClick={() => router.push(menuPath())} aria-label="Back" style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid #EEE5D8', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><MS name={appLayout ? 'chevron_left' : 'arrow_back'} size={appLayout ? 30 : 19} color="var(--gb-ink)" /></button>
+          {appLayout ? (
+            <h1 className="gb-cart-title">Cart</h1>
+          ) : (
+            <div>
+              <div className="gb-serif" style={{ fontSize: 17.5, fontWeight: 500, lineHeight: 1 }}>{cafeName}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 2 }}>{items.length} item{items.length > 1 ? 's' : ''} · {dineInTable ? 'Dine-in' : delivering ? 'Delivery' : 'Pickup'}</div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1514,13 +1544,31 @@ export default function CartPage() {
       <div className="gb-cart-cols">
       <div>
 
+      {/* The menu app's cart says first where the order goes, and how much is in it. */}
+      {appLayout && (
+        <div className="gb-cart-where">
+          <MS name={dineInTable ? 'table_restaurant' : delivering ? 'delivery_dining' : 'location_on'} size={22} fill />
+          <span className="gb-cart-where-t">
+            <small>{dineInTable ? 'Dine-in at' : delivering ? 'Delivery from' : 'Pickup from'}</small>
+            <span>
+              {dineInTable
+                ? `Table ${dineInTable}`
+                : delivering || !outlets.current
+                  ? cafeName
+                  : `${outlets.current.brand_name ?? outlets.current.name}${outlets.current.outlet_area ? ` · ${outlets.current.outlet_area}` : ''}`}
+            </span>
+          </span>
+          <b>{items.length} item{items.length > 1 ? 's' : ''}</b>
+        </div>
+      )}
+
       {showCancelledBanner && (
         <div style={{ margin: '10px 16px 0', background: '#FDECEA', color: 'var(--gb-danger)', fontSize: 13, fontWeight: 700, padding: '10px 14px', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
           <MS name="cancel" size={17} color="var(--gb-danger)" />Transaction cancelled
         </div>
       )}
 
-      {!offersLoading && offerRows.length > 0 && (
+      {!appLayout && !offersLoading && offerRows.length > 0 && (
         <OfferBanner
           rows={offerRows}
           appliedId={appliedOffer?.offer.id}
@@ -1586,15 +1634,19 @@ export default function CartPage() {
           // Zomato/Swiggy's free items, so no stepper: it comes and goes with the offer.
           const isFreeGift = chosenOffer?.offer.offer_type === 'FREE_ITEM'
             && item.menu_item_id === chosenOffer.offer.free_item_menu_item_id;
+          const lineTotal = (item.price + addonsSum) * item.quantity;
           return (
             <div key={lineKey} className="gb-cart-line" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 0', borderBottom: '1px solid var(--gb-line)' }}>
-              <div className="gb-cart-thumb"><Image src={menuImageSrc(item.image_url, skin)} alt="" fill sizes="76px" style={{ objectFit: 'cover' }} /></div>
-              <Veg veg={item.is_veg} />
+              <div className="gb-cart-thumb" data-logo={logoTile(item.image_url)}>
+                <Image src={menuImageSrc(item.image_url, skin)} alt="" fill sizes="76px" style={{ objectFit: 'cover' }} />
+                {appLayout && <Veg veg={item.is_veg} />}
+              </div>
+              {!appLayout && <Veg veg={item.is_veg} />}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="gb-cart-line-name" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--gb-text)' }}>
                   {item.name}{item.variation ? ` · ${item.variation.name}` : ''}
                 </div>
-                <div className="gb-cart-line-price" style={{ fontSize: 11.5, color: 'var(--gb-muted-2)', fontWeight: 600, marginTop: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div className="gb-cart-line-price" data-same={!isFreeGift && lineTotal === item.price ? '' : undefined} style={{ fontSize: 11.5, color: 'var(--gb-muted-2)', fontWeight: 600, marginTop: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
                   {isFreeGift ? (
                     <>
                       <span style={{ textDecoration: 'line-through' }}>{inr(item.price)}</span>
@@ -1635,15 +1687,15 @@ export default function CartPage() {
               )}
               <div className="gb-cart-line-total" style={{ minWidth: 52, textAlign: 'right', fontSize: 13.5, fontWeight: 800, color: 'var(--gb-text)' }}>
                 {isFreeGift ? (
-                  <span style={{ textDecoration: 'line-through', color: 'var(--gb-muted-2)' }}>{inr((item.price + addonsSum) * item.quantity)}</span>
+                  <span style={{ textDecoration: 'line-through', color: 'var(--gb-muted-2)' }}>{inr(lineTotal)}</span>
                 ) : (
-                  inr((item.price + addonsSum) * item.quantity)
+                  inr(lineTotal)
                 )}
               </div>
             </div>
           );
         })}
-        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        <div className="gb-cart-more-row" style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <Link href={menuPath()} className="gb-cart-more" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, border: '1px solid var(--gb-line-3)', borderRadius: 11, padding: '9px 10px', color: 'var(--gb-primary)', fontSize: 12.5, fontWeight: 700 }}>
             <MS name="add" size={16} />Add more items
           </Link>
@@ -1652,7 +1704,7 @@ export default function CartPage() {
             className="gb-cart-more"
             style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, border: '1px solid var(--gb-line-3)', borderRadius: 11, padding: '9px 10px', background: '#fff', color: 'var(--gb-text)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}
           >
-            <MS name="edit_note" size={16} />{notes ? 'Edit note' : 'Add a note'}
+            <MS name="edit_note" size={16} />{appLayout ? (notes ? 'Edit your note for the kitchen' : 'Add a note for the kitchen') : notes ? 'Edit note' : 'Add a note'}
           </button>
         </div>
         {showNoteInput && (
@@ -1667,6 +1719,32 @@ export default function CartPage() {
           />
         )}
       </div>
+
+      {/* The menu app's cart: the offers as one black bar under the order, opening the same picker. */}
+      {appLayout && (
+        <button
+          type="button"
+          className="gb-cart-coupons"
+          disabled={offersLoading || offerRows.length === 0}
+          onClick={() => setShowOfferPicker(true)}
+        >
+          <MS name="local_offer" size={19} />
+          <span className="gb-cart-coupons-t">
+            {offersLoading
+              ? 'Checking for coupons…'
+              : appliedOffer
+                ? `${appliedOffer.offer.title} applied`
+                : eligibleOffers.length > 0
+                  ? `${eligibleOffers.length} coupon${eligibleOffers.length > 1 ? 's' : ''} for this order`
+                  : offerRows.length > 0
+                    ? 'Coupons at this cafe'
+                    : 'No coupons right now'}
+          </span>
+          {!offersLoading && offerRows.length > 0 && (
+            <b>{appliedOffer ? 'Change' : eligibleOffers.length > 0 ? 'Apply' : 'View'}<MS name="chevron_right" size={18} /></b>
+          )}
+        </button>
+      )}
 
       {/* pickup, delivery and dine in: each only when this cafe actually offers it. A table
           scanned from a QR counts as already being on Dine in. */}
@@ -1723,7 +1801,7 @@ export default function CartPage() {
               Wrong table?
             </a>
           </div>
-          <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 3, marginLeft: 25 }}>We&apos;ll bring your order to the table.</div>
+          <div className="gb-card-sub" style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 3, marginLeft: 25 }}>We&apos;ll bring your order to the table.</div>
         </div>
       ) : delivering ? (
       /* delivery: an address instead of a slot. Delivery is as soon as it is ready. */
@@ -1803,13 +1881,13 @@ export default function CartPage() {
             )
           )}
         </div>
-        <div style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 3, marginLeft: 25 }}>
+        <div className="gb-card-sub" style={{ fontSize: 11.5, color: 'var(--gb-muted)', fontWeight: 600, marginTop: 3, marginLeft: 25 }}>
           It&apos;ll be fresh &amp; waiting, no waiting in line{slotsData?.label ? ` · ${slotsData.label}` : ''}
         </div>
         {/* Why the earliest time moves between carts: it is this cart's own cooking
             time, not a fixed number, so a chai and a plate of nachos differ. */}
         {prepMinutes > 0 && bookableSlots.length > 0 && (
-          <div style={{ fontSize: 11.5, color: 'var(--gb-primary)', fontWeight: 700, marginTop: 6, marginLeft: 25 }}>
+          <div className="gb-card-sub" style={{ fontSize: 11.5, color: 'var(--gb-primary)', fontWeight: 700, marginTop: 6, marginLeft: 25 }}>
             {slotsData?.label
               // A cart that outlived the counter closing is looking at tomorrow's
               // times, where "seven minutes from now" is not a thing that can happen.
@@ -1930,7 +2008,7 @@ export default function CartPage() {
           <div className="gb-scroll" style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '0 14px 2px' }}>
             {shownRecs.map(r => (
               <div key={r.id} className="gb-rec-item" style={{ flex: 'none', width: 116, background: 'var(--gb-card)', border: '1px solid var(--gb-line-2)', borderRadius: 15, overflow: 'hidden', boxShadow: 'var(--gb-shadow-soft)' }}>
-                <div className="gb-rec-photo" style={{ position: 'relative', height: 84 }}>
+                <div className="gb-rec-photo" data-logo={logoTile(r.image_url)} style={{ position: 'relative', height: 84 }}>
                   <Image src={menuImageSrc(r.image_url, skin)} alt={r.name} fill sizes="(min-width: 1180px) 176px, 116px" style={{ objectFit: 'cover' }} />
                   {r.is_bestseller && (
                     <div style={{ position: 'absolute', top: 6, left: 6, display: 'flex', alignItems: 'center', gap: 2, background: 'rgba(30,22,14,.72)', backdropFilter: 'blur(3px)', color: '#FFD27A', fontSize: 8.5, fontWeight: 800, padding: '3px 6px 3px 5px', borderRadius: 999, letterSpacing: 0.3 }}>
@@ -1964,20 +2042,31 @@ export default function CartPage() {
 
       <aside className="gb-cart-aside">
       {/* bill */}
-      <div className="gb-cart-bill" style={{ margin: '12px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 16, padding: 14 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#6E6155', fontWeight: 600, padding: '4px 0' }}><span>Item total</span><span>{inr(subtotal)}</span></div>
-        {!dineInTable && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#6E6155', fontWeight: 600, padding: '4px 0' }}><span>Platform fee</span><span className="gb-free" style={{ color: 'var(--gb-green)', fontWeight: 700 }}>FREE</span></div>}
+      <div className="gb-cart-bill" data-open={appLayout && billOpen ? '' : undefined} style={{ margin: '12px 16px 0', background: '#fff', border: '1px solid var(--gb-line-2)', borderRadius: 16, padding: 14 }}>
+        {/* The menu app's cart folds the bill to its total; the rows marked gb-bill-row open under it. */}
+        {appLayout && (
+          <button type="button" className="gb-bill-total" aria-expanded={billOpen} onClick={() => setBillOpen((v) => !v)}>
+            <MS name="receipt_long" size={24} />
+            <span className="gb-bill-t">
+              <b>Total bill <span>{inr(toPay)}</span></b>
+              <small>{billOpen ? 'Hide details' : 'View details'}</small>
+            </span>
+            <MS name="expand_more" size={24} className="gb-bill-arrow" />
+          </button>
+        )}
+        <div className="gb-bill-row" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#6E6155', fontWeight: 600, padding: '4px 0' }}><span>Item total</span><span>{inr(subtotal)}</span></div>
+        {!dineInTable && <div className="gb-bill-row" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#6E6155', fontWeight: 600, padding: '4px 0' }}><span>Platform fee</span><span className="gb-free" style={{ color: 'var(--gb-green)', fontWeight: 700 }}>FREE</span></div>}
         {delivering && quote?.serviceable && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#6E6155', fontWeight: 600, padding: '4px 0' }}>
+          <div className="gb-bill-row" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: '#6E6155', fontWeight: 600, padding: '4px 0' }}>
             <span>Delivery{quote.distance_km ? ` · ${quote.distance_km} km` : ''}</span>
             <span>{deliveryFee > 0 ? inr(deliveryFee) : <span className="gb-free" style={{ color: 'var(--gb-green)', fontWeight: 700 }}>FREE</span>}</span>
           </div>
         )}
         {offersLoading && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'var(--gb-muted)', fontWeight: 600, padding: '4px 0' }}><span>Checking for offers…</span></div>
+          <div className="gb-bill-row" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'var(--gb-muted)', fontWeight: 600, padding: '4px 0' }}><span>Checking for offers…</span></div>
         )}
         {appliedOffer && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--gb-primary)', fontWeight: 700, padding: '4px 0' }}>
+          <div className="gb-bill-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--gb-primary)', fontWeight: 700, padding: '4px 0' }}>
             <span style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{appliedOffer.offer.title}</span>
             <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               -{inr(appliedOffer.discount)}
@@ -1991,7 +2080,7 @@ export default function CartPage() {
             common case - one eligible, unapplied offer - leaving nothing in the bill to
             say a discount was even available. But a single row that's already applied
             has nothing left to switch to, so that case stays hidden. */}
-        {!offersLoading && (offerRows.length > 1 || (offerRows.length === 1 && !appliedOffer)) && (
+        {!appLayout && !offersLoading && (offerRows.length > 1 || (offerRows.length === 1 && !appliedOffer)) && (
           <button
             onClick={() => setShowOfferPicker(true)}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', background: 'transparent', border: 'none', padding: '4px 0', cursor: 'pointer', textAlign: 'left' }}
@@ -2043,13 +2132,20 @@ export default function CartPage() {
           </button>
         )}
         {loyaltyBalance && !loyaltyApplied && loyaltyPreview.discount === 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--gb-muted)', padding: '4px 0' }}>
+          <div className="gb-bill-row" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--gb-muted)', padding: '4px 0' }}>
             <MS name="redeem" size={15} color="var(--gb-muted)" />
             {loyaltyPreview.blockedReason ?? `${loyaltyBalance.points} points - not eligible on this order`}
           </div>
         )}
         <div style={{ height: 1, background: 'var(--gb-line)', margin: '8px 0' }} />
         <div className="gb-cart-topay" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5, fontWeight: 800, color: 'var(--gb-text)' }}><span>To pay</span><span>{inr(toPay)}</span></div>
+        {appLayout && (
+          <Link href="/faq" className="gb-bill-faq">
+            <MS name="help" size={24} />
+            <span className="gb-bill-t"><b>FAQs</b><small>Frequently asked questions</small></span>
+            <MS name="chevron_right" size={24} />
+          </Link>
+        )}
       </div>
 
       {error && (
@@ -2161,7 +2257,8 @@ export default function CartPage() {
       )}
 
       {/* online-only disclaimer */}
-      <p style={{ fontSize: 12, color: 'var(--gb-muted)', fontWeight: 500, margin: '12px 20px 0', lineHeight: 1.5, textAlign: 'center' }}>
+      {appLayout && <h2 className="gb-cart-policy-h"><MS name="info" size={19} />Cancellation policy</h2>}
+      <p className="gb-cart-policy" style={{ fontSize: 12, color: 'var(--gb-muted)', fontWeight: 500, margin: '12px 20px 0', lineHeight: 1.5, textAlign: 'center' }}>
         {paymentMethod === 'counter'
           ? <>Check your items and table first - an order can&apos;t be cancelled once the kitchen starts making it. Pay at the counter when you are done.</>
           : paymentMethod === 'cash_on_delivery'
@@ -2172,10 +2269,9 @@ export default function CartPage() {
       </p>
       {/* Every order is fulfilled by the cafe, not Grabbit - preparing it, {delivering ? 'delivering' : 'having it ready'} on time,
           and anything wrong with it once it's handed over is theirs to make right. */}
-      <p style={{ fontSize: 11, color: 'var(--gb-muted-2)', fontWeight: 500, margin: '8px 20px 0', lineHeight: 1.5, textAlign: 'center' }}>
+      <p className="gb-cart-fine" style={{ fontSize: 11, color: 'var(--gb-muted-2)', fontWeight: 500, margin: '8px 20px 0', lineHeight: 1.5, textAlign: 'center' }}>
         The cafe prepares and {delivering ? 'delivers' : 'hands over'} your order - quality, {delivering ? 'delivery' : 'pickup'} and refunds are the cafe&apos;s responsibility, not Grabbit&apos;s.
       </p>
-
       {/* Zomato-style payment footer. Online-only cafes keep it static - Cashfree's own
           checkout() page shows the real picker (UPI/card/wallet/netbanking) after this,
           there's nothing to choose here first. Cafes with COD get an actual choice
@@ -2183,6 +2279,18 @@ export default function CartPage() {
           it reopens the "Pay using" card above instead of duplicating its picker. */}
       {outlets.sheet}
       <div className="gb-paybar" style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 35, maxWidth: 480, margin: '0 auto', background: '#fff', borderTop: '1px solid #EEE4D6', padding: '12px 14px calc(18px + env(safe-area-inset-bottom))', boxShadow: '0 -10px 24px -16px rgba(15,23,42,.4)' }}>
+        {/* The menu app's yellow band, along the top of its pay bar, says only what is true of this order: what it
+            saves, else the coins the cafe gives back (the line its rewards use). With neither, there's no band. */}
+        {appLayout && (() => {
+          const saving = (appliedOffer?.discount ?? 0) + (loyaltyApplied ? loyaltyPreview.discount : 0);
+          if (saving > 0) {
+            return <div className="gb-cart-band"><MS name="redeem" size={18} /><span>You&apos;re saving <b>{inr(saving)}</b> on this order</span></div>;
+          }
+          if (loyaltyBalance && loyaltyBalance.earn_pct > 0) {
+            return <div className="gb-cart-band"><MS name="workspace_premium" size={18} /><span>Earn <b>{loyaltyBalance.earn_pct}% back</b> as coins on every order</span></div>;
+          }
+          return null;
+        })()}
         {showOutletRow && outlets.current && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 4px 8px', fontSize: 13, fontWeight: 600, color: 'var(--gb-text)' }}>
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -2196,11 +2304,24 @@ export default function CartPage() {
             onClick={!dineInTable && (codEnabled || walletOn) ? nudgePayment : undefined}
             style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '2px 2px 2px 4px', cursor: !dineInTable && (codEnabled || walletOn) ? 'pointer' : 'default' }}
           >
-            <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.04em', color: 'var(--gb-muted-2)', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-              PAY USING
-              {!dineInTable && codEnabled && <MS name="expand_more" size={13} />}
-            </span>
-            <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--gb-text)' }}>{paymentMethod === 'cash_on_delivery' ? 'Cash' : paymentMethod === 'counter' ? 'Counter' : paymentMethod === 'wallet' ? 'Wallet' : paymentMethod === 'online' ? 'UPI' : (codEnabled || walletOn) ? 'Select' : 'UPI'}</span>
+            {appLayout ? (
+              <>
+                <span className="gb-paybar-k">To pay</span>
+                <span className="gb-paybar-v">{inr(toPay)}</span>
+                <span className="gb-paybar-m">
+                  {payUsing === 'Select' ? 'Choose how to pay' : payUsing === 'Counter' ? 'Pay at the counter' : payUsing === 'Cash' ? 'Pay in cash' : `Pay using ${payUsing}`}
+                  {!dineInTable && codEnabled && <MS name="expand_more" size={13} />}
+                </span>
+              </>
+            ) : (
+              <>
+                <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.04em', color: 'var(--gb-muted-2)', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                  PAY USING
+                  {!dineInTable && codEnabled && <MS name="expand_more" size={13} />}
+                </span>
+                <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--gb-text)' }}>{payUsing}</span>
+              </>
+            )}
           </div>
           <button
             disabled={placing || checkingAuth}
@@ -2214,7 +2335,7 @@ export default function CartPage() {
           >
             <span className="gb-pay-cta-total" style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.02em' }}>{inr(toPay)} TOTAL</span>
             <span className="gb-pay-cta-label" style={{ fontSize: 15, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              {placing ? 'Placing…' : checkingAuth ? 'Checking…' : canProceed ? 'Place Order' : delivering ? (address ? 'Check address' : 'Add address') : !slotOk ? 'Pick a slot' : 'Choose payment'}<MS name="arrow_forward" size={18} />
+              {placing ? 'Placing…' : checkingAuth ? 'Checking…' : canProceed ? (appLayout ? (paymentMethod === 'counter' || paymentMethod === 'cash_on_delivery' ? 'Place order' : paymentMethod === 'wallet' ? 'Pay from wallet' : 'Proceed to pay') : 'Place Order') : delivering ? (address ? 'Check address' : 'Add address') : !slotOk ? 'Pick a slot' : 'Choose payment'}<MS name="arrow_forward" size={18} />
             </span>
           </button>
         </div>

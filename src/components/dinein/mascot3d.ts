@@ -362,9 +362,42 @@ function skinStroke(x0: number, y0: number, qx: number, qy: number, x1: number, 
   const capB = new SphereGeometry(radius, 12, 8).translate(pts[pts.length - 1].x, pts[pts.length - 1].y, pts[pts.length - 1].z);
   return { parts: [tube, capA, capB], mid: path.getPoint(0.5) };
 }
+/** Splits triangles wider than `max` across x, halving that side till none is. A flat face is cut from its outline
+    alone, into triangles right across it. Two that share a side split it at the same points, so no gaps open. */
+function splitAcross(geo: BufferGeometry, max: number) {
+  const src = geo.index ? geo.toNonIndexed() : geo;
+  const names = Object.keys(src.attributes);
+  const P = names.indexOf('position');
+  type Vert = number[][];
+  const vert = (i: number): Vert =>
+    names.map((name) => {
+      const a = src.attributes[name];
+      return Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k));
+    });
+  const out: number[][] = names.map(() => []);
+  const add = (a: Vert, b: Vert, c: Vert) => {
+    const wide = [[a, b], [b, c], [c, a]].map(([u, v]) => Math.abs(u[P][0] - v[P][0]));
+    const most = Math.max(...wide);
+    if (most <= max) {
+      for (const v of [a, b, c]) v.forEach((xs, k) => out[k].push(...xs));
+      return;
+    }
+    // Turned so its widest side is u to v.
+    const [u, v, w] = [[a, b, c], [b, c, a], [c, a, b]][wide.indexOf(most)];
+    const mid = u.map((xs, k) => xs.map((x, j) => (x + v[k][j]) / 2));
+    add(u, mid, w);
+    add(mid, v, w);
+  };
+  for (let i = 0; i < src.attributes.position.count; i += 3) add(vert(i), vert(i + 1), vert(i + 2));
+  const g = new BufferGeometry();
+  names.forEach((name, k) => g.setAttribute(name, new BufferAttribute(new Float32Array(out[k]), src.attributes[name].itemSize)));
+  return g;
+}
 /** Wraps a flat part (x across it, z out of it) round an upright cylinder of radius `R` whose front is at z 0:
-    the sunglasses, round the face. Its normals turn with it, so its creases stay crisp. */
-function bend(geo: BufferGeometry, R: number) {
+    the sunglasses, round the face. Its normals turn with it, so its creases stay crisp. Its wide triangles are
+    split first, or a lens would stay flat across its middle, behind the curve, and a shut eyelid come through. */
+function bend(flat: BufferGeometry, R: number) {
+  const geo = splitAcross(flat, 0.05);
   const p = geo.attributes.position, n = geo.attributes.normal;
   for (let i = 0; i < p.count; i++) {
     const a = p.getX(i) / R, r = R + p.getZ(i), c = Math.cos(a), s = Math.sin(a);
@@ -421,6 +454,8 @@ function lensShape(side: 1 | -1, grow: number, hole?: number) {
 interface Engine {
   renderer: WebGLRenderer;
   env: Texture;
+  /** The neutral studio for card icons in a cafe's colours (iconEnv), made the first time one is drawn. */
+  warm?: Texture;
   w: number;
   h: number;
 }
@@ -453,6 +488,42 @@ function studio(renderer: WebGLRenderer) {
   add(new PlaneGeometry(18, 18), new Color(0.8, 0.95, 1.2), [0, -8, 3]);
   const pm = new PMREMGenerator(renderer);
   const rt = pm.fromScene(scene, 0.03);
+  pm.dispose();
+  geos.forEach((g) => g.dispose());
+  mats.forEach((m) => m.dispose());
+  return rt.texture;
+}
+
+/**
+ * The studio for card icons drawn in a cafe's own colours: the mascot's has a cool blue fill and floor, which
+ * turns white details blue and gold green. This one is neutral and darker round the edges, so metal shows dark
+ * as well as bright (it reads as metal, not paint): a big softbox up front to the right, a smaller one up to the
+ * left, a strip down the left, a rim behind, a little light from above and a warm grey floor.
+ */
+function iconEnv(renderer: WebGLRenderer) {
+  const scene = new Scene();
+  const geos: BufferGeometry[] = [];
+  const mats: Material[] = [];
+  const add = (geo: BufferGeometry, color: Color, pos?: [number, number, number], side: Side = DoubleSide) => {
+    const mat = new MeshBasicMaterial({ color, side });
+    const m = new Mesh(geo, mat);
+    if (pos) {
+      m.position.set(...pos);
+      m.lookAt(0, 0, 0);
+    }
+    scene.add(m);
+    geos.push(geo);
+    mats.push(mat);
+  };
+  add(new BoxGeometry(30, 30, 30), new Color(0.2, 0.195, 0.19), undefined, BackSide);
+  add(new PlaneGeometry(11, 8), new Color(8, 7.8, 7.5), [6, 7, 9]);
+  add(new PlaneGeometry(7, 6), new Color(4.2, 4.2, 4.1), [-6, 7, 6]);
+  add(new PlaneGeometry(3, 12), new Color(2.6, 2.6, 2.6), [-10, 1, 4]);
+  add(new PlaneGeometry(4, 12), new Color(4, 4, 4), [7, 2, -9]);
+  add(new PlaneGeometry(8, 8), new Color(2.2, 2.2, 2.2), [0, 12, 0]);
+  add(new PlaneGeometry(18, 18), new Color(0.6, 0.55, 0.48), [0, -9, 2]);
+  const pm = new PMREMGenerator(renderer);
+  const rt = pm.fromScene(scene, 0.02);
   pm.dispose();
   geos.forEach((g) => g.dispose());
   mats.forEach((m) => m.dispose());
@@ -773,28 +844,30 @@ function kit(): Kit {
     }
     return a;
   });
-  g.ear = shade(new SphereGeometry(1, 24, 18).scale(0.152, 0.146, 0.118), (p) => 1 - 0.32 * smooth(0, -0.13, p.y));
+  // Ears, tail, arms, feet and eyes at their full detail: a coarser pass (2026-12-20) to start the hop sooner left
+  // their outlines faceted, and the bunny read as less round. Their build is a few milliseconds either way.
+  g.ear = shade(new SphereGeometry(1, 40, 28).scale(0.152, 0.146, 0.118), (p) => 1 - 0.32 * smooth(0, -0.13, p.y));
   // A round tail, shaded where it meets the body (its front) and underneath.
-  g.tail = shade(new SphereGeometry(1, 22, 16).scale(0.185, 0.175, 0.15), (p) => (1 - 0.34 * smooth(0.02, 0.14, p.z)) * (1 - 0.22 * smooth(0.02, -0.16, p.y)));
+  g.tail = shade(new SphereGeometry(1, 36, 26).scale(0.185, 0.175, 0.15), (p) => (1 - 0.34 * smooth(0.02, 0.14, p.z)) * (1 - 0.22 * smooth(0.02, -0.16, p.y)));
   g.arm = shade(
-    lathe([[0, -0.362], [0.045, -0.357], [0.09, -0.34], [0.122, -0.31], [0.136, -0.265], [0.138, -0.2], [0.132, -0.1], [0.125, 0], [0.118, 0.06], [0.096, 0.1], [0.056, 0.12], [0, 0.124]], 28, 32).scale(1, 1, 0.9),
+    lathe([[0, -0.362], [0.045, -0.357], [0.09, -0.34], [0.122, -0.31], [0.136, -0.265], [0.138, -0.2], [0.132, -0.1], [0.125, 0], [0.118, 0.06], [0.096, 0.1], [0.056, 0.12], [0, 0.124]], 40, 48).scale(1, 1, 0.9),
     (p) => 1 - 0.28 * smooth(-0.06, 0.1, p.y),
   );
   {
     // Feet: rounded, flat underneath where they stand.
-    const f = new SphereGeometry(1, 24, 18);
+    const f = new SphereGeometry(1, 40, 28);
     const p = f.attributes.position;
     for (let i = 0; i < p.count; i++) if (p.getY(i) < -0.8) p.setY(i, -0.8);
     f.computeVertexNormals();
     f.scale(0.168, 0.15, 0.215);
     g.foot = shade(f, (q) => 1 - 0.38 * smooth(0.02, 0.13, q.y));
   }
-  g.sclera = shade(new SphereGeometry(1, 32, 24), (p) => lerp(0.78, 1, smooth(0.55, 0.92, p.z)), 0.55);
-  g.iris = new SphereGeometry(1.008, 28, 10, 0, TAU, 0, 0.5).rotateX(Math.PI / 2);
+  g.sclera = shade(new SphereGeometry(1, 64, 48), (p) => lerp(0.78, 1, smooth(0.55, 0.92, p.z)), 0.55);
+  g.iris = new SphereGeometry(1.008, 48, 14, 0, TAU, 0, 0.5).rotateX(Math.PI / 2);
   // The lids reach right round to the eyeball's rim: where the face curves away, its side stands out of the
   // skin, and shut eyes would show it white there, side on.
-  g.lid = shade(new SphereGeometry(1.022, 28, 18, 0, TAU, 0, 0.5 * Math.PI).rotateX(Math.PI / 2), (p) => lerp(0.62, 0.97, smooth(0.3, 0.97, p.z / 1.022)));
-  g.lash = new SphereGeometry(1.032, 28, 18, 0, TAU, 0, 0.5 * Math.PI).rotateX(Math.PI / 2);
+  g.lid = shade(new SphereGeometry(1.022, 48, 32, 0, TAU, 0, 0.5 * Math.PI).rotateX(Math.PI / 2), (p) => lerp(0.62, 0.97, smooth(0.3, 0.97, p.z / 1.022)));
+  g.lash = new SphereGeometry(1.032, 48, 32, 0, TAU, 0, 0.5 * Math.PI).rotateX(Math.PI / 2);
   g.catch = new CircleGeometry(1, 24);
   g.shadow = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   {
@@ -818,7 +891,9 @@ function kit(): Kit {
   [0.08, 0.15, 0.22].forEach((r, i) => {
     g[`signal${i}`] = new TorusGeometry(r, 0.021, 10, 40, Math.PI / 2).rotateZ(Math.PI / 4);
   });
-  g.coin = lathe([[0, 0.02], [0.14, 0.02], [0.152, 0.026], [0.178, 0.03], [0.19, 0.022], [0.192, 0], [0.19, -0.022], [0.178, -0.03], [0.152, -0.026], [0.14, -0.02], [0, -0.02]], 72)
+  // From the bottom up, as every lathed solid here: the other way its faces turn inwards, and the coin is drawn
+  // hollow, the far side's star showing through behind the near one.
+  g.coin = lathe([[0, -0.02], [0.14, -0.02], [0.152, -0.026], [0.178, -0.03], [0.19, -0.022], [0.192, 0], [0.19, 0.022], [0.178, 0.03], [0.152, 0.026], [0.14, 0.02], [0, 0.02]], 72)
     .rotateX(Math.PI / 2)
     .translate(0, 0.19, 0);
   g.coinStar = extrude(star(0.085, 0.036), 0.006, 0.004, 2);
@@ -1104,6 +1179,8 @@ function frame(now: number) {
    materials and lights, so its shaders are in already and it draws at once; the icons likewise. */
 let mascotsWarm = false;
 let iconsWarm = false;
+/** An icon in a cafe's colours has been compiled (Icon): later ones draw at once. */
+let tintWarm = false;
 let warming: Promise<void> | null = null;
 let iconsWarming: Promise<void> | null = null;
 
@@ -1613,6 +1690,8 @@ class Mascot implements MascotView {
         this.last = performance.now();
         this.update(this.last, 0, true);
         this.draw();
+        // The frame loop let it go while it was cold: with nothing else on the page moving, nothing would wake it.
+        kick();
       });
     }
     kick();
@@ -2754,6 +2833,33 @@ const putPlain: Put = (geo, mat, parent) => {
   return m;
 };
 
+/**
+ * A star cut like a gem: each point a ridge rising to a raised middle, front and back, round a thin edge. Its
+ * facets are flat (no shared vertices), so each catches the light on its own, as a polished badge's do.
+ */
+function facetStar(outer = 1, inner = 0.47, apex = 0.36, edge = 0.075, points = 5) {
+  const ring: [number, number][] = [];
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 ? inner : outer;
+    const a = Math.PI / 2 + (i * Math.PI) / points;
+    ring.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  const pos: number[] = [];
+  const tri = (a: number[], b: number[], c: number[]) => pos.push(...a, ...b, ...c);
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, y0] = ring[i];
+    const [x1, y1] = ring[(i + 1) % ring.length];
+    tri([0, 0, apex], [x0, y0, edge], [x1, y1, edge]);
+    tri([0, 0, -apex], [x1, y1, -edge], [x0, y0, -edge]);
+    tri([x0, y0, edge], [x0, y0, -edge], [x1, y1, -edge]);
+    tri([x0, y0, edge], [x1, y1, -edge], [x1, y1, edge]);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 /** An icon's prop, modelled. */
 function iconModel(name: PropIcon, k: Kit) {
   const model = new Group();
@@ -2766,44 +2872,94 @@ function iconModel(name: PropIcon, k: Kit) {
 }
 
 /**
- * An icon's blues in a cafe's own colour (its palette's accent), drawn in it rather than filtered to it, which
- * would darken a light colour to a muddy one. Copies of the kit's materials, so the mascot and every other
- * icon keep theirs: the body a little under the colour, as the studio's light lifts it, the coin's ring a pale
- * tint, the game pad near-black with buttons in tints. Returns the copies, for disposing.
+ * An icon in a cafe's own colour (its palette's accent), made of what such a thing is made of, rather than one
+ * glossy paint: the coin gold metal, brushed, with its star and ring polished; the price tag a satin lacquer
+ * with its % in ink and a gold eyelet round the hole; the rating star a gold one cut like a gem; the pin
+ * lacquered with a warm white dot; the game pad soft-touch graphite with keys in its shades and the colour.
+ * Every gold is the accent as metal. Copies of the kit's materials (the mascot and other icons keep theirs);
+ * returns them, for disposing.
  */
-function tintIcon(model: Object3D, { mat: m }: Kit, tint: string): Material[] {
+function tintIcon(model: Object3D, { mat: m, geo: g, tex: t }: Kit, tint: string, name: PropIcon): Material[] {
   const { h, s, l } = new Color(tint).getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
-  const copy = (from: Material, sat: number, light: number) => {
-    const c = (from as MeshPhysicalMaterial).clone();
-    c.color.setHSL(h, sat, light, SRGBColorSpace);
-    return c;
-  };
-  const swap = new Map<Material, Material>([
-    [m.coin, copy(m.coin, s, l * 0.78)],
-    [m.blue, copy(m.blue, s, l * 0.78)],
-    [m.starTop, copy(m.starTop, s, l * 0.78)],
-    // The coin's ring a deeper shade, so its white star stands out from a light colour.
-    [m.pale, copy(m.pale, s, l * 0.55)],
-    [m.pad, copy(m.pad, 0.12, 0.11)],
-    [m.slot, copy(m.slot, 0.1, 0.3)],
-    [m.btnA, copy(m.btnA, s, 0.78)],
-    [m.btnB, copy(m.btnB, s, 0.88)],
-    [m.btnC, copy(m.btnC, s, l * 0.78)],
-  ]);
+  const own: Material[] = [];
+  const hsl = (c: Color, sat: number, light: number) => c.setHSL(h, clamp(sat, 0, 1), clamp(light, 0, 0.9), SRGBColorSpace);
+  const keep = <M extends Material>(mat: M) => (own.push(mat), mat);
+  /** The accent as metal: brushed (rougher) or polished, a touch lighter or deeper. */
+  const gold = (rough: number, lift = 0) => keep(phys({ metalness: 1, roughness: rough, color: hsl(new Color(), s * 0.9, l * 0.94 + lift) }));
+  const swap = new Map<Material, Material>();
+  if (name === 'coin') {
+    const coin = keep((m.coin as MeshPhysicalMaterial).clone());
+    hsl(coin.color, s * 0.9, l * 0.9);
+    coin.metalness = 1;
+    coin.roughness = 0.36;
+    coin.clearcoat = 0;
+    swap.set(m.coin, coin);
+    swap.set(m.white, gold(0.14, 0.06));
+    swap.set(m.pale, gold(0.18));
+  } else if (name === 'tag' || name === 'pin') {
+    const lacquer = keep((m.blue as MeshPhysicalMaterial).clone());
+    hsl(lacquer.color, s, l * 0.84);
+    lacquer.roughness = 0.42;
+    lacquer.clearcoat = 0.55;
+    lacquer.clearcoatRoughness = 0.24;
+    swap.set(m.blue, lacquer);
+    swap.set(m.white, keep(name === 'tag'
+      ? phys({ color: '#1B1A18', roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.2 })
+      : phys({ color: '#FFFCF5', roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.15 })));
+  } else if (name === 'pad') {
+    const pad = keep((m.pad as MeshPhysicalMaterial).clone());
+    pad.color.set('#26272B');
+    pad.roughness = 0.58;
+    pad.clearcoat = 0.18;
+    pad.clearcoatRoughness = 0.4;
+    pad.bumpMap = t.grain;
+    pad.bumpScale = 0.02;
+    swap.set(m.pad, pad);
+    swap.set(m.padKey, keep(phys({ color: '#3B3D42', roughness: 0.34, clearcoat: 0.5, clearcoatRoughness: 0.2 })));
+    swap.set(m.slot, keep(phys({ color: '#141518', roughness: 0.6 })));
+    const key = (light: number) => keep(phys({ color: hsl(new Color(), s, light), roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 }));
+    swap.set(m.btnA, key(l * 0.9));
+    swap.set(m.btnB, keep(phys({ color: '#D9D4CA', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 })));
+    swap.set(m.btnC, key(l * 0.7));
+  } else if (name === 'star') {
+    swap.set(m.starTop, gold(0.2, 0.02));
+  }
   model.traverse((o) => {
     const mesh = o as Mesh;
-    const to = mesh.isMesh ? swap.get(mesh.material as Material) : undefined;
+    if (!mesh.isMesh) return;
+    const was = mesh.material as Material;
+    const to = swap.get(was);
     if (to) mesh.material = to;
+    // The gem-cut star in place of the puffed one (built once, kept with the kit's shapes).
+    if (name === 'star' && was === m.starTop) {
+      g.facetStar ??= facetStar();
+      mesh.geometry = g.facetStar;
+      mesh.scale.set(1, 1, 1);
+    }
   });
-  return [...swap.values()];
+  if (name === 'tag') {
+    // A gold eyelet round the hole, on both faces.
+    const body = model.getObjectByProperty('material', swap.get(m.blue)) as Mesh | undefined;
+    g.eyelet ??= new TorusGeometry(0.034, 0.0075, 12, 40);
+    const ring = gold(0.16, 0.04);
+    for (const z of [0.021, -0.021]) {
+      const e = new Mesh(g.eyelet, ring);
+      e.position.set(0, 0.305, z);
+      body?.parent?.add(e);
+    }
+  }
+  return own;
 }
 
-/** An icon's studio: the mascot's surroundings, a key light and a rim light, and no shadow. */
-function iconStudio(scene: Scene) {
-  scene.environment = (engine() as Engine).env;
-  const key = new DirectionalLight('#FFFFFF', 1.7);
+/** An icon's studio: the mascot's surroundings, a key light and a rim light, and no shadow; in a cafe's own
+    colours, the neutral one (iconEnv) and white light, so nothing picks up the mascot's blue. */
+function iconStudio(scene: Scene, tinted = false) {
+  const e = engine() as Engine;
+  if (tinted) e.warm ??= iconEnv(e.renderer);
+  scene.environment = tinted ? (e.warm as Texture) : e.env;
+  const key = new DirectionalLight(tinted ? '#FFF8EE' : '#FFFFFF', tinted ? 1.6 : 1.7);
   key.position.set(2.2, 3.4, 4.2);
-  const rim = new DirectionalLight('#DCEBFF', 1.2);
+  const rim = new DirectionalLight(tinted ? '#FFFFFF' : '#DCEBFF', tinted ? 0.9 : 1.2);
   rim.position.set(-3, 2, -3.5);
   scene.add(key, rim);
 }
@@ -2861,10 +3017,10 @@ class Icon implements Drawable, IconView {
   ) {
     this.ctx = cv.getContext('2d') as CanvasRenderingContext2D;
     this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    iconStudio(this.scene);
+    iconStudio(this.scene, !!tint);
     const k = kit();
     const model = iconModel(name, k);
-    if (tint) this.own = tintIcon(model, k, tint);
+    if (tint) this.own = tintIcon(model, k, tint, name);
     // Centred on its middle, so it turns in place.
     const b = new Box3().setFromObject(model);
     model.position.sub(b.getCenter(new Vector3()));
@@ -2890,14 +3046,22 @@ class Icon implements Drawable, IconView {
     this.io.observe(cv);
     this.measure();
     live.add(this);
-    if (iconsWarm) {
+    if (iconsWarm && (!tint || tintWarm)) {
       // Drawn now, before the browser paints.
       this.ready = Promise.resolve();
       this.step(performance.now());
     } else {
-      // Its shaders aren't in yet. Start/wait on the dedicated icon warm-up so it never stalled the welcome hop.
+      // Its shaders aren't in yet. Start/wait on the dedicated icon warm-up so it never stalled the welcome hop;
+      // the first icon in a cafe's colours then compiles those materials too, ahead of its first frame.
       this.cold = true;
-      this.ready = warmIcons().then(pageStill).then(() => {
+      this.ready = warmIcons().then(() => {
+        const e = engine();
+        if (!tint || tintWarm || !e) return;
+        e.renderer.compile(this.scene, this.camera);
+        return shadersReady(e.renderer).then(() => {
+          tintWarm = true;
+        });
+      }).then(pageStill).then(() => {
         if (!live.has(this)) return;
         this.cold = false;
         this.dirty = true;

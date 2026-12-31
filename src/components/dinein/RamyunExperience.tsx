@@ -40,7 +40,7 @@ import RamyunMenu from './RamyunMenu';
 import RamyunPlace, { type GrabbitPlaces } from './RamyunPlace';
 import RamyunDishSheet from './RamyunDishSheet';
 import { RAMYUN_CSS } from './ramyunStyles';
-import { POP_CSS, type CafeFlair } from './popFlair';
+import { POP_CSS, POP_SOFT_CSS, type CafeFlair } from './popFlair';
 import {
   GROUP_ORDER,
   ROW_GROUPS,
@@ -206,13 +206,22 @@ export default function RamyunExperience({
   palette,
   nameLogo,
   flair,
+  soft = false,
+  exploreRow = true,
+  pickTiles,
 }: {
+  /** The studio look's "Explore more" row of sections: off for a cafe whose menu app has its own (AppMenu). */
+  exploreRow?: boolean;
+  /** The top picks as the menu app's tiles (a photo with Add on its corner, then the name and price). */
+  pickTiles?: 'app';
   /** The cafe's own colours on the landing and its places, in place of Grabbit's blue. */
   palette?: CafePalette | null;
   /** The cafe's logo, at the top of the landing in place of its name (which stays as its text alternative). */
   nameLogo?: string | null;
   /** A bolder dress over the same layout (popFlair.ts), on the landing and its places: none keeps the look's own. */
   flair?: CafeFlair;
+  /** The flair without its hard edges, on the landing and its places (POP_SOFT_CSS). */
+  soft?: boolean;
   /**
    * The studio look's "Top picks" row of photos: these dishes, by name (those on this menu with a photo, in
    * this order; its best sellers where too few are). An empty list: its best sellers, else Explore more alone.
@@ -389,8 +398,8 @@ export default function RamyunExperience({
     // With no picks named, only the menu's own best sellers: no row rather than picks made up.
     const picks =
       named.length >= 3 ? named : best.length >= 3 ? best.slice(0, 8) : topPicks.length ? explore.map((s) => s.dish).slice(0, 8) : [];
-    return { explore, picks };
-  }, [topPicks, groups, dishes, shortcuts, coverOf]);
+    return { explore: exploreRow ? explore : [], picks, tiles: pickTiles };
+  }, [topPicks, groups, dishes, shortcuts, coverOf, exploreRow, pickTiles]);
 
   // Once the landing has settled, fetch what its cards open on: the photos the menu starts with, so they
   // are there as it grows in rather than fading in after, and the games.
@@ -602,6 +611,7 @@ export default function RamyunExperience({
           palette={palette}
           nameLogo={nameLogo}
           flair={flair}
+          soft={soft}
         />
       ) : view === 'menu' && renderMenu ? (
         renderMenu({ dishes, groups, status, start, onBack: goHome, onPlace: (p) => enterPlace(p, null, true) })
@@ -637,6 +647,7 @@ export default function RamyunExperience({
           grabbit={grabbit}
           palette={palette}
           flair={flair}
+          soft={soft}
         />
       )}
 
@@ -654,7 +665,7 @@ export default function RamyunExperience({
         />
       )}
 
-      <style>{RAMYUN_CSS + MASCOT_CSS + SHEET_CSS + (flair === 'pop' ? POP_CSS : '')}</style>
+      <style>{RAMYUN_CSS + MASCOT_CSS + SHEET_CSS + (flair === 'pop' ? POP_CSS + (soft ? POP_SOFT_CSS : '') : '')}</style>
     </>
   );
 }

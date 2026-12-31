@@ -23,6 +23,10 @@ const M = '.dm-root[data-flair="pop"]';
 const R = '.rm-menu[data-flair="pop"]';
 const S = '.rm-layer[data-flair="pop"]';
 
+/** The landing and a place in the flair's soft form (POP_SOFT_CSS). */
+const PS = `${P}[data-soft]`;
+const QS = `${Q}[data-soft]`;
+
 // A template literal: never put a backtick in these comments.
 export const POP_CSS = `
 ${P}, ${Q}, ${R}, ${S} {
@@ -78,6 +82,8 @@ ${P} .rm-dr-cat-ph { position: absolute; right: -14px; bottom: -14px; width: 92p
 
 /* Top picks: grey cards, the name plain, the price in the display capitals, a round "+" in the accent. */
 ${P} .rm-dr-picks { grid-auto-columns: 150px; gap: 10px; padding: 2px 16px 8px; }
+/* The menu app's tiles (a cafe with AppMenu) keep their own, bigger width. */
+${P} .rm-dr-picks[data-tiles="app"] { grid-auto-columns: 164px; gap: 12px; }
 ${P} .rm-dr-pick { border-radius: 18px; background: var(--pop-tile); box-shadow: none; }
 ${P} .rm-dr-pick-ph { margin: 7px 7px 0; aspect-ratio: 1 / .86; border-radius: 13px; }
 ${P} .rm-dr-pick-body { gap: 4px; padding: 8px 10px 10px 11px; }
@@ -249,6 +255,7 @@ ${S} .rm-pair-row { border: 0; background: var(--pop-tile); }
   ${P} .rm-dr-cat-name { font-size: 16.5px; }
   ${P} .rm-dr-cat-ph { right: -18px; bottom: -18px; width: 132px; height: 132px; }
   ${P} .rm-dr-picks { grid-auto-columns: calc((100% - 4 * 16px) / 5); gap: 16px; padding: 2px 2px 10px; }
+  ${P} .rm-dr-picks[data-tiles="app"] { grid-auto-columns: calc((100% - 4 * 16px) / 5); gap: 16px; }
   ${P} .rm-dr-pick { border-radius: 22px; }
   ${P} .rm-dr-pick-ph { margin: 9px 9px 0; aspect-ratio: 1; border-radius: 15px; }
   ${P} .rm-dr-pick-body { padding: 11px 14px 14px; }
@@ -291,4 +298,41 @@ ${S} .rm-pair-row { border: 0; background: var(--pop-tile); }
   ${R} :is(.rm-card, .rm-row):hover { background: var(--pop-tile-hover); box-shadow: none; }
 }
 @keyframes pop-wiggle { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-5deg); } 60% { transform: rotate(4deg); } }
+`;
+
+/**
+ * The flair without its hard edges (data-soft on a root): for a cafe with a menu app (menuApp in lib/cafeLanding),
+ * so its landing goes with that app's soft look (AppMenu; the user's ask, 2026-12-31: "remove extra brutalism").
+ * No ink outlines, offset shadows or crooked stickers, and buttons in the text face. The titles keep their
+ * capitals, which the user chose the face for. Comes after POP_CSS. Ramyun House's flair keeps its edges.
+ */
+// A template literal: never put a backtick in these comments.
+export const POP_SOFT_CSS = `
+/* The app's body is tracked out, which small text here would inherit. */
+${PS}, ${QS} { letter-spacing: 0; }
+
+/* The menu button: a plain pill in the accent. */
+${PS} .rm-s-cta { border: 0; box-shadow: 0 12px 24px -16px rgba(0,0,0,.6); transition: transform 220ms var(--pop-spring), box-shadow 200ms ease; }
+${PS} .rm-s-cta:active { transform: scale(.97); box-shadow: 0 6px 14px -12px rgba(0,0,0,.6); }
+${PS} .rm-s-cta-label { font-family: var(--font-ui), sans-serif; font-size: 14.5px; font-weight: 700; letter-spacing: -.01em; text-transform: none; }
+${PS} .rm-s-cta-pill { font-weight: 500; }
+
+/* The carousel's tags and the footer's: straight and flat. */
+${PS} .rm-sc-tag { rotate: none; box-shadow: none; }
+${PS} .rm-s-footer-chips { gap: 7px; }
+${PS} .rm-s-footer-chips > li:nth-child(n) { rotate: none; box-shadow: none; background: rgba(250,247,242,.12); color: #FAF7F2; font-weight: 500; }
+
+/* The games: the picked tab a plain yellow pill, 2048's arrows flat keys that give a little. */
+${QS} .rm-p-games [role="tab"] { font-family: var(--font-ui), sans-serif !important; font-weight: 500 !important; letter-spacing: 0; text-transform: none; }
+${QS} .rm-p-games [role="tab"][aria-selected="true"] { border-color: transparent !important; box-shadow: none; font-weight: 700 !important; }
+${QS} .rm-p-games button[aria-label^="Move "] { box-shadow: none !important; transition: transform 200ms var(--pop-spring); }
+${QS} .rm-p-games button[aria-label^="Move "]:active { transform: scale(.93); box-shadow: none !important; }
+
+@media (min-width: 860px) {
+  ${PS} .rm-s-cta-label { font-size: 16.5px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  ${PS} .rm-s-cta:hover { transform: translateY(-1px); box-shadow: 0 16px 28px -16px rgba(0,0,0,.6); }
+  ${PS} .rm-s-footer-chips > li:hover { animation: none; }
+}
 `;

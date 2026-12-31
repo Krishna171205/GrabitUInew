@@ -6,6 +6,10 @@
  * and stamps) and its offers with a way to bring a friend, the games and rating the visit, and the cafe's
  * Instagram. Under them the round buttons, each only when it can work: a call, sharing the
  * page, and booking a table while the cafe takes bookings.
+ *
+ * Its menu page is District's table menu (DistrictMenu), or, for a cafe with a menu app (menuApp in
+ * lib/cafeLanding), the menu as an app with a tab bar (AppMenu); the landing then leaves out its row of
+ * sections and shows its top picks as the app's bigger tiles.
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { GrabbitCafe, GrabbitMenuItem } from '@gradient365/gradient-commons';
@@ -20,6 +24,7 @@ import { useGoogleReviewUrl } from './DineInParts';
 import type { CafeHours } from './DineInLanding';
 import RamyunExperience from './RamyunExperience';
 import DistrictMenu, { type DistrictCart } from './DistrictMenu';
+import AppMenu, { type AgainItem } from './AppMenu';
 import { dailyHours } from './ramyunKit';
 import type { Card } from './RamyunHome';
 import type { Dish } from './ramyunKit';
@@ -64,6 +69,8 @@ export default function LandingExperience({
   tableCode,
   config,
   cart,
+  customerName = null,
+  topItems = [],
 }: {
   slug: string;
   cafe: GrabbitCafe;
@@ -74,6 +81,10 @@ export default function LandingExperience({
   tableCode: string | null;
   config: LandingCafe;
   cart: DistrictCart;
+  /** The logged-in guest's name, for the menu app's greeting. */
+  customerName?: string | null;
+  /** What the guest has ordered here before, for the menu app's Order again. */
+  topItems?: AgainItem[];
 }) {
   const cafe = given as Cafe;
   const cafePath = useCafePath(slug);
@@ -172,6 +183,10 @@ export default function LandingExperience({
       palette={config.palette}
       nameLogo={config.logoUrl ?? null}
       flair={config.flair}
+      // The menu app's look is soft, so the landing it opens from is too.
+      soft={!!config.menuApp}
+      exploreRow={!config.menuApp}
+      pickTiles={config.menuApp ? 'app' : undefined}
       footerInfo={
         footerPhoto
           ? {
@@ -213,24 +228,46 @@ export default function LandingExperience({
         endpoint: `/api/proxy/grabit/cafes/${encodeURIComponent(slug)}/table-feedback`,
         extra: { table_code: tableCode },
       }}
-      renderMenu={(slot) => (
-        <DistrictMenu
-          slot={slot}
-          slug={slug}
-          cafe={cafe}
-          table={table}
-          tableCode={tableCode}
-          offers={offers}
-          isLoggedIn={isLoggedIn}
-          wifi={wifi}
-          reviewUrl={googleUrl}
-          instagramHandle={instagram}
-          rails={config.rails ?? []}
-          cart={cart}
-          palette={config.palette}
-          flair={config.flair}
-        />
-      )}
+      renderMenu={(slot) =>
+        config.menuApp ? (
+          <AppMenu
+            slot={slot}
+            slug={slug}
+            cafe={cafe}
+            displayName={name}
+            table={table}
+            offers={offers}
+            isLoggedIn={isLoggedIn}
+            customerName={customerName}
+            topItems={topItems}
+            cart={cart}
+            palette={config.palette}
+            app={config.menuApp}
+            banners={config.offerBanners ?? []}
+            picks={config.topPicks}
+            cover={footerPhoto ?? null}
+            coverSigned={!cafe.cover_url && !!config.coverSign}
+            logo={config.logoUrl ?? cafe.logo_url ?? null}
+          />
+        ) : (
+          <DistrictMenu
+            slot={slot}
+            slug={slug}
+            cafe={cafe}
+            table={table}
+            tableCode={tableCode}
+            offers={offers}
+            isLoggedIn={isLoggedIn}
+            wifi={wifi}
+            reviewUrl={googleUrl}
+            instagramHandle={instagram}
+            rails={config.rails ?? []}
+            cart={cart}
+            palette={config.palette}
+            flair={config.flair}
+          />
+        )
+      }
     />
   );
 }

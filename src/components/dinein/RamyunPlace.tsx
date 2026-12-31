@@ -725,6 +725,7 @@ export default function RamyunPlace({
   grabbit,
   palette,
   flair,
+  soft,
 }: {
   place: PagePlace;
   cafeName: string;
@@ -745,6 +746,8 @@ export default function RamyunPlace({
   palette?: CafePalette | null;
   /** The landing's dress (popFlair.ts), as on its landing. */
   flair?: CafeFlair;
+  /** That dress without its hard edges. */
+  soft?: boolean;
 }) {
   const bunny = useRef<MascotHandle>(null);
   const [line, setLine] = useState(
@@ -803,7 +806,7 @@ export default function RamyunPlace({
   };
 
   return (
-    <div className="gb-wide rm-root rm-p" data-place={place} data-palette={palette ? '' : undefined} data-flair={flair} style={paletteVars(palette)}>
+    <div className="gb-wide rm-root rm-p" data-place={place} data-palette={palette ? '' : undefined} data-flair={flair} data-soft={soft ? '' : undefined} style={paletteVars(palette)}>
       <header className="rm-p-bar">
         <button type="button" className="rm-p-back" onClick={onBack} aria-label={`Back to ${cafeName}`}>
           <MS name="arrow_back" size={22} />

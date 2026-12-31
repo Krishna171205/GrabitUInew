@@ -1138,6 +1138,29 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
 .rm-dr-dots { display: flex; justify-content: center; gap: 6px; margin-top: -2px; }
 .rm-dr-dot { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: rgba(18,20,24,.16); cursor: pointer; transition: background-color 200ms ease, transform 200ms var(--rm-ease); }
 .rm-dr-dot[data-on] { background: var(--c-blue-ink, var(--c-blue)); transform: scale(1.15); }
+/* The top picks as the menu app's tiles (tiles 'app', a cafe with AppMenu): bigger, no card, the photo square
+   on light grey with Add in its corner, then the name and price. Add stays in the flow so its overlay reaches
+   over the whole tile; its pill sits in the photo's corner, placed by the tile's width (the photo is square). */
+.rm-dr-picks[data-tiles="app"] { grid-auto-columns: 164px; gap: 12px; }
+.rm-dr-app { position: relative; container-type: inline-size; display: flex; flex-direction: column; min-width: 0; transition: transform 200ms var(--rm-ease); }
+.rm-dr-app:active { transform: scale(.98); }
+.rm-dr-app-ph { margin-bottom: 10px; }
+.rm-dr-app-img { width: 100%; aspect-ratio: 1; border-radius: 20px; background: #F6F5F1; }
+.rm-dr-app-img > img { transition: opacity 420ms ease, transform 500ms var(--rm-ease); }
+.rm-dr-app-mark { position: absolute; left: 9px; top: 9px; z-index: 1; background: #fff; }
+.rm-dr-add { position: static; display: block; width: 100%; height: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.rm-dr-add::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 20px; }
+.rm-dr-add:focus-visible { outline: none; }
+.rm-dr-add:focus-visible::after { outline: 2.5px solid var(--pal-ink, #1B1A18); outline-offset: 3px; }
+.rm-dr-add-pill {
+  position: absolute; z-index: 3; right: 6px; top: 125px; top: calc(100cqw - 39px); display: grid; place-items: center; min-width: 72px; height: 33px; padding: 0 15px;
+  border: 1.5px solid var(--pal-accent, #FFA53C); border-radius: 12px; background: #fff; color: var(--pal-ink, #1B1A18);
+  font-family: var(--font-ui), sans-serif; font-size: 14.5px; font-weight: 500; line-height: 1;
+  transition: transform 220ms cubic-bezier(.34,1.56,.64,1), background-color 160ms ease;
+}
+.rm-dr-app:active .rm-dr-add-pill { transform: scale(.9); background: var(--pal-accent, #FFA53C); color: var(--pal-on, #1B1A18); }
+.rm-dr-app-name { margin: 0; padding: 0 2px; font-family: var(--font-ui), sans-serif; font-size: 14.5px; font-weight: 500; line-height: 1.28; letter-spacing: -.005em; color: var(--pal-ink, #1B1A18); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rm-dr-app-price { margin-top: 4px; padding: 0 2px; font-family: var(--font-ui), sans-serif; font-size: 14.5px; font-weight: 700; color: var(--pal-ink, #1B1A18); }
 @media (min-width: 860px) {
   .rm-dr { gap: 8px; }
   .rm-dr-sec { gap: 12px; }
@@ -1150,6 +1173,8 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
   .rm-dr-pick-name { font-size: 16px; }
   .rm-dr-pick-price { font-size: 15px; }
   .rm-dr-view { padding: 7px 16px; font-size: 13px; }
+  .rm-dr-picks[data-tiles="app"] { grid-auto-columns: calc((100% - 4 * 18px) / 5); gap: 18px; }
+  .rm-dr-app-name, .rm-dr-app-price { font-size: 16px; }
   /* The rows go across the page under the menu card and the sections; the menu card no longer stays put,
      or it would ride over them. */
   .rm-s-grid[data-rows] > .rm-dr { grid-column: 1 / -1; grid-row: 2; }
@@ -1159,6 +1184,8 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
 @media (hover: hover) and (pointer: fine) {
   .rm-dr-cat:hover, .rm-dr-pick:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(0,0,0,.03), 0 14px 26px -16px rgba(18,20,24,.4); }
   .rm-dr-pick:hover .rm-dr-view { filter: brightness(1.08); }
+  .rm-dr-app:hover .rm-dr-app-img > img { transform: scale(1.04); }
+  .rm-dr-app:hover .rm-dr-add-pill { background: var(--pal-accent, #FFA53C); color: var(--pal-on, #1B1A18); }
 }
 
 @media (hover: hover) and (pointer: fine) {

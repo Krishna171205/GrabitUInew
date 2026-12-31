@@ -9,6 +9,9 @@
  * through it, and not at all under reduced motion.
  * In the pop flair (popFlair.ts) Explore more's title carries a round button into the whole menu, and a pick's
  * View is a round "+" (it still opens the dish, whose sheet adds it).
+ * With tiles 'app' (a cafe with a menu app, AppMenu) the picks are that app's tiles, bigger: the photo with Add
+ * on its corner, then the name and price. Add opens the dish's sheet in the menu, where it goes in the cart, and
+ * like View it reaches over the whole tile.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { MS } from '@/components/gb/kit';
@@ -62,12 +65,15 @@ export function StudioDishRows({
   picks,
   onOpen,
   flair,
+  tiles,
 }: {
   explore: MenuSection[];
   picks: Dish[];
   onOpen: (place: Place, el: HTMLElement, from?: PlaceStart) => void;
   /** The cafe's flair: in the pop flair, a round button into the menu by Explore more, and a "+" for View. */
   flair?: CafeFlair;
+  /** 'app': the picks as the menu app's tiles. */
+  tiles?: 'app';
 }) {
   if (explore.length === 0 && picks.length === 0) return null;
   const pop = flair === 'pop';
@@ -104,7 +110,7 @@ export function StudioDishRows({
           </ul>
         </section>
       )}
-      {picks.length > 0 && <TopPicks picks={picks} onOpen={onOpen} plus={pop} />}
+      {picks.length > 0 && <TopPicks picks={picks} onOpen={onOpen} plus={pop} app={tiles === 'app'} />}
     </div>
   );
 }
@@ -113,11 +119,14 @@ function TopPicks({
   picks,
   onOpen,
   plus,
+  app,
 }: {
   picks: Dish[];
   onOpen: (place: Place, el: HTMLElement, from?: PlaceStart) => void;
   /** View as a round "+" (the pop flair). */
   plus: boolean;
+  /** The menu app's tiles: the photo with Add on its corner, then the name and price. */
+  app: boolean;
 }) {
   const track = useRef<HTMLUListElement>(null);
   // Where the row can come to rest: at each card, as far as the row scrolls (the last few share the end).
@@ -216,9 +225,30 @@ function TopPicks({
       onBlur={() => hold(false)}
     >
       <RowTitle id="rm-dr-picks">Top picks</RowTitle>
-      <ul ref={track} className="rm-dr-picks">
+      <ul ref={track} className="rm-dr-picks" data-tiles={app ? 'app' : undefined}>
         {picks.map((d, i) => {
           const kind = kindOf(d);
+          if (app)
+            return (
+              <li key={d.id}>
+                <article className="rm-dr-app" data-opens="">
+                  <div className="rm-dr-app-ph">
+                    <DishPhoto dish={d} variant="card" className="rm-dr-app-img" eager={i < 2} />
+                    {kind && <span className="rm-dr-mark rm-dr-app-mark" data-kind={kind} role="img" aria-label={KIND_LABEL[kind]} />}
+                    <button
+                      type="button"
+                      className="rm-dr-add"
+                      aria-label={`Add ${d.name}`}
+                      onClick={(e) => onOpen('menu', e.currentTarget, { dish: d.id })}
+                    >
+                      <span className="rm-dr-add-pill">Add</span>
+                    </button>
+                  </div>
+                  <h3 className="rm-dr-app-name">{d.name}</h3>
+                  <b className="rm-dr-app-price">{inr(d.price)}</b>
+                </article>
+              </li>
+            );
           return (
             <li key={d.id}>
               <article className="rm-dr-pick" data-opens="">
