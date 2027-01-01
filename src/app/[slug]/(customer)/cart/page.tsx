@@ -12,7 +12,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import * as Sentry from '@sentry/nextjs';
-import { useCart, cartLineKey } from '@/store/cart';
+import { useCart, cartLineKey, type GrabbitCartLine } from '@/store/cart';
 import { pushAddToCart, pushBeginCheckout, pushPlaceOrderClick } from '@/lib/ecommerceEvents';
 import type { GrabbitAvailableSlot, GrabbitMenuCategory, GrabbitMenuItem } from '@gradient365/gradient-commons';
 import { MS } from '@/components/gb/kit';
@@ -34,12 +34,17 @@ import { launchPayment, resumePayment, PENDING_ORDER_KEY, type PaymentSessions }
 import { walletCovers, type CafeWalletConfig, type WalletBalances } from '@/lib/wallet';
 import { CART_APP_CSS, CART_POP_CSS, cartDress } from '@/components/dinein/cartPop';
 import { Snowfall, useNewYear } from '@/components/dinein/NewYear';
+import { choicesOf, type MenuChoices } from '@/lib/menuChoices';
 
 /** The mascot on the menu app's empty cart: fetched only there (it brings three.js with it). */
 const EmptyCartBunny = dynamic(() => import('@/components/dinein/EmptyCartBunny'), {
   ssr: false,
   loading: () => <span className="gb-cart-bun" />,
 });
+
+/** The menu app's add-on sheet, fetched only in that app's cart. */
+const loadAddOnSheet = () => import('@/components/dinein/AddOnSheet').then((m) => m.AddOnSheetOver);
+const AddOnSheet = dynamic(loadAddOnSheet, { ssr: false });
 
 interface SlotsData { slots: GrabbitAvailableSlot[]; label: string | null; }
 
@@ -582,7 +587,7 @@ export default function CartPage() {
   // Retry-from-order does router.replace() onto this page, so the entry behind it
   // is the spent Cashfree checkout. Browser back matches the header back arrow.
   useBackTo(menuPath());
-  const { items: heldItems, updateQty, removeItem, total, addItem: addItemRaw, setLineNote, cafeSlug: cartCafe } = useCart();
+  const { items: heldItems, updateQty, removeItem, total, addItem: addItemRaw, setLineNote, swapLine, cafeSlug: cartCafe } = useCart();
   const addItem: typeof addItemRaw = (item, cafeSlugArg) => {
     addItemRaw(item, cafeSlugArg);
     pushAddToCart(item);
@@ -707,6 +712,24 @@ export default function CartPage() {
   }, []);
   // Complete-your-meal recommendations
   const [recs, setRecs] = useState<GrabbitMenuItem[]>([]);
+  // The menu app's cart opens that app's add-on sheet: on a suggestion with something to choose, and on a line's Customize.
+  const [menu, setMenu] = useState<(MenuChoices & { items: GrabbitMenuItem[] }) | null>(null);
+  const [picking, setPicking] = useState<{ dish: GrabbitMenuItem; line?: GrabbitCartLine } | null>(null);
+  const pickChoices = picking && menu ? choicesOf(menu, picking.dish) : null;
+  // The phone's back button closes that sheet, as it does on the menu, rather than leaving the cart (useBackTo). Heard first
+  // (capture), and the entry it used up is put back.
+  useEffect(() => {
+    if (!picking) return;
+    const here = window.location.pathname;
+    const onPop = (e: PopStateEvent) => {
+      if (window.location.pathname !== here) return;
+      e.stopImmediatePropagation();
+      window.history.pushState(null, '', window.location.href);
+      setPicking(null);
+    };
+    window.addEventListener('popstate', onPop, true);
+    return () => window.removeEventListener('popstate', onPop, true);
+  }, [picking]);
   /** menu_item_id -> minutes the counter needs for one of them, from the menu row. */
   const [prepByItem, setPrepByItem] = useState<Map<number, number>>(new Map());
   /** menu_item_id -> the item's menu category, for the quick notes offered on that line. */
@@ -956,6 +979,10 @@ export default function CartPage() {
         setCategoryByItem(new Map(menu
           .filter(i => i.category != null)
           .map(i => [i.id, i.category as string])));
+        if (appLayout) {
+          setMenu({ items: menu, variations: d.variations, option_groups: d.option_groups, addons: d.addons });
+          void loadAddOnSheet(); // so the first tap opens it at once
+        }
         const inCart = new Set(items.map(i => i.menu_item_id));
         setRecs(menu.filter(i => i.is_available && !inCart.has(i.id)));
       })
@@ -1513,6 +1540,25 @@ export default function CartPage() {
     <div className="gb-cart-root gb-wide-lg" data-flair={dress.flair} data-layout={dress.layout} style={{ ...dress.style, minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: showOutletRow ? 214 : 170 }}>
       {dress.flair && <style>{appLayout ? CART_POP_CSS + CART_APP_CSS : CART_POP_CSS}</style>}
       {newYear && <Snowfall />}
+      {picking && pickChoices && (
+        <AddOnSheet
+          dish={picking.dish}
+          choices={pickChoices}
+          line={picking.line}
+          onClose={() => setPicking(null)}
+          onDone={(picked) => {
+            const { dish, line } = picking;
+            const made = {
+              menu_item_id: dish.id, name: dish.name, price: picked.variation?.price ?? dish.price, quantity: picked.quantity,
+              image_url: dish.image_url, is_veg: dish.is_veg, category: dish.category,
+              variation: picked.variation && { id: picked.variation.id, name: picked.variation.name }, options: picked.options, addons: picked.addons,
+            };
+            if (line) swapLine(cartLineKey(line), { ...made, notes: line.notes });
+            else addItem(made, slug);
+            setPicking(null);
+          }}
+        />
+      )}
       {showOfferPicker && (
         <OfferPicker
           rows={offerRows}
@@ -1639,6 +1685,25 @@ export default function CartPage() {
           const isFreeGift = chosenOffer?.offer.offer_type === 'FREE_ITEM'
             && item.menu_item_id === chosenOffer.offer.free_item_menu_item_id;
           const lineTotal = (item.price + addonsSum) * item.quantity;
+          // The menu app's cart gives the price of one with all that was chosen on it, and only for more than one.
+          const each = appLayout ? item.price + addonsSum : item.price;
+          const dish = menu?.items.find(i => i.id === item.menu_item_id);
+          const canPick = appLayout && !isFreeGift && !!dish && !!choicesOf(menu!, dish);
+          const extras = [...(appLayout ? [item.variation] : []), ...(item.options ?? []), ...(item.addons ?? [])].flatMap(e => e?.name ?? []);
+          const extrasRow = extras.length > 0 && (
+            <div className="gb-cart-line-extras" style={{ fontSize: 11, color: 'var(--gb-muted-2)', marginTop: 3 }}>
+              {appLayout ? '' : '+ '}{extras.join(', ')}
+            </div>
+          );
+          // Per-dish instruction. The free item is the offer's, not hers to change.
+          const noteRow = !isFreeGift && (
+            <LineNote
+              note={item.notes}
+              dish={item.name}
+              category={categoryByItem.get(item.menu_item_id) ?? item.category}
+              onChange={(note) => setLineNote(lineKey, note)}
+            />
+          );
           return (
             <div key={lineKey} className="gb-cart-line" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 0', borderBottom: '1px solid var(--gb-line)' }}>
               <div className="gb-cart-thumb" data-logo={logoTile(item.image_url)}>
@@ -1646,37 +1711,32 @@ export default function CartPage() {
                 {appLayout && <Veg veg={item.is_veg} />}
               </div>
               {!appLayout && <Veg veg={item.is_veg} />}
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="gb-cart-line-t" style={{ flex: 1, minWidth: 0 }}>
                 <div className="gb-cart-line-name" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--gb-text)' }}>
-                  {item.name}{item.variation ? ` · ${item.variation.name}` : ''}
+                  {item.name}{item.variation && !appLayout ? ` · ${item.variation.name}` : ''}
                 </div>
-                <div className="gb-cart-line-price" data-same={!isFreeGift && lineTotal === item.price ? '' : undefined} style={{ fontSize: 11.5, color: 'var(--gb-muted-2)', fontWeight: 600, marginTop: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
+                {appLayout && extrasRow}
+                <div className="gb-cart-line-price" data-same={!isFreeGift && lineTotal === each ? '' : undefined} style={{ fontSize: 11.5, color: 'var(--gb-muted-2)', fontWeight: 600, marginTop: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
                   {isFreeGift ? (
                     <>
                       <span style={{ textDecoration: 'line-through' }}>{inr(item.price)}</span>
                       <span style={{ color: 'var(--gb-primary)', fontWeight: 800 }}>FREE</span>
                     </>
                   ) : (
-                    inr(item.price)
+                    appLayout ? `${inr(each)} each` : inr(item.price)
                   )}
                 </div>
-                {(() => {
-                  const extras = [...(item.options ?? []), ...(item.addons ?? [])].map(e => e.name);
-                  return extras.length > 0 ? (
-                    <div style={{ fontSize: 11, color: 'var(--gb-muted-2)', marginTop: 3 }}>
-                      + {extras.join(', ')}
-                    </div>
-                  ) : null;
-                })()}
-                {/* Per-dish instruction. The free item is the offer's, not hers to change. */}
-                {!isFreeGift && (
-                  <LineNote
-                    note={item.notes}
-                    dish={item.name}
-                    category={categoryByItem.get(item.menu_item_id) ?? item.category}
-                    onChange={(note) => setLineNote(lineKey, note)}
-                  />
-                )}
+                {!appLayout && extrasRow}
+                {appLayout ? (
+                  <div className="gb-cart-line-acts">
+                    {canPick && (
+                      <button type="button" className="gb-cart-line-pick" onClick={() => setPicking({ dish, line: item })} aria-label={`Customize ${item.name}`}>
+                        Customize<MS name="expand_more" size={18} />
+                      </button>
+                    )}
+                    {noteRow}
+                  </div>
+                ) : noteRow}
               </div>
               {isFreeGift ? (
                 <button
@@ -2021,7 +2081,7 @@ export default function CartPage() {
                     </div>
                   )}
                   <button
-                    onClick={() => addItem({ menu_item_id: r.id, name: r.name, price: r.price, quantity: 1, image_url: r.image_url, is_veg: r.is_veg }, slug)}
+                    onClick={() => (appLayout && menu && choicesOf(menu, r) ? setPicking({ dish: r }) : addItem({ menu_item_id: r.id, name: r.name, price: r.price, quantity: 1, image_url: r.image_url, is_veg: r.is_veg }, slug))}
                     aria-label={`Add ${r.name}`}
                     className="gb-rec-add"
                     style={{ position: 'absolute', right: 6, bottom: 6, width: 26, height: 26, borderRadius: '50%', border: 'none', background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', display: 'grid', placeItems: 'center', cursor: 'pointer', boxShadow: '0 3px 10px rgba(255,177,0,.45)' }}

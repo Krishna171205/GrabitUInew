@@ -56,6 +56,10 @@ export type DistrictCart = {
   onAdd: (item: Item) => void;
   /** Adds a dish with the choices made on its sheet. False when it could not go in (the cafe is closed). */
   onAddWith: (item: Item, selection: CustomizeSelection) => boolean;
+  /** How many of a dish are in the cart, whatever was chosen on each. */
+  allOf: (id: number) => number;
+  /** Takes out one of a dish that has choices, the newest in the cart first, and gives what was chosen on it ("Large, Oat Milk"). */
+  takeOne: (id: number) => string;
   variationsFor: (item: Item) => GrabbitMenuVariation[];
   groupsFor: (item: Item) => GrabbitMenuOptionGroup[];
   addonsFor: (item: Item) => GrabbitMenuAddon[];

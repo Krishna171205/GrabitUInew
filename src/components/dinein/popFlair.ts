@@ -116,6 +116,8 @@ ${P} .rm-s-rows-pair .rm-s-row .rm-s-ic { width: 36px; height: 36px; border-radi
 ${P} .rm-s-rows-pair .rm-s-name { font-size: 13.5px; }
 ${P} .rm-s-rows-pair .rm-s-sub { font-size: 11.5px; }
 ${P} .rm-s-rows-pair .rm-s-sq { width: 30px; height: 30px; border-radius: 50%; }
+/* Two to a row on a small phone: the name needs the arrow's room. */
+@media (max-width: 374px) { ${P} .rm-s-rows-pair .rm-s-sq { display: none; } }
 ${P} .rm-s-txt .rm-b-star { color: #DCD8CE; }
 ${P} .rm-s-txt .rm-b-star[data-on] { color: var(--pop-accent); }
 ${P} .rm-b-card[data-hint] :is(.rm-s-go, .rm-s-sq) { background: var(--pop-accent); color: var(--pop-on); }

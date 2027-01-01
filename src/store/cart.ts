@@ -32,6 +32,8 @@ interface CartState {
   removeItem: (lineKey: string) => void;
   updateQty: (lineKey: string, quantity: number) => void;
   setLineNote: (lineKey: string, notes: string) => void;
+  /** Changes what a line is made of, in its place. Made the same as another line, it takes that one in. */
+  swapLine: (lineKey: string, next: GrabbitCartLine) => void;
   clearCart: () => void;
   total: () => number;
 }
@@ -77,6 +79,19 @@ export const useCart = create<CartState>()(
             cartLineKey(i) === lineKey ? { ...i, notes: notes.trim() || undefined } : i
           )
         })),
+      swapLine: (lineKey, next) =>
+        set(state => {
+          if (!state.items.some(i => cartLineKey(i) === lineKey)) return state;
+          const key = cartLineKey(next);
+          const twin = key === lineKey ? undefined : state.items.find(i => cartLineKey(i) === key);
+          return {
+            items: state.items.flatMap(i => {
+              if (i === twin) return [];
+              if (cartLineKey(i) !== lineKey) return [i];
+              return [twin ? { ...next, quantity: next.quantity + twin.quantity, notes: next.notes ?? twin.notes } : next];
+            })
+          };
+        }),
       clearCart: () => set({ items: [], cafeSlug: null }),
       total: () =>
         get().items.reduce((sum, i) => {

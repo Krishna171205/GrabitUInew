@@ -1,3 +1,5 @@
+import { APP_SHEET_CSS } from './appSheetStyles';
+
 /**
  * The menu as an app (AppMenu), after the ordering app of a coffee chain the user sent (2026-12-31), in the cafe's
  * own colours: its accent where that app has lime, its near-black where it has bottle green, a white page and
@@ -30,37 +32,17 @@ export const APP_MENU_CSS = `
 @property --am-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 @property --am-p { syntax: '<number>'; inherits: false; initial-value: 0; }
 
+${APP_SHEET_CSS}
 .am-root {
-  --am-accent: var(--pal-accent, #FFA53C);
-  --am-ink: var(--pal-ink, #1B1A18);
-  --am-on: var(--pal-on, #1B1A18);
-  --am-night: #161513;
-  --am-tile: #F6F5F1;
-  --am-line: #ECEAE4;
-  --am-muted: #6B6A66;
-  --am-side: color-mix(in srgb, var(--am-accent) 72%, #E03A00);
-  --am-side-2: color-mix(in srgb, var(--am-accent) 50%, #E03A00);
-  --am-text: var(--font-ui), system-ui, -apple-system, sans-serif;
-  --am-art: var(--font-anton), Impact, 'Arial Narrow', sans-serif;
-  --am-line-ink: 1.5px solid var(--am-ink);
-  --am-lift: 3px 3px 0 var(--am-ink);
-  --am-ease: cubic-bezier(.2,.9,.2,1);
-  --am-spring: cubic-bezier(.34,1.56,.64,1);
   position: relative; max-width: 480px; margin: 0 auto; min-height: 100dvh;
   padding-bottom: calc(104px + env(safe-area-inset-bottom));
-  overflow-x: clip; background: #fff; color: var(--am-ink); font-family: var(--am-text); letter-spacing: 0;
-  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  overflow-x: clip; background: #fff;
 }
-:where(.am-root) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
-:where(.am-root) a { color: inherit; text-decoration: none; }
-:where(.am-root) h1, :where(.am-root) h2, :where(.am-root) h3, :where(.am-root) p { margin: 0; }
-.am-root :focus-visible { outline: 2.5px solid var(--am-ink); outline-offset: 2px; }
 .am-hero :focus-visible { outline-color: var(--am-accent); }
 /* Headings: the landing's condensed capitals. */
 :is(.am-bar h1, .am-sec-head h2, .am-feature-head h2, .am-h2, .am-sheet-title, .am-dish-name, .am-group-bar h2, .am-rcard-title, .am-rcard-big, .am-acard-h b) {
   font-family: var(--am-art); font-weight: 400; font-synthesis: none; letter-spacing: .015em; text-transform: uppercase;
 }
-.am-rs { font-family: var(--am-text); font-size: .86em; font-weight: 900; }
 .am-ms { display: inline-flex; line-height: 1; }
 .am-ms .gb-ms { line-height: 1; }
 
@@ -70,9 +52,6 @@ export const APP_MENU_CSS = `
 .am-view[data-dir="none"] { animation-name: am-fade; animation-duration: .3s; }
 @keyframes am-in-fwd { from { opacity: 0; transform: translate3d(34px, 0, 0); } }
 @keyframes am-in-back { from { opacity: 0; transform: translate3d(-34px, 0, 0); } }
-@keyframes am-fade { from { opacity: 0; } }
-@keyframes am-rise { from { opacity: 0; transform: translateY(16px); } }
-@keyframes am-pop-in { from { opacity: 0; transform: scale(.6); } }
 @keyframes am-spin { to { transform: rotate(1turn); } }
 
 /* A screen's bar: back, the title in the middle, what sits on its right. */
@@ -268,7 +247,9 @@ export const APP_MENU_CSS = `
   .am-picks { grid-template-rows: repeat(3, auto); }
   .am-tile { display: grid; grid-template-rows: subgrid; grid-row: span 3; }
 }
-.am-tile-ph { position: relative; aspect-ratio: 1; margin-bottom: 9px; border-radius: 18px; background: var(--am-tile); }
+/* Its own width and no stretching: left to itself, Safari makes it as tall as its row and then as wide as it's tall, over the
+   gap and onto the next tile. */
+.am-tile-ph { position: relative; align-self: start; width: 100%; aspect-ratio: 1; margin-bottom: 9px; border-radius: 18px; background: var(--am-tile); }
 .am-tile-open { display: block; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; }
 .am-tile-open .rm-ph { width: 100%; height: 100%; border-radius: inherit; background: var(--am-tile); }
 /* Drawn a touch larger than its frame: some of the menu's photos carry a hairline border of their own. */
@@ -561,7 +542,7 @@ export const APP_MENU_CSS = `
   background: var(--am-night); color: #fff; font-size: 14px; font-weight: 500; box-shadow: 0 14px 30px -16px rgba(0,0,0,.5);
   animation: am-toast 2.6s var(--am-ease) both;
 }
-.am-toast span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-toast span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
 .am-toast a { flex: none; color: var(--am-accent); font-weight: 700; }
 @keyframes am-toast { 0% { opacity: 0; transform: translateY(16px) scale(.96); } 10%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(8px); } }
 
@@ -572,90 +553,28 @@ export const APP_MENU_CSS = `
 }
 
 /* ---------- sheets ---------- */
-.am-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.34); animation: am-fade .25s ease backwards; }
-.am-sheet {
-  position: fixed; z-index: 61; left: 0; right: 0; bottom: 0; max-width: 480px; max-height: 92dvh; margin: 0 auto;
-  display: flex; flex-direction: column; overflow: hidden; outline: none; background: #fff; border-radius: 26px 26px 0 0;
-  animation: am-up .42s var(--am-ease) backwards; transition: transform .3s var(--am-ease);
-}
 .am-sheet[data-full] { top: 0; max-height: none; border-radius: 0; animation-name: am-fade-up; animation-duration: .32s; }
-@keyframes am-up { from { transform: translateY(100%); } }
 @keyframes am-fade-up { from { opacity: 0; transform: translateY(26px); } }
-.am-grab { position: absolute; z-index: 3; left: 50%; top: 8px; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: rgba(0,0,0,.2); }
-.am-x { position: absolute; z-index: 3; right: 12px; top: 12px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.94); box-shadow: 0 2px 10px -2px rgba(0,0,0,.25); }
-.am-sheet[data-full] .am-x { top: calc(17px + env(safe-area-inset-top)); background: var(--am-tile); box-shadow: none; }
-.am-sheet-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px calc(20px + env(safe-area-inset-bottom)); }
+.am-sheet[data-full] .am-x { top: calc(21px + env(safe-area-inset-top)); box-shadow: none; }
 .am-sheet-title { margin: 22px 50px 12px 0; font-size: 25px; line-height: 1.05; }
 .am-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 12px; text-align: center; font-size: 14.5px; line-height: 1.5; color: var(--am-muted); }
 .am-empty p { max-width: 300px; }
 .am-empty-card { gap: 10px; padding: 28px 18px; border: var(--am-line-ink); border-radius: 20px; box-shadow: var(--am-lift); background: var(--am-tile); color: var(--am-ink); }
 .am-empty-bun { display: block; width: 104px; height: 113px; margin: -6px 0 2px; }
-.am-cta { flex: 1; height: 50px; border-radius: 14px; background: var(--am-accent); color: var(--am-on); font-size: 16px; font-weight: 700; letter-spacing: -.005em; transition: transform .18s var(--am-spring); }
-.am-cta:active { transform: scale(.97); }
 .am-cta-inline { flex: none; margin-top: 14px; padding: 0 28px; }
 
 /*
  * A dish's sheet. With nothing to choose on it (.am-dish): its photo, its name and price, how many, and Add Item.
  */
-.am-dish .am-sheet-scroll { padding: 0 0 20px; }
 .am-dish-ph { width: 100%; aspect-ratio: 4 / 3; max-height: 40dvh; overflow: hidden; background: var(--am-tile); }
 /* Drawn a touch larger than its frame, as in the tiles. */
 .am-dish-ph .rm-ph { width: 100%; height: 100%; transform: scale(1.03); background-size: cover; background-position: center; }
-.am-dish-body { padding: 18px 16px 0; animation: am-rise .45s var(--am-ease) .08s backwards; }
 .am-dish-h { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 14px; }
 .am-dish-name { display: flex; align-items: flex-start; gap: 9px; font-size: 26px; line-height: 1.1; }
 .am-dish-name .am-mark { margin-top: 7px; }
 .am-dish-price { padding-bottom: 2px; font-size: 17px; font-weight: 700; }
 .am-dish-desc { grid-column: 1 / -1; margin-top: 6px; font-size: 14px; line-height: 1.5; color: var(--am-muted); }
-.am-dish-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: #fff; }
-.am-dish-foot .am-cta { flex: none; min-width: 52%; padding: 0 20px; border-radius: 6px; }
-.am-cta i { margin: 0 1px; font-style: normal; font-weight: 500; }
 
-/*
- * With something to choose it's the add-on sheet (.am-pick), the coffee chain's own to the measure, in this cafe's colours and
- * type: the user sent its screenshots twice ("match exactly like this", 2027-01-01), and every size here was read off them at
- * 360px wide. A bold X in the accent sits in the middle of its top, with what's under it scrolling away behind it; the name over
- * a heavy rule; the sizes two abreast, the one picked in black; each group's name in capitals with how many it takes at its
- * right; a white card for each choice, with a tick box; Add Item on its own in the corner. Nothing else is on it.
- */
-/* Satoshi runs a shade lighter than the chain's face, so the sheet's type carries a hairline stroke and a deeper black. */
-.am-pick { --am-ink: #0B0B0B; max-height: 71.6dvh; border-radius: 28px 28px 0 0; color: var(--am-ink); }
-.am-pick .am-grab { display: none; }
-.am-pick .am-x { right: auto; left: 50%; top: 14px; width: 28px; height: 28px; margin-left: -14px; background: var(--am-accent); color: var(--am-on); box-shadow: 0 2px 5px rgba(0,0,0,.2); }
-/* Easier to hit than it looks. */
-.am-pick .am-x::after { content: ''; position: absolute; inset: -9px; }
-.am-pick .am-sheet-scroll { margin-top: 55px; padding: 0 18px 20px; }
-.am-pick .am-dish-body { padding: 0; }
-.am-pick-name { padding: 6px 0 11px; border-bottom: 2px solid var(--am-ink); font-size: 17px; font-weight: 900; line-height: 1.25; letter-spacing: 0; -webkit-text-stroke: .3px; }
-.am-grp { margin-top: 18px; }
-.am-pick-name + .am-grp { margin-top: 16px; }
-.am-grp:has(> .am-sizes) + .am-grp { margin-top: 23px; }
-.am-grp[data-want] { animation: am-nudge .4s; }
-@keyframes am-nudge { 0%, 100% { transform: none; } 30% { transform: translateX(-5px); } 60% { transform: translateX(5px); } }
-.am-grp-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 9px; font-size: 13px; font-weight: 900; line-height: 1.1; letter-spacing: .02em; text-transform: uppercase; -webkit-text-stroke: .25px; }
-.am-grp-h small { flex: none; font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #767676; -webkit-text-stroke: 0; }
-.am-grp[data-want] .am-grp-h small { font-weight: 500; color: #B3261E; }
-.am-opt, .am-size { border: 1px solid #E8E8E6; border-radius: 13px; background: #fff; text-align: left; transition: border-color .18s, background-color .18s, color .18s; }
-.am-opt { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 44px; padding: 7px 13.5px; font-size: 14px; font-weight: 700; line-height: 1.25; -webkit-text-stroke: .15px; }
-.am-opt + .am-opt { margin-top: 7.2px; }
-.am-opt-t { flex: 1; min-width: 0; }
-.am-opt b { flex: none; font-size: 13.5px; font-weight: 700; letter-spacing: -.01em; -webkit-text-stroke: .3px; }
-.am-opt:active { background: var(--am-tile); }
-.am-opt[aria-checked="true"] { border-color: var(--am-ink); }
-.am-grp[data-want] .am-opt { border-color: #D98C86; }
-.am-box { flex: none; display: grid; place-items: center; width: 18.5px; height: 18.5px; border-radius: 5.5px; border: 1.5px solid #CBCBCB; background: #fff; transition: background-color .2s, border-color .2s; }
-.am-opt[aria-checked="true"] .am-box { border-color: var(--am-accent); background: var(--am-accent); color: var(--am-on); }
-.am-box svg { animation: am-pop-in .25s var(--am-spring) backwards; }
-.am-sizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; margin-top: 10px; }
-.am-size { display: flex; align-items: center; gap: 7.5px; min-height: 54px; padding: 6px 10px; font-size: 12px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
-.am-size > span { display: flex; flex-direction: column; min-width: 0; }
-.am-size b { font-size: 10.8px; font-weight: 900; line-height: 1.5; letter-spacing: .005em; }
-.am-size-cup { flex: none; width: 18px; color: var(--am-accent); }
-.am-size[aria-checked="true"] { border-color: var(--am-ink); background: var(--am-ink); color: #fff; }
-.am-pick .am-dish-foot { justify-content: flex-end; padding: 4.5px 9px calc(4.5px + env(safe-area-inset-bottom)); }
-.am-dish .am-rs { font-size: 1em; font-weight: 500; -webkit-text-stroke: 0; }
-.am-pick .am-cta i { margin: 0 -1px; }
-.am-pick .am-dish-foot .am-cta { min-width: 144px; height: 46px; padding: 0 18px; font-size: 15px; letter-spacing: -.01em; -webkit-text-stroke: .25px; }
 .am-step-big { height: 50px; min-width: 116px; border-radius: 14px; background: var(--am-tile); color: var(--am-ink); box-shadow: none; animation: none; }
 .am-step-big button { width: 40px; }
 .am-step-big button:disabled { opacity: .3; cursor: default; }
@@ -666,6 +585,7 @@ export const APP_MENU_CSS = `
 .am-search-live { background: var(--am-tile); box-shadow: none; color: var(--am-ink); }
 .am-search-live:focus-within { box-shadow: 0 0 0 1.5px var(--am-accent); }
 .am-search-live input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 500; color: var(--am-ink); }
+.am-root .am-search-live input:focus-visible { outline: none; } /* the field has its own */
 .am-search-live input::placeholder { color: #6B6A66; font-weight: 400; }
 .am-search-h { margin: 18px 0 10px; font-size: 15px; font-weight: 700; letter-spacing: -.005em; color: var(--am-ink); }
 .am-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -674,11 +594,21 @@ export const APP_MENU_CSS = `
 .am-chip-ph { padding-left: 4px; }
 .am-chip-img { flex: none; width: 28px; height: 28px; border-radius: 50%; }
 
+/* The smallest phones (320 to 359px wide): a little less of everything, so nothing touches or is cut off. */
+@media (max-width: 359px) {
+  .am-hello { gap: 4px; padding-right: 12px; }
+  .am-hello-back { width: 30px; }
+  .am-avatar { width: 40px; height: 40px; }
+  .am-hello-t h1 { font-size: 16px; }
+  .am-hello-t p { font-size: 11px; }
+  .am-hello-pill { padding: 0 10px; font-size: 12px; }
+  .am-circle-label { max-width: calc(100% + 8px); font-size: 10px; letter-spacing: -.01em; }
+  .am-row { gap: 10px; }
+  .am-row-open { width: 76px; height: 76px; }
+  .am-add-row { min-width: 60px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .am-root *, .am-root *::before, .am-root *::after {
-    animation-duration: .001ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
-    transition-duration: .001ms !important; scroll-behavior: auto !important;
-  }
   .am-root .am-toast { animation: none !important; }
   .am-reveal .am-tile { opacity: 1; transform: none; }
 }

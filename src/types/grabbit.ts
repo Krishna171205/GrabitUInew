@@ -85,7 +85,8 @@ export interface GrabbitMenuOptionGroup {
   max_select: number;
   sort_order: number;
   // is_veg: the option's own mark (Herb Chicken vs Paneer); null/absent = unknown, falls back to the item's.
-  options: { id: number; name: string; price_delta: number; is_veg?: boolean | null }[];
+  // is_available: false = out of stock for now; absent = available. The API doesn't send it yet, only sample menus do.
+  options: { id: number; name: string; price_delta: number; is_veg?: boolean | null; is_available?: boolean }[];
 }
 
 export interface GrabbitSlotConfig {

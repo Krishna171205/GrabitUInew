@@ -830,6 +830,13 @@ export default function MenuClient({ slug, cafeList, cafe, items: initialItems, 
         }, slug);
         return true;
       },
+      allOf: (id: number) => cartItems.reduce((n, i) => (i.menu_item_id === id ? n + i.quantity : n), 0),
+      takeOne: (id: number) => {
+        const line = cartItems.filter((i) => i.menu_item_id === id).at(-1);
+        if (!line) return '';
+        updateQty(cartLineKey(line), line.quantity - 1);
+        return [line.variation, ...(line.options ?? []), ...(line.addons ?? [])].flatMap((c) => c?.name ?? []).join(', ');
+      },
       variationsFor,
       groupsFor,
       addonsFor,

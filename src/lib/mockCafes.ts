@@ -7,6 +7,7 @@ import type { RealCafe } from '@/components/gb/cards';
 import type { GrabbitOffer } from '@/components/gb/offers';
 import type { BookingInfo } from '@/lib/booking';
 import type { LoyaltyBalance, StampStatus } from '@/lib/loyalty';
+import { withAddOns } from '@/lib/menuAddOns';
 import type {
   GrabbitAvailableSlot,
   GrabbitCafe,
@@ -281,11 +282,19 @@ export const MOCK_BRAND_SHOWCASES: MockBrandShowcase[] = [
   },
 ];
 
+/**
+ * Outlets whose dishes get their sizes and add-ons by what they are (menuAddOns), to be tried out here. They're SAMPLES, so
+ * unlike the rest of this file they never stand in for an API that is set but not answering: it prices an order from the
+ * cafe's real menu, and would know none of them.
+ */
+const MOCK_ADD_ONS = new Set(['the-hims-cafe-knowledge-park']);
+
 export function getMockCafeMenu(slug: string): MockCafeMenuPayload | null {
   const cafeMeta = MOCK_CAFES.find((c) => c.slug === slug);
   const bundle = DATA.catalogs[slug];
   if (!cafeMeta || !bundle) return null;
   const extra = bundle.cafeExtra;
+  const choices = MOCK_ADD_ONS.has(slug) && !process.env.NEXT_PUBLIC_API_URL ? withAddOns(bundle.items, bundle) : bundle;
   return {
     cafe: {
       id: cafeMeta.id,
@@ -317,8 +326,8 @@ export function getMockCafeMenu(slug: string): MockCafeMenuPayload | null {
     },
     items: bundle.items,
     addons: bundle.addons,
-    variations: bundle.variations,
-    option_groups: bundle.option_groups,
+    variations: choices.variations,
+    option_groups: choices.option_groups,
   };
 }
 

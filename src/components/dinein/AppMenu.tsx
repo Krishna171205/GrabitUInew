@@ -34,13 +34,12 @@ import {
   useState,
   type ComponentProps,
   type CSSProperties,
-  type PointerEvent as RPointerEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
 import Link from 'next/link';
 import { getImageProps } from 'next/image';
-import type { GrabbitMenuItem, GrabbitMenuOptionGroup } from '@gradient365/gradient-commons';
+import type { GrabbitMenuItem } from '@gradient365/gradient-commons';
 import { inr } from '@/components/gb/format';
 import { MS } from '@/components/gb/kit';
 import { CafeSoldBy } from '@/components/gb/CafeSoldBy';
@@ -48,7 +47,8 @@ import { offerHeadline, offerTerms, type GrabbitOffer } from '@/components/gb/of
 import { stampProgressLine, type LoyaltyBalance, type StampStatus, type StampTier } from '@/lib/loyalty';
 import type { MenuApp, MenuCircle } from '@/lib/cafeLanding';
 import { useCafePath } from '@/lib/skinContext';
-import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
+import type { CustomizeSelection } from '@/components/gb/CustomizeSheet';
+import { AddOnSheet, SheetFrame, withRupee } from './AddOnSheet';
 import type { DistrictCart } from './DistrictMenu';
 import GrabbitMascot from './GrabbitMascot';
 import { MascotKindContext } from './mascotKind';
@@ -103,7 +103,6 @@ const I = {
   right: (s = 20) => svg('M9 5l7 7-7 7', s, 2),
   down: (s = 16) => svg('M6 9l6 6 6-6', s, 2.2),
   search: (s = 24) => svg('M10.5 3.5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-5-5', s, 2),
-  close: (s = 22) => svg('M6 6l12 12M18 6L6 18', s, 2.2),
   minus: (s = 16) => svg('M5 12h14', s, 2.6),
   plus: (s = 16) => svg('M12 5v14M5 12h14', s, 2.6),
   pin: (s = 18) => svg('M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', s, 0, 'currentColor'),
@@ -112,7 +111,6 @@ const I = {
   card: (s = 26) => svg('M3 6.5h18v11H3zM3 10h18M6.5 14.5h4', s, 1.7),
   cart: (s = 26) => svg('M3 4h2.2l2.3 10.4h10.3L20 7H6.4M9.5 19.5a1 1 0 1 0 0-.01M17 19.5a1 1 0 1 0 0-.01', s, 1.7),
   edit: (s = 20) => svg('M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', s, 1.8),
-  check: (s = 14) => svg('M5 12.5l4.5 4.5L19 7.5', s, 3),
   spark: (s = 16) => svg('M12 2.5c.7 4.6 2.5 6.6 7 7.5-4.5.9-6.3 2.9-7 7.5-.7-4.6-2.5-6.6-7-7.5 4.5-.9 6.3-2.9 7-7.5z', s, 0, 'currentColor'),
   info: (s = 18) => svg('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 7.6v.01', s, 1.8),
 };
@@ -143,8 +141,6 @@ function AllVeg() {
   ) : null;
 }
 
-/** Words with their rupee sign set apart (.am-rs): the display face has none, and the text face's stand-in runs heavy. */
-const withRupee = (text: string): ReactNode => text.split(/(₹)/).map((part, i) => (part === '₹' ? <span key={i} className="am-rs">₹</span> : part));
 
 const desc = (i: Item) => i.description?.trim() ?? '';
 /** "Knowledge Park", from an outlet named "The Hims Cafe - Knowledge Park", where it has no area of its own. */
@@ -360,11 +356,12 @@ function AddControl({
   look: 'tile' | 'row';
   choices: boolean;
 }) {
-  const qty = cart.qtyOf(dish.id);
+  // With choices, each can be made differently: they all count here, and one more opens the sheet again.
+  const qty = choices ? cart.allOf(dish.id) : cart.qtyOf(dish.id);
   if (qty > 0) {
     return (
       <span className={`am-step am-step-${look}`} role="group" aria-label={`${dish.name} in your order`}>
-        <button type="button" onClick={() => cart.onQty(dish.id, qty - 1)} aria-label={`Remove one ${dish.name}`}>
+        <button type="button" onClick={() => (choices ? cart.takeOne(dish.id) : cart.onQty(dish.id, qty - 1))} aria-label={`Remove one ${dish.name}`}>
           {I.minus(15)}
         </button>
         <b key={qty} aria-live="polite">
@@ -537,36 +534,7 @@ function Circle({ c, i, onOpen }: { c: MenuCircle; i: number; onOpen: (c: MenuCi
 
 /* ---------- the dish's sheet ---------- */
 
-/** A takeaway cup on a drink's sizes, each a little taller than the one before (`k`: 0 the smallest, 1 the biggest). */
-const CupMark = ({ k }: { k: number }) => (
-  <svg className="am-size-cup" viewBox="0 0 18 26" fill="currentColor" fillRule="evenodd" style={{ height: 19.5 + 6 * k }} aria-hidden="true">
-    <path d="M4 0h10l2 5h2v3h-1.4L14.9 26H3.1L1.4 8H0V5h2zM5.2 1.8 4 5h10l-1.2-3.2zM3.4 8l.4 4.2h10.4l.4-4.2zM4.5 19.8l.4 4h8.2l.4-4z" />
-  </svg>
-);
-
-/** The close mark of the add-on sheet: a bold capital X. */
-const BoldX = () => (
-  <svg width="10" height="11" viewBox="0 0 10 11" fill="currentColor" aria-hidden="true">
-    <path d="M0 0h3.3L5 3.2 6.7 0H10L6.8 5.4 10 11H6.7L5 7.6 3.3 11H0l3.2-5.6z" />
-  </svg>
-);
-
-/** One thing to choose, on a card of its own: a tick box, its name and what it adds to the price. */
-function Choice({ name, adds, on, single, onPick }: { name: string; adds: number; on: boolean; /** One of its group has to be picked. */ single?: boolean; onPick: () => void }) {
-  return (
-    <button type="button" role={single ? 'radio' : 'checkbox'} aria-checked={on} className="am-opt" onClick={onPick}>
-      <span className="am-box">{on && I.check(13)}</span>
-      <span className="am-opt-t">{name}</span>
-      {adds > 0 && <b>+{withRupee(inr(adds))}</b>}
-    </button>
-  );
-}
-
-/**
- * A dish. One with something to choose opens the add-on sheet, however it's opened (Add, or a tap on it), and it's the coffee
- * chain's own to the measure: no photo, its name over a heavy rule, the sizes, each group of add-ons, and Add Item. One with
- * nothing to choose shows its photo and what it is.
- */
+/** A dish's sheet: the add-on sheet where it has something to choose, however it's opened (Add, or a tap on it), else its photo. */
 function DishSheet({
   dish,
   shot,
@@ -581,251 +549,55 @@ function DishSheet({
   onClose: () => void;
   onAdded: (el: HTMLElement | null) => void;
 }) {
-  const variations = cart.variationsFor(dish);
-  const groups = cart.groupsFor(dish);
-  const addons = cart.addonsFor(dish);
-  const pick = variations.length > 0 || groups.length > 0 || addons.length > 0;
-  const [variationId, setVariationId] = useState<number | null>(variations[0]?.id ?? null);
-  // A group whose every option is required is no choice at all: those come picked.
-  const [optionIds, setOptionIds] = useState<Set<number>>(
-    () => new Set(groups.filter((g) => g.min_select > 0 && g.min_select === g.options.length).flatMap((g) => g.options.map((o) => o.id))),
-  );
-  const [addonIds, setAddonIds] = useState<Set<number>>(new Set());
-  const [quantity, setQuantity] = useState(1);
-  const [want, setWant] = useState<number | null>(null);
-  const scroller = useRef<HTMLDivElement>(null);
-  const cta = useRef<HTMLButtonElement>(null);
-
-  const variation = variations.find((v) => v.id === variationId) ?? null;
-  const options = groups.flatMap((g) => g.options.filter((o) => optionIds.has(o.id)));
-  const chosenAddons = addons.filter((a) => addonIds.has(a.id));
-  const each =
-    (variation ? variation.price : dish.price) + options.reduce((s, o) => s + o.price_delta, 0) + chosenAddons.reduce((s, a) => s + a.price, 0);
-  const unmet = groups.find((g) => g.min_select > 0 && g.options.filter((o) => optionIds.has(o.id)).length < g.min_select);
-
-  const toggle = (g: GrabbitMenuOptionGroup, id: number) => {
-    setWant(null);
-    setOptionIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        if (!(g.max_select === 1 && g.min_select > 0)) next.delete(id);
-        return next;
-      }
-      const inGroup = g.options.filter((o) => next.has(o.id));
-      // A full group swaps rather than refusing: a third topping on a "pick 2" replaces the first.
-      if (inGroup.length >= g.max_select) next.delete(inGroup[0].id);
-      next.add(id);
-      return next;
-    });
+  const choices = { variations: cart.variationsFor(dish), groups: cart.groupsFor(dish), addons: cart.addonsFor(dish) };
+  const done = (picked: CustomizeSelection, el: HTMLElement | null) => {
+    if (cart.onAddWith(dish, picked)) onAdded(el);
   };
-
-  const add = () => {
-    if (unmet) {
-      setWant(unmet.id);
-      scroller.current?.querySelector(`[data-grp="${unmet.id}"]`)?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
-      return;
-    }
-    const ok = cart.onAddWith(dish, {
-      variation: variation ? { id: variation.id, name: variation.name, price: variation.price } : undefined,
-      options: options.map((o) => ({ id: o.id, name: o.name, price: o.price_delta })),
-      addons: chosenAddons.map((a) => ({ id: a.id, name: a.name, price: a.price })),
-      quantity,
-    });
-    if (ok) onAdded(cta.current);
-  };
-
-  /** How many of a group to choose: "Choose 1" where something has to be, "Max 1" where it's up to the guest. */
-  const rule = (g: GrabbitMenuOptionGroup) => {
-    const most = Math.min(g.max_select, g.options.length);
-    if (g.min_select > 0) return g.min_select === most ? `Choose ${most}` : `Choose ${g.min_select}–${most}`;
-    return `Max ${most}`;
-  };
-
-  return (
-    <SheetFrame label={dish.name} onClose={onClose} className={pick ? 'am-dish am-pick' : 'am-dish'} cross={pick ? <BoldX /> : undefined}>
-      <div ref={scroller} className="am-sheet-scroll">
-        {!pick && (
-          <div className="am-dish-ph">
-            <Photo dish={dish} variant="hero" eager backdrop={shot} />
-          </div>
-        )}
-        <div className="am-dish-body">
-          {pick ? (
-            <h2 className="am-pick-name">{dish.name}</h2>
-          ) : (
-            <div className="am-dish-h">
-              <h2 className="am-dish-name">
-                <Mark item={dish} always />
-                <span>{dish.name}</span>
-              </h2>
-              <p className="am-dish-price">{inr(dish.price)}</p>
-              {desc(dish) && <p className="am-dish-desc">{desc(dish)}</p>}
-            </div>
-          )}
-
-          {variations.length > 0 && (
-            <div className="am-grp" role="radiogroup" aria-label="Size">
-              <p className="am-grp-h">Size</p>
-              <div className="am-sizes">
-                {variations.map((v, i) => (
-                  <button key={v.id} type="button" role="radio" aria-checked={v.id === variationId} className="am-size" onClick={() => setVariationId(v.id)}>
-                    {dish.category === 'drinks' && <CupMark k={variations.length > 1 ? i / (variations.length - 1) : 1} />}
-                    <span>
-                      <b>{v.name}</b>
-                      <span>{withRupee(inr(v.price))}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {groups.map((g) => {
-            const must = g.min_select > 0 && g.max_select === 1;
-            return (
-              <div key={g.id} className="am-grp" data-grp={g.id} data-want={want === g.id ? '' : undefined} role={must ? 'radiogroup' : 'group'} aria-label={g.name}>
-                <p className="am-grp-h">
-                  {g.name}
-                  <small>{want === g.id ? 'Pick one to continue' : rule(g)}</small>
-                </p>
-                {g.options.map((o) => (
-                  <Choice key={o.id} name={o.name} adds={o.price_delta} on={optionIds.has(o.id)} single={must} onPick={() => toggle(g, o.id)} />
-                ))}
-              </div>
-            );
-          })}
-
-          {addons.length > 0 && (
-            <div className="am-grp" role="group" aria-label="Add-ons">
-              <p className="am-grp-h">
-                Add-ons<small>Optional</small>
-              </p>
-              {addons.map((a) => (
-                <Choice
-                  key={a.id}
-                  name={a.name}
-                  adds={a.price}
-                  on={addonIds.has(a.id)}
-                  onPick={() =>
-                    setAddonIds((p) => {
-                      const nx = new Set(p);
-                      if (nx.has(a.id)) nx.delete(a.id);
-                      else nx.add(a.id);
-                      return nx;
-                    })
-                  }
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="am-dish-foot">
-        {/* One at a time where there's something to choose: each can be made differently. */}
-        {!pick && (
-          <span className="am-step am-step-big" role="group" aria-label="Quantity">
-            <button type="button" onClick={() => setQuantity((x) => Math.max(1, x - 1))} aria-label="One fewer" disabled={quantity <= 1}>
-              {I.minus(18)}
-            </button>
-            <b key={quantity} aria-live="polite">
-              {quantity}
-            </b>
-            <button type="button" onClick={() => setQuantity((x) => Math.min(20, x + 1))} aria-label="One more">
-              {I.plus(18)}
-            </button>
-          </span>
-        )}
-        <button ref={cta} type="button" className="am-cta" onClick={add}>
-          Add Item <i aria-hidden="true">|</i> {withRupee(inr(each * quantity))}
-        </button>
-      </div>
-    </SheetFrame>
+  return choices.variations.length || choices.groups.length || choices.addons.length ? (
+    <AddOnSheet dish={dish} choices={choices} onClose={onClose} onDone={done} />
+  ) : (
+    <PhotoSheet dish={dish} shot={shot} onClose={onClose} onDone={done} />
   );
 }
 
-/**
- * A sheet up from the bottom over a scrim: tap the scrim, press Escape or drag the sheet down to close it.
- * The page behind holds still.
- */
-function SheetFrame({
-  label,
-  onClose,
-  className = '',
-  full,
-  cross = I.close(),
-  children,
-}: {
-  label: string;
-  onClose: () => void;
-  className?: string;
-  full?: boolean;
-  /** What its close button shows. */
-  cross?: ReactNode;
-  children: ReactNode;
-}) {
-  useBodyScrollLock(true);
-  const sheet = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ y: number; dy: number; id: number } | null>(null);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
-  // Focus moves into the sheet, and back where it was when it closes.
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    sheet.current?.focus({ preventScroll: true });
-    return () => before?.focus?.({ preventScroll: true });
-  }, []);
-
-  const down = (e: RPointerEvent) => {
-    const scroll = sheet.current?.querySelector('.am-sheet-scroll');
-    if (full || (scroll && scroll.scrollTop > 0)) return;
-    drag.current = { y: e.clientY, dy: 0, id: e.pointerId };
-  };
-  const move = (e: RPointerEvent) => {
-    const d = drag.current;
-    const el = sheet.current;
-    if (!d || !el || d.id !== e.pointerId) return;
-    d.dy = Math.max(0, e.clientY - d.y);
-    if (d.dy > 6) {
-      el.style.transition = 'none';
-      el.style.transform = `translateY(${d.dy}px)`;
-    }
-  };
-  const up = () => {
-    const d = drag.current;
-    const el = sheet.current;
-    drag.current = null;
-    if (!d || !el) return;
-    el.style.transition = '';
-    el.style.transform = '';
-    if (d.dy > 110) onClose();
-  };
-
+/** A dish with nothing to choose: its photo, its name and price, what it is, and how many. */
+function PhotoSheet({ dish, shot, onClose, onDone }: { dish: Dish; shot?: string | null; onClose: () => void; onDone: (picked: CustomizeSelection, el: HTMLElement | null) => void }) {
+  const [quantity, setQuantity] = useState(1);
+  const cta = useRef<HTMLButtonElement>(null);
   return (
-    <>
-      <div className="am-scrim" onClick={onClose} aria-hidden="true" />
-      <div
-        ref={sheet}
-        className={`am-sheet ${className}`}
-        data-full={full ? '' : undefined}
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        tabIndex={-1}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
-      >
-        {!full && <span className="am-grab" aria-hidden="true" />}
-        <button type="button" className="am-x" onClick={onClose} aria-label="Close">
-          {cross}
-        </button>
-        {children}
+    <SheetFrame label={dish.name} onClose={onClose} className="am-dish">
+      <div className="am-sheet-scroll">
+        <div className="am-dish-ph">
+          <Photo dish={dish} variant="hero" eager backdrop={shot} />
+        </div>
+        <div className="am-dish-body">
+          <div className="am-dish-h">
+            <h2 className="am-dish-name">
+              <Mark item={dish} always />
+              <span>{dish.name}</span>
+            </h2>
+            <p className="am-dish-price">{inr(dish.price)}</p>
+            {desc(dish) && <p className="am-dish-desc">{desc(dish)}</p>}
+          </div>
+        </div>
       </div>
-    </>
+      <div className="am-dish-foot">
+        <span className="am-step am-step-big" role="group" aria-label="Quantity">
+          <button type="button" onClick={() => setQuantity((x) => Math.max(1, x - 1))} aria-label="One fewer" disabled={quantity <= 1}>
+            {I.minus(18)}
+          </button>
+          <b key={quantity} aria-live="polite">
+            {quantity}
+          </b>
+          <button type="button" onClick={() => setQuantity((x) => Math.min(20, x + 1))} aria-label="One more">
+            {I.plus(18)}
+          </button>
+        </span>
+        <button ref={cta} type="button" className="am-cta" onClick={() => onDone({ options: [], addons: [], quantity }, cta.current)}>
+          Add Item <i aria-hidden="true">|</i> {withRupee(inr(dish.price * quantity))}
+        </button>
+      </div>
+    </SheetFrame>
   );
 }
 
@@ -1069,7 +841,17 @@ export default function AppMenu({
 
   const tabOf: Record<View, View> = { home: 'home', category: 'category', browse: 'category', offers: 'offers', rewards: 'rewards', profile: 'profile' };
   const activeTab = tabOf[view];
-  const common = { cart, onOpen: openDish, onAdd: add, hasChoices };
+  /** The cart as the tiles and rows step it. Ones with choices may differ, so taking one out says which it was. */
+  const order: DistrictCart = {
+    ...cart,
+    takeOne: (id) => {
+      const was = cart.takeOne(id);
+      const name = byId.get(id)?.name;
+      if (name) say(`Removed ${name}${was && ` (${was})`}`);
+      return was;
+    },
+  };
+  const common = { cart: order, onOpen: openDish, onAdd: add, hasChoices };
 
   return (
     <LogoContext.Provider value={logo ?? null}>
@@ -1225,7 +1007,7 @@ export default function AppMenu({
               ) : (
                 <div className="am-rows">
                   {again.map((d, i) => (
-                    <Row key={d.id} dish={d} i={i} cart={cart} onOpen={(x, el) => setSheet({ kind: 'dish', dish: x, shot: shotOf(el) })} onAdd={add} choices={hasChoices(d)} />
+                    <Row key={d.id} dish={d} i={i} cart={order} onOpen={(x, el) => setSheet({ kind: 'dish', dish: x, shot: shotOf(el) })} onAdd={add} choices={hasChoices(d)} />
                   ))}
                 </div>
               )}
