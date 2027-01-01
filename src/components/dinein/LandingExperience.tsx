@@ -25,6 +25,8 @@ import type { CafeHours } from './DineInLanding';
 import RamyunExperience from './RamyunExperience';
 import DistrictMenu, { type DistrictCart } from './DistrictMenu';
 import AppMenu, { type AgainItem } from './AppMenu';
+import { MascotKindContext } from './mascotKind';
+import { NewYearContext, Snowfall, useNewYear } from './NewYear';
 import { dailyHours } from './ramyunKit';
 import type { Card } from './RamyunHome';
 import type { Dish } from './ramyunKit';
@@ -159,7 +161,8 @@ export default function LandingExperience({
       ? `https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(name)}`
       : null;
 
-  return (
+  const newYear = useNewYear(config.newYear);
+  const page = (
     <RamyunExperience
       slug={slug}
       cafeName={name}
@@ -269,5 +272,12 @@ export default function LandingExperience({
         )
       }
     />
+  );
+  // Its landing, its places and its menu app are all hosted by the same mascot, and share the New Year's snow.
+  return (
+    <MascotKindContext.Provider value={config.mascot ?? 'bunny'}>
+      <NewYearContext.Provider value={newYear}>{page}</NewYearContext.Provider>
+      {newYear && <Snowfall />}
+    </MascotKindContext.Provider>
   );
 }

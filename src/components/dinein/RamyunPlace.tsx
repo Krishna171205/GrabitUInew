@@ -11,7 +11,7 @@
  */
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { useBookingForm, type BookingMode } from '@/components/gb/BookingSheet';
 import { inr } from '@/components/gb/format';
 import { MS } from '@/components/gb/kit';
@@ -25,6 +25,8 @@ import { GoogleG } from './DineInParts';
 import { ReferSteps, type ReferState } from './ReferSteps';
 import { RewardMilestones } from './RewardMilestones';
 import GrabbitMascot, { MascotRoute, wornShades, type MascotHandle } from './GrabbitMascot';
+import { MascotKindContext, SAY_HI } from './mascotKind';
+import { NewYearContext } from './NewYear';
 import type { Place } from './RamyunHome';
 import { copyText, paletteVars, reducedMotion, shareLink, useFlash, type CafePalette } from './ramyunKit';
 import type { CafeFlair } from './popFlair';
@@ -750,8 +752,14 @@ export default function RamyunPlace({
   soft?: boolean;
 }) {
   const bunny = useRef<MascotHandle>(null);
+  const mascot = useContext(MascotKindContext);
+  const newYear = useContext(NewYearContext);
   const [line, setLine] = useState(
-    place === 'feedback' && initialRating ? RATED[initialRating] : (place === 'wifi' && !wifi ? NO_WIFI : COPY[place]).line,
+    place === 'feedback' && initialRating
+      ? RATED[initialRating]
+      : place === 'games' && newYear
+        ? 'New year, new high score?'
+        : (place === 'wifi' && !wifi ? NO_WIFI : COPY[place]).line,
   );
   // A giggle, in place of the line for a moment, when the bunny is tapped or spun.
   const [aside, setAside] = useState<string | null>(null);
@@ -824,7 +832,7 @@ export default function RamyunPlace({
         </div>
         <div className="rm-p-stage">
           {place === 'directions' && <MascotRoute className="rm-p-route" drawn={drawn} />}
-          <button type="button" className="rm-p-mascot rm-place-bunny" onClick={tickle} aria-label="Say hi to Grabbit">
+          <button type="button" className="rm-p-mascot rm-place-bunny" onClick={tickle} aria-label={SAY_HI[mascot]}>
             <GrabbitMascot ref={bunny} pose={place} onGrab={(what) => what === 'spin' && spun()} shades={flair === 'pop'} />
           </button>
         </div>

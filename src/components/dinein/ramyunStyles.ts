@@ -1146,7 +1146,8 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
 .rm-dr-app:active { transform: scale(.98); }
 .rm-dr-app-ph { margin-bottom: 10px; }
 .rm-dr-app-img { width: 100%; aspect-ratio: 1; border-radius: 20px; background: #F6F5F1; }
-.rm-dr-app-img > img { transition: opacity 420ms ease, transform 500ms var(--rm-ease); }
+/* A touch closer in, as the menu app's tiles are: some of a cafe's photos have a stray line along their edges. */
+.rm-dr-app-img > img { transform: scale(1.03); transition: opacity 420ms ease, transform 500ms var(--rm-ease); }
 .rm-dr-app-mark { position: absolute; left: 9px; top: 9px; z-index: 1; background: #fff; }
 .rm-dr-add { position: static; display: block; width: 100%; height: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .rm-dr-add::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 20px; }
@@ -1184,7 +1185,7 @@ html[data-rm-vt^="swap"]::view-transition-new(rm-sheet-content) { animation: 300
 @media (hover: hover) and (pointer: fine) {
   .rm-dr-cat:hover, .rm-dr-pick:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(0,0,0,.03), 0 14px 26px -16px rgba(18,20,24,.4); }
   .rm-dr-pick:hover .rm-dr-view { filter: brightness(1.08); }
-  .rm-dr-app:hover .rm-dr-app-img > img { transform: scale(1.04); }
+  .rm-dr-app:hover .rm-dr-app-img > img { transform: scale(1.07); }
   .rm-dr-app:hover .rm-dr-add-pill { background: var(--pal-accent, #FFA53C); color: var(--pal-on, #1B1A18); }
 }
 

@@ -303,13 +303,22 @@ ${S} .rm-pair-row { border: 0; background: var(--pop-tile); }
 /**
  * The flair without its hard edges (data-soft on a root): for a cafe with a menu app (menuApp in lib/cafeLanding),
  * so its landing goes with that app's soft look (AppMenu; the user's ask, 2026-12-31: "remove extra brutalism").
- * No ink outlines, offset shadows or crooked stickers, and buttons in the text face. The titles keep their
- * capitals, which the user chose the face for. Comes after POP_CSS. Ramyun House's flair keeps its edges.
+ * No crooked stickers, buttons in the text face, and ink outlines and offset shadows on nothing small. A little of
+ * the edge stays, as in the app (their next ask: "a bit brutalism in the font and larger cards too minimally"): the
+ * titles keep their capitals, and each page's biggest card (the menu's, the rewards', how a referral works) has a thin
+ * ink line and a small hard shadow.
+ * Comes after POP_CSS. Ramyun House's flair keeps its own edges.
  */
 // A template literal: never put a backtick in these comments.
 export const POP_SOFT_CSS = `
-/* The app's body is tracked out, which small text here would inherit. */
-${PS}, ${QS} { letter-spacing: 0; }
+/* The app's body is tracked out, which small text here would inherit. What's written is in the cafe's black and neutral
+   greys, as in the menu: Grabbit's own navy and slate showed through in the places. */
+${PS}, ${QS} { letter-spacing: 0; --c-ink: var(--pop-ink); --c-text: #33312D; --c-muted: #6F6B63; --c-faint: #7A766D; --c-line: #E8E6E1; }
+${QS} .rm-p-star:not([data-on]) { color: #E4E2DC; }
+
+/* The biggest card of the landing, the rewards and the offers: a thin ink line and a small hard shadow (drawn as
+   shadows, so nothing in it moves). */
+${PS} .rm-s-hero, ${QS} :is(.rm-ms-card, .rm-p-refer .rm-ms-list) { box-shadow: 0 0 0 1.5px var(--pop-ink), 3px 3px 0 1.5px var(--pop-ink); }
 
 /* The menu button: a plain pill in the accent. */
 ${PS} .rm-s-cta { border: 0; box-shadow: 0 12px 24px -16px rgba(0,0,0,.6); transition: transform 220ms var(--pop-spring), box-shadow 200ms ease; }

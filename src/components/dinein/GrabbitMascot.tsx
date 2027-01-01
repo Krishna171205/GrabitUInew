@@ -17,11 +17,15 @@
  * MascotRoute is the prop too big to hold: a dotted way to the cafe, drawn beside it.
  * Styles live in MASCOT_CSS, rendered by the landing next to its own.
  *
+ * A cafe can have a mascot of its own in the bunny's place (MascotKindContext): the default export draws whichever it is,
+ * with the same props and handle.
+ *
  * What the page shows is the mascot in real 3D (mascot3d.ts, three.js), loaded after first paint. This flat
  * drawing of it is the stand-in until then, and the fallback where WebGL isn't available.
  */
 import {
   forwardRef,
+  useContext,
   useEffect,
   useId,
   useImperativeHandle,
@@ -32,6 +36,8 @@ import {
   type ReactNode,
 } from 'react';
 import type { IconView, MascotView, PropIcon } from './mascot3d';
+import { MascotKindContext } from './mascotKind';
+import YakMascot, { YAK_CSS } from './YakMascot';
 
 export type MascotPose = 'hello' | 'menu' | 'games' | 'wifi' | 'feedback' | 'directions' | 'rewards' | 'offers' | 'book';
 
@@ -118,7 +124,7 @@ function unaim(el: SVGSVGElement) {
   el.style.setProperty('--py', '0px');
 }
 
-interface MascotProps {
+export interface MascotProps {
   pose: MascotPose;
   /** Waving hello, at rest between waves: the paw comes down and the wave stops. */
   still?: boolean;
@@ -164,7 +170,7 @@ if (typeof window !== 'undefined') void load3d();
  * pulled about, and flicked into a spin (`onGrab` hears of it); a tap is still the page's. `only3d` leaves
  * the flat drawing out.
  */
-const GrabbitMascot = forwardRef<MascotHandle, MascotProps>(function GrabbitMascot(
+const Bunny = forwardRef<MascotHandle, MascotProps>(function Bunny(
   { pose, still = false, className = '', uid, only3d = false, onGrab, shades = false },
   ref,
 ) {
@@ -270,6 +276,11 @@ const GrabbitMascot = forwardRef<MascotHandle, MascotProps>(function GrabbitMasc
   );
 });
 
+/** The cafe's mascot: the bunny, unless it has one of its own. */
+const GrabbitMascot = forwardRef<MascotHandle, MascotProps>(function GrabbitMascot(props, ref) {
+  return useContext(MascotKindContext) === 'yak' ? <YakMascot ref={ref} {...props} /> : <Bunny ref={ref} {...props} />;
+});
+
 export default GrabbitMascot;
 
 /**
@@ -307,7 +318,7 @@ export function Prop3D({ name, fallback, spin = false, className = '' }: { name:
       view.current = v;
       // Over the flat icon once it's drawn: before this paint, once a mascot has compiled the icons' shaders.
       void v.ready.then(() => {
-        if (gone) return;
+        if (gone || view.current !== v) return;
         el.setAttribute('data-live', '');
         setLive(true);
       });
@@ -1272,4 +1283,4 @@ export const MASCOT_CSS = `
 @media (prefers-reduced-motion: reduce) {
   .rm-m, .rm-m *, .rm-mr * { animation: none !important; transition: none !important; }
 }
-`;
+${YAK_CSS}`;

@@ -18,6 +18,8 @@
  * one WebGL context however many mascots it shows, compiles each shader once, and lets a mascot that
  * mounts later (a card opening into its page) draw its first frame before the browser paints.
  *
+ * The renderer, the frame loop, the pointer and the card icons serve The Hims Cafe's yak (yak3d.ts) too.
+ *
  * Units: the flat drawing's 240 x 260 view box at 100 to 1, floor at y 0 (sx, sy), so the 3D mascot stands
  * where the flat one did and the page's crops and transitions fit it unchanged.
  */
@@ -88,7 +90,7 @@ const sy = (y: number) => (248 - y) / 100;
 
 type Frames = readonly (readonly [number, number])[];
 /** A value along keyframes [offset 0..1, value], eased between each pair (like a CSS animation). */
-function kf(frames: Frames, u: number): number {
+export function kf(frames: Frames, u: number): number {
   if (u <= frames[0][0]) return frames[0][1];
   for (let i = 1; i < frames.length; i++) {
     const [o1, v1] = frames[i];
@@ -103,7 +105,7 @@ function kf(frames: Frames, u: number): number {
 const loop = (t: number, period: number, delay = 0) => (t < delay ? -1 : ((t - delay) % period) / period);
 
 /** A damped spring: a little overshoot on the way to its target, like the flat mascot's CSS springs. */
-class Spring {
+export class Spring {
   v = 0;
   constructor(public x: number) {}
   to(target: number, dt: number, k = 170, c = 16) {
@@ -453,7 +455,8 @@ function lensShape(side: 1 | -1, grow: number, hole?: number) {
 
 interface Engine {
   renderer: WebGLRenderer;
-  env: Texture;
+  /** The mascot's blue studio, lit the first time something is drawn in it. */
+  readonly env: Texture;
   /** The neutral studio for card icons in a cafe's colours (iconEnv), made the first time one is drawn. */
   warm?: Texture;
   w: number;
@@ -500,7 +503,7 @@ function studio(renderer: WebGLRenderer) {
  * as well as bright (it reads as metal, not paint): a big softbox up front to the right, a smaller one up to the
  * left, a strip down the left, a rim behind, a little light from above and a warm grey floor.
  */
-function iconEnv(renderer: WebGLRenderer) {
+function iconEnv(renderer: WebGLRenderer, pm = new PMREMGenerator(renderer)) {
   const scene = new Scene();
   const geos: BufferGeometry[] = [];
   const mats: Material[] = [];
@@ -522,7 +525,6 @@ function iconEnv(renderer: WebGLRenderer) {
   add(new PlaneGeometry(4, 12), new Color(4, 4, 4), [7, 2, -9]);
   add(new PlaneGeometry(8, 8), new Color(2.2, 2.2, 2.2), [0, 12, 0]);
   add(new PlaneGeometry(18, 18), new Color(0.6, 0.55, 0.48), [0, -9, 2]);
-  const pm = new PMREMGenerator(renderer);
   const rt = pm.fromScene(scene, 0.02);
   pm.dispose();
   geos.forEach((g) => g.dispose());
@@ -530,7 +532,7 @@ function iconEnv(renderer: WebGLRenderer) {
   return rt.texture;
 }
 
-function engine(): Engine | null {
+export function engine(): Engine | null {
   if (E || broken || typeof document === 'undefined') return E;
   try {
     const renderer = new WebGLRenderer({ alpha: true, antialias: true, premultipliedAlpha: true });
@@ -549,7 +551,15 @@ function engine(): Engine | null {
       E = null;
       for (const m of [...live]) m.lost();
     });
-    E = { renderer, env: studio(renderer), w: 256, h: 256 };
+    let env: Texture | undefined;
+    E = {
+      renderer,
+      get env() {
+        return (env ??= studio(renderer));
+      },
+      w: 256,
+      h: 256,
+    };
   } catch {
     broken = true;
   }
@@ -576,18 +586,53 @@ interface Kit {
   tex: Record<string, Texture>;
 }
 let K: Kit | null = null;
+let making: Generator<void, Kit> | null = null;
 
 function phys(o: ConstructorParameters<typeof MeshPhysicalMaterial>[0]) {
   return new MeshPhysicalMaterial(o);
 }
 
-function kit(): Kit {
-  if (K) return K;
+/** Lets the page have a turn: a tap, a scroll or a frame that's waiting goes first. */
+export const turnOver = () =>
+  new Promise<void>((go) => {
+    const c = new MessageChannel();
+    c.port1.onmessage = () => {
+      c.port1.close();
+      go();
+    };
+    c.port2.postMessage(0);
+  });
+
+/** Runs `step` till it says it's done (true), a few milliseconds at a time, the page having a turn in between. */
+export async function inSlices(step: () => boolean) {
+  for (;;) {
+    const until = performance.now() + 7;
+    while (performance.now() < until) if (step()) return;
+    await turnOver();
+  }
+}
+
+/** Makes a little more of the kit; whether it's all there. */
+function kitStep() {
+  if (K) return true;
+  const s = (making ??= kitSteps()).next();
+  if (s.done) K = s.value;
+  return !!s.done;
+}
+
+export function kit(): Kit {
+  while (!kitStep());
+  return K as Kit;
+}
+
+/** The kit, each `yield` a place to stop and let the page have a turn. */
+function* kitSteps(): Generator<void, Kit> {
   const t: Kit['tex'] = {};
   t.grain = noiseTexture();
   t.grain.repeat.set(9, 6);
   t.rough = noiseTexture(128, 0.82, 1);
   t.rough.repeat.set(9, 6);
+  yield;
   t.iris = irisTexture();
   t.blush = radialTexture([[0, 'rgba(255,255,255,1)'], [0.55, 'rgba(255,255,255,.45)'], [1, 'rgba(255,255,255,0)']], 64);
   t.shadow = radialTexture([[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,0)']]);
@@ -659,6 +704,7 @@ function kit(): Kit {
     t.band = tex(c);
     t.band.wrapS = RepeatWrapping;
   }
+  yield;
   {
     // Naruto: a white fish-cake slice with a pink swirl and a scalloped edge.
     const [c, g] = canvas(128, 128);
@@ -735,6 +781,7 @@ function kit(): Kit {
     g.stroke();
     t.steam = tex(c);
   }
+  yield;
   {
     // The sunglasses' lenses: smoky, darkest at the top, a plum tint at the bottom. Laid over the lenses' own
     // outline (the front's uv is its x, y), bottom to top.
@@ -774,6 +821,7 @@ function kit(): Kit {
     t.glint.offset.set(2.2, 0.25 / 0.54);
   }
 
+  yield;
   const m: Kit['mat'] = {};
   m.skin = phys({
     color: SKIN,
@@ -826,6 +874,7 @@ function kit(): Kit {
   // Glossy, a little mirrored (the studio shows in them); the glint is dark till shades() lights it.
   m.lens = phys({ map: t.lens, emissive: '#FFFFFF', emissiveMap: t.glint, emissiveIntensity: 0, roughness: 0.05, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.02 });
 
+  yield;
   const g: Kit['geo'] = {};
   // The body, lathed from its profile, with shade baked in where light can't easily reach: underneath, round
   // the ears' and arms' roots, in a ring round each eye (they sit a little into the face) and over the feet.
@@ -844,6 +893,7 @@ function kit(): Kit {
     }
     return a;
   });
+  yield;
   // Ears, tail, arms, feet and eyes at their full detail: a coarser pass (2026-12-20) to start the hop sooner left
   // their outlines faceted, and the bunny read as less round. Their build is a few milliseconds either way.
   g.ear = shade(new SphereGeometry(1, 40, 28).scale(0.152, 0.146, 0.118), (p) => 1 - 0.32 * smooth(0, -0.13, p.y));
@@ -862,6 +912,7 @@ function kit(): Kit {
     f.scale(0.168, 0.15, 0.215);
     g.foot = shade(f, (q) => 1 - 0.38 * smooth(0.02, 0.13, q.y));
   }
+  yield;
   g.sclera = shade(new SphereGeometry(1, 64, 48), (p) => lerp(0.78, 1, smooth(0.55, 0.92, p.z)), 0.55);
   g.iris = new SphereGeometry(1.008, 48, 14, 0, TAU, 0, 0.5).rotateX(Math.PI / 2);
   // The lids reach right round to the eyeball's rim: where the face curves away, its side stands out of the
@@ -881,6 +932,7 @@ function kit(): Kit {
     g.arc = new TubeGeometry(new CatmullRomCurve3(pts), 32, 0.072, 8, false);
   }
 
+  yield;
   // Props.
   g.pin = lathe([[0, 0], [0.025, 0.05], [0.06, 0.12], [0.105, 0.19], [0.145, 0.25], [0.168, 0.31], [0.17, 0.35], [0.158, 0.41], [0.125, 0.46], [0.07, 0.495], [0, 0.505]], 48, 48);
   g.pinDot = new SphereGeometry(0.068, 24, 16).scale(1, 1, 0.45);
@@ -891,6 +943,7 @@ function kit(): Kit {
   [0.08, 0.15, 0.22].forEach((r, i) => {
     g[`signal${i}`] = new TorusGeometry(r, 0.021, 10, 40, Math.PI / 2).rotateZ(Math.PI / 4);
   });
+  yield;
   // From the bottom up, as every lathed solid here: the other way its faces turn inwards, and the coin is drawn
   // hollow, the far side's star showing through behind the near one.
   g.coin = lathe([[0, -0.02], [0.14, -0.02], [0.152, -0.026], [0.178, -0.03], [0.19, -0.022], [0.192, 0], [0.19, 0.022], [0.178, 0.03], [0.152, 0.026], [0.14, 0.02], [0, 0.02]], 72)
@@ -898,6 +951,7 @@ function kit(): Kit {
     .translate(0, 0.19, 0);
   g.coinStar = extrude(star(0.085, 0.036), 0.006, 0.004, 2);
   g.coinRing = new TorusGeometry(0.135, 0.006, 8, 48);
+  yield;
   {
     const s = svgShape('M212 89 L226 103 V128 Q226 132 222 132 H202 Q198 132 198 128 V103Z', 212, 132);
     s.holes.push(new Path().absarc(0, 0.305, 0.03, 0, TAU, true));
@@ -906,14 +960,19 @@ function kit(): Kit {
     g.tagDot = new CylinderGeometry(0.026, 0.026, 0.012, 20).rotateX(Math.PI / 2);
     g.tagBar = extrude(roundRect(0.026, 0.19, 0.013), 0.008, 0.004, 2);
   }
+  yield;
   g.cal = extrude(roundRect(0.34, 0.36, 0.07, 0, 0.18), 0.04, 0.01);
   g.calTop = extrude(svgShape('M195 103 Q195 96 202 96 H222 Q229 96 229 103 V107 H195Z', 212, 132), 0.008, 0.004, 2);
   g.calRing = new CylinderGeometry(0.016, 0.016, 0.1, 14);
   g.calDot = new CylinderGeometry(0.022, 0.022, 0.008, 16).rotateX(Math.PI / 2);
   g.calPick = new CylinderGeometry(0.046, 0.046, 0.014, 24).rotateX(Math.PI / 2);
+  yield;
   g.star = extrude(star(1, 0.48), 0.3, 0.16, 4);
+  yield;
   g.sparkle = extrude(svgShape('M0 -8 C1 -2 2 -1 8 0 C2 1 1 2 0 8 C-1 2 -2 1 -8 0 C-2 -1 -1 -2 0 -8Z', 0, 0), 0.02, 0.012, 3);
+  yield;
   g.heart = extrude(svgShape('M0 3.2 C-3.4 .4 -6.4 -1.2 -6.4 -4.2 C-6.4 -6.6 -3.6 -7.8 0 -4.6 C3.6 -7.8 6.4 -6.6 6.4 -4.2 C6.4 -1.2 3.4 .4 0 3.2Z', 0, -1.4, 0.0125), 0.035, 0.022, 4);
+  yield;
   g.xBar = extrude(roundRect(0.2, 0.052, 0.026), 0.04, 0.014);
   g.o = new TorusGeometry(0.085, 0.026, 16, 44);
   // The bowl: one lathed loop, out over the foot, up the side, over the rim and back down inside.
@@ -936,6 +995,7 @@ function kit(): Kit {
     g.band = lathe(band, 72);
   }
   g.broth = new CircleGeometry(0.405, 48).rotateX(-Math.PI / 2);
+  yield;
   g.noodles = (() => {
     const parts: BufferGeometry[] = [];
     for (let k = 0; k < 6; k++) {
@@ -955,6 +1015,7 @@ function kit(): Kit {
   g.nori = new BoxGeometry(0.2, 0.24, 0.006);
   g.scallion = new TorusGeometry(0.016, 0.0065, 6, 14).rotateX(Math.PI / 2);
   g.chopstick = new CylinderGeometry(0.0075, 0.0125, 0.64, 12).translate(0, 0.32, 0);
+  yield;
   // The game pad: the flat drawing's outline, made solid.
   g.pad = extrude(
     svgShape('M93 177 H147 C162 177 170 190 170 203 C170 214 162 219 155 214 L146 206 H94 L85 214 C78 219 70 214 70 203 C70 190 78 177 93 177Z', 120, 196),
@@ -962,6 +1023,7 @@ function kit(): Kit {
     0.03,
     4,
   );
+  yield;
   g.dpadBar = extrude(roundRect(0.13, 0.042, 0.018), 0.016, 0.008, 2);
   g.padBtn = new CylinderGeometry(0.04, 0.042, 0.03, 24).rotateX(Math.PI / 2);
   g.padSlot = extrude(roundRect(0.14, 0.04, 0.02), 0.01, 0.004, 2);
@@ -969,9 +1031,12 @@ function kit(): Kit {
   // arms back to the ears; all bent round the face but the arms.
   for (const s of [-1, 1] as const) {
     const k = s < 0 ? 'L' : 'R';
+    yield;
     g[`lens${k}`] = bend(extrude(lensShape(s, 0), 0.014, 0.007, 2), SHADES.R);
+    yield;
     g[`rim${k}`] = bend(extrude(lensShape(s, 0.036, -0.006), 0.032, 0.012, 2), SHADES.R);
   }
+  yield;
   g.bridge = bend(extrude(roundRect(0.17, 0.05, 0.025, 0, 0.13), 0.03, 0.01, 2), SHADES.R);
   g.temple = new BoxGeometry(0.03, 0.042, 0.34);
   // A finger, for the peace sign: a stubby round one, standing up from its root.
@@ -980,8 +1045,7 @@ function kit(): Kit {
     (p) => 1 - 0.3 * smooth(0.06, 0, p.y),
   );
 
-  K = { geo: g, mat: m, tex: t };
-  return K;
+  return { geo: g, mat: m, tex: t };
 }
 
 /** Joins geometries that share a material into one. */
@@ -1152,15 +1216,15 @@ const ELEV = 7 * DEG;
 export const BLEED = 0.14;
 
 /** What the frame loop draws: the mascots and the props drawn on their own (Icon). */
-interface Drawable {
+export interface Drawable {
   /** One frame; whether it wants another. */
   step(now: number): boolean;
   /** WebGL went away. */
   lost(): void;
 }
-const live = new Set<Drawable>();
+export const live = new Set<Drawable>();
 let raf = 0;
-const kick = () => {
+export const kick = () => {
   if (!raf && live.size) raf = requestAnimationFrame(frame);
 };
 function frame(now: number) {
@@ -1179,14 +1243,15 @@ function frame(now: number) {
    materials and lights, so its shaders are in already and it draws at once; the icons likewise. */
 let mascotsWarm = false;
 let iconsWarm = false;
-/** An icon in a cafe's colours has been compiled (Icon): later ones draw at once. */
-let tintWarm = false;
+/** The props whose shaders are in, in a cafe's colours: another like them is drawn at once. */
+export const tintsWarm = new Set<string>();
+let tintsWarming: Promise<void> | null = null;
 let warming: Promise<void> | null = null;
 let iconsWarming: Promise<void> | null = null;
 
 /** Resolves once every shader the renderer has been given is compiled (at once where it can't tell). The
     typings leave out isReady(), which three.js has had since r158 (what compileAsync() waits on). */
-function shadersReady(r: WebGLRenderer) {
+export function shadersReady(r: WebGLRenderer) {
   const programs = () => (r.info.programs ?? []) as unknown as { isReady?: () => boolean }[];
   return new Promise<void>((done) => {
     const check = () => (programs().every((p) => p.isReady?.() !== false) ? done() : void window.setTimeout(check, 16));
@@ -1235,7 +1300,7 @@ function compileCut(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCa
  * where no one sees it (the shared renderer's canvas isn't on the page). That's each shader's first use,
  * with the textures and shapes sent to the GPU, and it compiles the one compiling ahead can't: the shadow's.
  */
-function drawAll(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
+export function drawAll(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
   const shown: Object3D[] = [];
   const culled: Object3D[] = [];
   scene.traverse((o) => {
@@ -1294,6 +1359,54 @@ function warmIcons() {
 }
 
 /**
+ * Gets ready what props in a cafe's colours share, the page carrying on meanwhile: their shapes, made a little at a time,
+ * and the studio they reflect (iconEnv), whose own shaders are compiled before it's baked.
+ */
+export function warmTints() {
+  tintsWarming ??= (async () => {
+    await pageStill();
+    await inSlices(kitStep);
+    const e = engine();
+    if (!e || e.warm) return;
+    const pm = new PMREMGenerator(e.renderer);
+    // three.js has no way to ask for these shaders ahead, so it's done with its own parts (0.185). Should they ever change,
+    // the shaders are compiled as they're used, and the page waits for them.
+    const inside = pm as unknown as Partial<{
+      _setSize(size: number): void;
+      _allocateTargets(): ReturnType<PMREMGenerator['fromScene']>;
+      _ggxMaterial: Material;
+      _blurMaterial: Material;
+    }>;
+    if (inside._setSize && inside._allocateTargets) {
+      inside._setSize(256);
+      const target = inside._allocateTargets();
+      // For drawing a shape with points into a texture, as they will be: both are part of which shader they are.
+      const shape = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(3), 3));
+      const camera = new PerspectiveCamera();
+      e.renderer.setRenderTarget(target);
+      for (const m of [inside._ggxMaterial, inside._blurMaterial]) if (m) e.renderer.compile(new Mesh(shape, m), camera);
+      e.renderer.setRenderTarget(null);
+      shape.dispose();
+      target.dispose();
+      await shadersReady(e.renderer);
+      await pageStill();
+    }
+    if (engine()) e.warm = iconEnv(e.renderer, pm);
+  })().catch(() => undefined);
+  return tintsWarming;
+}
+
+/** Compiles what's in `scene` and waits for it, the page carrying on: drawn after that, it holds nothing up. */
+export async function compiled(scene: Scene, camera: PerspectiveCamera) {
+  await pageStill();
+  const r = engine()?.renderer;
+  if (!r) return;
+  r.compile(scene, camera);
+  await shadersReady(r);
+  await pageStill();
+}
+
+/**
  * Compiles only the first mascot's shaders (as its camera sees it), then draws it whole once (drawAll) so
  * the welcome 3D bunny hop starts as early as possible. Card icons warm up lazily in the background right after.
  */
@@ -1322,9 +1435,11 @@ function warmUp(first: Mascot) {
 }
 
 /* Where the pointer is: a mouse as it moves, a finger where it last touched (for a moment). */
-let pointer: { x: number; y: number; until: number } | null = null;
+export let pointer: { x: number; y: number; until: number } | null = null;
 let listening = false;
-function listen() {
+/** A finger dragging a mascot, say: where it is now, for a moment. */
+export const pointAt = (x: number, y: number) => (pointer = { x, y, until: performance.now() + 1500 });
+export function listen() {
   if (listening) return;
   listening = true;
   window.addEventListener(
@@ -1380,9 +1495,9 @@ export interface MountOptions {
 }
 
 /** How far a pointer moves before a press is a grab rather than a tap, in px. */
-const SLOP = 6;
+export const SLOP = 6;
 /** A flick this fast (px per ms) as it's let go spins it round once. */
-const FLICK = 0.55;
+export const FLICK = 0.55;
 
 /* The welcome (joy()): the bunny pops up out of the floor, beaming, then jumps for joy: down into a crouch, up
    and right round in the air, and a squashy landing, all of it very quick. */
@@ -1534,7 +1649,8 @@ function shadesFrame(ms: number, put: boolean) {
   return f;
 }
 
-const views = new WeakMap<Element, Mascot>();
+/** The mascot in each box (.rm-m3). */
+export const views = new WeakMap<Element, MascotView>();
 
 class Mascot implements MascotView {
   scene = new Scene();
@@ -1727,7 +1843,7 @@ class Mascot implements MascotView {
       this.o.onGrab?.('start');
     }
     // Its eyes stay on the finger.
-    pointer = { x: e.clientX, y: e.clientY, until: performance.now() + 1500 };
+    pointAt(e.clientX, e.clientY);
     this.dirty = true;
     kick();
   };
@@ -2861,7 +2977,7 @@ function facetStar(outer = 1, inner = 0.47, apex = 0.36, edge = 0.075, points = 
 }
 
 /** An icon's prop, modelled. */
-function iconModel(name: PropIcon, k: Kit) {
+export function iconModel(name: PropIcon, k: Kit) {
   const model = new Group();
   if (name === 'coin') model.add(coinModel(putPlain, k));
   else if (name === 'tag') model.add(tagModel(putPlain, k));
@@ -2876,19 +2992,16 @@ function iconModel(name: PropIcon, k: Kit) {
  * glossy paint: the coin gold metal, brushed, with its star and ring polished; the price tag a satin lacquer
  * with its % in ink and a gold eyelet round the hole; the rating star a gold one cut like a gem; the pin
  * lacquered with a warm white dot; the game pad soft-touch graphite with keys in its shades and the colour.
- * Every gold is the accent as metal. Copies of the kit's materials (the mascot and other icons keep theirs);
- * returns them, for disposing.
+ * Every gold is the accent as metal. They're copies of the kit's materials: the mascot and other icons keep theirs.
  */
-function tintIcon(model: Object3D, { mat: m, geo: g, tex: t }: Kit, tint: string, name: PropIcon): Material[] {
+function tintIcon(model: Object3D, { mat: m, geo: g, tex: t }: Kit, tint: string, name: PropIcon) {
   const { h, s, l } = new Color(tint).getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace);
-  const own: Material[] = [];
   const hsl = (c: Color, sat: number, light: number) => c.setHSL(h, clamp(sat, 0, 1), clamp(light, 0, 0.9), SRGBColorSpace);
-  const keep = <M extends Material>(mat: M) => (own.push(mat), mat);
   /** The accent as metal: brushed (rougher) or polished, a touch lighter or deeper. */
-  const gold = (rough: number, lift = 0) => keep(phys({ metalness: 1, roughness: rough, color: hsl(new Color(), s * 0.9, l * 0.94 + lift) }));
+  const gold = (rough: number, lift = 0) => phys({ metalness: 1, roughness: rough, color: hsl(new Color(), s * 0.9, l * 0.94 + lift) });
   const swap = new Map<Material, Material>();
   if (name === 'coin') {
-    const coin = keep((m.coin as MeshPhysicalMaterial).clone());
+    const coin = (m.coin as MeshPhysicalMaterial).clone();
     hsl(coin.color, s * 0.9, l * 0.9);
     coin.metalness = 1;
     coin.roughness = 0.36;
@@ -2897,17 +3010,17 @@ function tintIcon(model: Object3D, { mat: m, geo: g, tex: t }: Kit, tint: string
     swap.set(m.white, gold(0.14, 0.06));
     swap.set(m.pale, gold(0.18));
   } else if (name === 'tag' || name === 'pin') {
-    const lacquer = keep((m.blue as MeshPhysicalMaterial).clone());
+    const lacquer = (m.blue as MeshPhysicalMaterial).clone();
     hsl(lacquer.color, s, l * 0.84);
     lacquer.roughness = 0.42;
     lacquer.clearcoat = 0.55;
     lacquer.clearcoatRoughness = 0.24;
     swap.set(m.blue, lacquer);
-    swap.set(m.white, keep(name === 'tag'
+    swap.set(m.white, name === 'tag'
       ? phys({ color: '#1B1A18', roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.2 })
-      : phys({ color: '#FFFCF5', roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.15 })));
+      : phys({ color: '#FFFCF5', roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.15 }));
   } else if (name === 'pad') {
-    const pad = keep((m.pad as MeshPhysicalMaterial).clone());
+    const pad = (m.pad as MeshPhysicalMaterial).clone();
     pad.color.set('#26272B');
     pad.roughness = 0.58;
     pad.clearcoat = 0.18;
@@ -2915,11 +3028,11 @@ function tintIcon(model: Object3D, { mat: m, geo: g, tex: t }: Kit, tint: string
     pad.bumpMap = t.grain;
     pad.bumpScale = 0.02;
     swap.set(m.pad, pad);
-    swap.set(m.padKey, keep(phys({ color: '#3B3D42', roughness: 0.34, clearcoat: 0.5, clearcoatRoughness: 0.2 })));
-    swap.set(m.slot, keep(phys({ color: '#141518', roughness: 0.6 })));
-    const key = (light: number) => keep(phys({ color: hsl(new Color(), s, light), roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 }));
+    swap.set(m.padKey, phys({ color: '#3B3D42', roughness: 0.34, clearcoat: 0.5, clearcoatRoughness: 0.2 }));
+    swap.set(m.slot, phys({ color: '#141518', roughness: 0.6 }));
+    const key = (light: number) => phys({ color: hsl(new Color(), s, light), roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 });
     swap.set(m.btnA, key(l * 0.9));
-    swap.set(m.btnB, keep(phys({ color: '#D9D4CA', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 })));
+    swap.set(m.btnB, phys({ color: '#D9D4CA', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.06 }));
     swap.set(m.btnC, key(l * 0.7));
   } else if (name === 'star') {
     swap.set(m.starTop, gold(0.2, 0.02));
@@ -2948,12 +3061,24 @@ function tintIcon(model: Object3D, { mat: m, geo: g, tex: t }: Kit, tint: string
       body?.parent?.add(e);
     }
   }
-  return own;
+}
+
+/** Props in a cafe's colours, each made once: every copy shares its shapes and materials, so its shaders stay in for the next. */
+const tinted = new Map<string, Object3D>();
+/** A copy of the prop `name` in `tint`. The first time, `make` models it and it's coloured as `like` is. */
+export function tintedProp(name: string, tint: string, like: PropIcon, make: () => Object3D) {
+  let model = tinted.get(name + tint);
+  if (!model) {
+    model = make();
+    tintIcon(model, kit(), tint, like);
+    tinted.set(name + tint, model);
+  }
+  return model.clone();
 }
 
 /** An icon's studio: the mascot's surroundings, a key light and a rim light, and no shadow; in a cafe's own
     colours, the neutral one (iconEnv) and white light, so nothing picks up the mascot's blue. */
-function iconStudio(scene: Scene, tinted = false) {
+export function iconStudio(scene: Scene, tinted = false) {
   const e = engine() as Engine;
   if (tinted) e.warm ??= iconEnv(e.renderer);
   scene.environment = tinted ? (e.warm as Texture) : e.env;
@@ -2992,7 +3117,7 @@ class Icon implements Drawable, IconView {
   turner = new Group();
   rest: [number, number, number];
   /** Half the size it needs to fit, whichever way it's turned. */
-  fit: number;
+  fit = 1;
   pw = 0;
   ph = 0;
   visible = true;
@@ -3001,8 +3126,6 @@ class Icon implements Drawable, IconView {
   /** Its shaders still compiling (warmUp): nothing's drawn till they're in. */
   cold = false;
   ready: Promise<void>;
-  /** Its own materials, where it's drawn in a cafe's colour (tintIcon). */
-  own: Material[] = [];
   spinAt = -1e9;
   wasSpinning = false;
   ro: ResizeObserver;
@@ -3011,26 +3134,15 @@ class Icon implements Drawable, IconView {
   constructor(
     public cv: HTMLCanvasElement,
     public box: HTMLElement,
-    name: PropIcon,
+    private name: PropIcon,
     private onLost: () => void,
-    tint?: string,
+    private tint?: string,
   ) {
     this.ctx = cv.getContext('2d') as CanvasRenderingContext2D;
     this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    iconStudio(this.scene, !!tint);
-    const k = kit();
-    const model = iconModel(name, k);
-    if (tint) this.own = tintIcon(model, k, tint, name);
-    // Centred on its middle, so it turns in place.
-    const b = new Box3().setFromObject(model);
-    model.position.sub(b.getCenter(new Vector3()));
-    const h = b.getSize(new Vector3()).multiplyScalar(0.5);
-    this.fit = 1.08 * Math.max(Math.hypot(h.x, h.z), Math.hypot(h.y, h.z));
-    this.turner.add(model);
-    this.scene.add(this.turner);
     this.rest = ICON_REST[name];
-    this.turner.rotation.set(...this.rest);
-
+    const warm = tint ? tintsWarm.has(name) : iconsWarm;
+    if (warm) this.build();
     this.ro = new ResizeObserver(() => this.measure());
     this.ro.observe(box);
     this.io = new IntersectionObserver(
@@ -3046,28 +3158,48 @@ class Icon implements Drawable, IconView {
     this.io.observe(cv);
     this.measure();
     live.add(this);
-    if (iconsWarm && (!tint || tintWarm)) {
+    if (warm) {
       // Drawn now, before the browser paints.
       this.ready = Promise.resolve();
       this.step(performance.now());
     } else {
-      // Its shaders aren't in yet. Start/wait on the dedicated icon warm-up so it never stalled the welcome hop;
-      // the first icon in a cafe's colours then compiles those materials too, ahead of its first frame.
       this.cold = true;
-      this.ready = warmIcons().then(() => {
-        const e = engine();
-        if (!tint || tintWarm || !e) return;
-        e.renderer.compile(this.scene, this.camera);
-        return shadersReady(e.renderer).then(() => {
-          tintWarm = true;
-        });
-      }).then(pageStill).then(() => {
-        if (!live.has(this)) return;
-        this.cold = false;
-        this.dirty = true;
-        this.step(performance.now());
-      });
+      this.ready = this.start().catch(() => this.lost());
     }
+  }
+
+  /** Its model, in its studio. */
+  private build() {
+    const { name, tint } = this;
+    iconStudio(this.scene, !!tint);
+    const model = tint ? tintedProp(name, tint, name, () => iconModel(name, kit())) : iconModel(name, kit());
+    // Centred on its middle, so it turns in place.
+    const b = new Box3().setFromObject(model);
+    model.position.sub(b.getCenter(new Vector3()));
+    const h = b.getSize(new Vector3()).multiplyScalar(0.5);
+    this.fit = 1.08 * Math.max(Math.hypot(h.x, h.z), Math.hypot(h.y, h.z));
+    this.turner.add(model);
+    this.turner.rotation.set(...this.rest);
+    this.scene.add(this.turner);
+  }
+
+  /** The first like it: nothing's drawn till its shaders are in, and none of that holds up the page (the welcome's hop, a
+      card opening): its flat icon shows meanwhile. */
+  private async start() {
+    const { name, tint } = this;
+    await (tint ? warmTints() : warmIcons());
+    await pageStill();
+    if (!live.has(this) || !engine()) return;
+    this.build();
+    this.measure();
+    if (tint && !tintsWarm.has(name)) {
+      await compiled(this.scene, this.camera);
+      if (!live.has(this) || !engine()) return;
+      tintsWarm.add(name);
+    }
+    this.cold = false;
+    this.dirty = true;
+    this.step(performance.now());
   }
 
   measure() {
@@ -3139,7 +3271,6 @@ class Icon implements Drawable, IconView {
     this.ro.disconnect();
     this.io.disconnect();
     this.scene.clear();
-    this.own.forEach((m) => m.dispose());
   }
 }
 

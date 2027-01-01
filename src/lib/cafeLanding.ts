@@ -1,17 +1,16 @@
 import type { HomeTalk } from '@/components/dinein/RamyunHome';
 import type { CafePalette } from '@/components/dinein/ramyunKit';
 import type { CafeFlair } from '@/components/dinein/popFlair';
+import type { MascotKind } from '@/components/dinein/mascotKind';
 import type { ShowcaseBanner, ShowcaseVibe } from '@/components/dinein/StudioShowcase';
 
 /**
- * A round story on the app menu's front page (AppMenu): an offer or a section, drawn as words in a dark circle,
- * with a short label under it.
+ * A round story on the app menu's front page (AppMenu): an offer or a section, struck as a coin with its words
+ * pressed into it, with a short label under it.
  */
 export type MenuCircle = {
-  /** The words in the circle, a line each. */
+  /** The words on the coin, a line each. */
   art: string[];
-  /** 'block' (the default): condensed capitals, for an offer. 'script': one handwritten word, for a section. */
-  type?: 'block' | 'script';
   label: string;
   /** What a tap opens: a section of the menu, one of the landing's places, or one of the menu's tabs. */
   to: { group: string } | { place: 'offers' | 'games' | 'rewards' } | { tab: 'offers' | 'rewards' };
@@ -19,7 +18,7 @@ export type MenuCircle = {
 
 /**
  * The menu as an app (AppMenu), after a coffee chain's ordering app the user sent (2026-12-31): a front page with
- * search, round stories, the cafe's offer banners and its picks, every section as a grid and as a sidebar, the
+ * search, round stories, the cafe's picks and its offer banners, every section as a grid and as a sidebar, the
  * offers, the rewards and a profile, with a tab bar along the bottom. Only the menu has the tab bar: the landing
  * never does.
  */
@@ -29,7 +28,7 @@ export type MenuApp = {
   circles: MenuCircle[];
   /** The line under "Top picks!". */
   picksSub: string;
-  /** A banner for one section, two of its photographed dishes called out with their own descriptions. */
+  /** One section's card: its cover photo, then its photographed dishes to add from, with their own descriptions. */
   feature?: { group: string; title: string; sub: string };
   /** A grid of dishes on the front page, from these sections. */
   grid?: { title: string; sub: string; groups: string[] };
@@ -54,7 +53,17 @@ export type LandingCafe = {
   coverSign?: boolean;
   /** The cafe's logo, at the top of the landing in place of its name (which stays as its text alternative). */
   logoUrl?: string;
-  /** The bunny's lines that belong to the cafe. */
+  /**
+   * The cafe's own mascot, in the Grabbit bunny's place on its landing, places, menu app and cart. None keeps the
+   * bunny.
+   */
+  mascot?: MascotKind;
+  /**
+   * The New Year touch (NewYear.tsx): soft snow over its pages and a few wishes, up to and including this day
+   * (YYYY-MM-DD, whose year is the one wished). Gone by itself after it; none without it.
+   */
+  newYear?: string;
+  /** The mascot's lines that belong to the cafe. */
   talk: HomeTalk;
   /** The menu's sections in this order; sections not named follow in the menu's own order. */
   groupOrder?: string[];
@@ -104,6 +113,8 @@ const HIMS_KNOWLEDGE_PARK: LandingCafe = {
   // yellow is only 2:1) and the footer, the places' main button and the menu's books.
   palette: { paper: '#FFFFFF', accent: '#FFA53C', deep: '#1B1A18', on: '#1B1A18', ink: '#1B1A18' },
   // The user's Gen-Z ask (2026-12-24), after a quick-commerce app reference: condensed capitals, grey tiles, round "+".
+  // With the menu app below it's worn soft (POP_SOFT_CSS, CART_APP_CSS: "remove extra brutalism", 2026-12-31), the
+  // edge kept only in the titles' capitals and each screen's big cards ("a bit brutalism ... too minimally").
   flair: 'pop',
   // The user's ask (2026-12-31), after a coffee chain's app: the menu as an app, in these colours. The circles'
   // offers are the brand's own banners below (thehims.cafe); the sections are this outlet's.
@@ -113,12 +124,12 @@ const HIMS_KNOWLEDGE_PARK: LandingCafe = {
     circles: [
       { art: ['REFER', 'A FRIEND'], label: 'Refer a friend', to: { place: 'offers' } },
       { art: ['BUY 1', 'GET 1'], label: 'Lava burger', to: { group: 'Mountain Burgers' } },
-      { art: ['Momos'], type: 'script', label: 'Momos', to: { group: 'Himalayan Dumplings' } },
+      { art: ['MOMOS'], label: 'Momos', to: { group: 'Himalayan Dumplings' } },
       { art: ['FREE', 'ICED TEA'], label: 'Above ₹199', to: { group: 'Iced Tea' } },
       { art: ['₹120', 'COFFEE'], label: 'Cappuccino', to: { group: 'Hot Drinks' } },
-      { art: ['Frappes'], type: 'script', label: 'Frappes', to: { group: 'Peak Brew Frappe' } },
+      { art: ['FRAPPES'], label: 'Frappes', to: { group: 'Peak Brew Frappe' } },
       { art: ['COLLECT', 'STAMPS'], label: 'Rewards', to: { tab: 'rewards' } },
-      { art: ['Mojitos'], type: 'script', label: 'Mocktails', to: { group: 'Mocktails' } },
+      { art: ['MOJITOS'], label: 'Mocktails', to: { group: 'Mocktails' } },
     ],
     picksSub: 'The Hims Cafe’s own favourites.',
     // Its four momos: Himalayan steam, creamy (Afghani), smoked fire (tandoori) and jhol (Darjeeling).
@@ -130,6 +141,10 @@ const HIMS_KNOWLEDGE_PARK: LandingCafe = {
   coverSign: true,
   // The brand's own logo, as thehims.cafe shows it (2026-12-24), trimmed to its edges. It's on white, as the page is.
   logoUrl: '/cafes/the-hims-cafe/logo.png',
+  // The user's own character (2027-01-01), for this outlet only: a shaggy brown yak in a mustard scarf (YakMascot).
+  mascot: 'yak',
+  // Snow and a few wishes (the user's ask, 2027-01-01), for the first half of January.
+  newYear: '2027-01-15',
   talk: {
     hi: 'Namaste!',
     tip: 'Psst… don’t skip the momos!',
@@ -207,3 +222,8 @@ const LANDING: Record<string, LandingCafe> = {
 };
 
 export const landingCafe = (slug: string): LandingCafe | null => LANDING[slug] ?? null;
+
+/** The year a cafe's New Year touch wishes at `now`: up to and including its last day on India's clock, else null. */
+export function newYearOn(last: string | undefined, now: number): number | null {
+  return last && now <= Date.parse(`${last}T23:59:59.999+05:30`) ? Number(last.slice(0, 4)) : null;
+}

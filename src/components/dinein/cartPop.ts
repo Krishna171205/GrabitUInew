@@ -21,18 +21,21 @@
  * button, and along its top a yellow band only for what is true of this order (what it saves, or the coins the cafe
  * gives back). Nothing about paying changes.
  *
- * That layout is soft, as the menu app is (appMenuStyles.ts: "remove extra brutalism"): none of the pop dress's ink
- * outlines, offset shadows, crooked stickers or Anton capitals, but Satoshi in light weights, white cards with a
- * hairline, and the picked thing plain yellow.
+ * That layout is soft, as the menu app is (appMenuStyles.ts: "remove extra brutalism"): Satoshi in light weights,
+ * white cards with a hairline, the picked thing plain yellow, no crooked stickers. As there, a little of the pop
+ * dress's edge stays in two places: headings keep its Anton capitals, and the order's card, the biggest here, has a
+ * thin ink line and a small hard shadow. Prices stay in Satoshi (Anton has no rupee sign).
  */
 import type { CSSProperties } from 'react';
 import { landingCafe } from '@/lib/cafeLanding';
+import type { MascotKind } from './mascotKind';
 
 /**
  * A cafe's dress for its cart, from its landing's config: the flair, the palette it needs, the menu app's layout, and
- * for that layout the logo a dish with no photo shows (as AppMenu's Photo does).
+ * for that layout the logo a dish with no photo shows (as AppMenu's Photo does) and the mascot an empty cart does, and the
+ * last day of its New Year touch.
  */
-export function cartDress(slug: string): { flair?: 'pop'; style?: CSSProperties; layout?: 'app'; logo?: string } {
+export function cartDress(slug: string): { flair?: 'pop'; style?: CSSProperties; layout?: 'app'; logo?: string; mascot?: MascotKind; newYear?: string } {
   const c = landingCafe(slug);
   if (c?.flair !== 'pop') return {};
   const logo = c.menuApp ? c.logoUrl : undefined;
@@ -44,6 +47,8 @@ export function cartDress(slug: string): { flair?: 'pop'; style?: CSSProperties;
     } as CSSProperties,
     layout: c.menuApp ? 'app' : undefined,
     logo,
+    mascot: c.mascot,
+    newYear: c.newYear,
   };
 }
 
@@ -184,20 +189,19 @@ const A = ':is(.gb-cart-root, .gb-cart-empty)[data-flair="pop"][data-layout="app
 export const CART_APP_CSS = `
 ${A} {
   --app-night: #161513; --app-line: #E7E5DF; --app-ease: cubic-bezier(.2,.9,.2,1);
-  --pop-display: var(--font-ui), sans-serif;
   color: var(--pop-ink); letter-spacing: 0;
 }
 /* The cart's own inline weights, a step lighter. Satoshi ships in 400, 500, 700 and 900 only, so 600 draws as bold
    and 800 as black. */
 ${A} [style*="font-weight: 800"] { font-weight: 700 !important; }
 ${A} [style*="font-weight: 600"] { font-weight: 400 !important; }
-${A} .gb-serif { font-weight: 700 !important; line-height: 1.25 !important; letter-spacing: -.01em; text-transform: none; }
+${A} :is(.gb-serif, .gb-cart-title) { font-family: var(--pop-display); font-weight: 400 !important; font-synthesis: none; line-height: 1.1 !important; letter-spacing: .015em; text-transform: uppercase; }
 
 /* The bar: a plain chevron on the left, Cart in the middle. */
 ${A} .gb-cart-bar { border-bottom: 0 !important; }
 ${A} .gb-cart-head { position: relative; min-height: 38px; }
 ${A} .gb-cart-head > button { width: 44px !important; height: 44px !important; margin: -3px 0 -3px -12px; background: none !important; }
-${A} .gb-cart-title { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; font-family: var(--font-ui), sans-serif; font-size: 18px; font-weight: 700; letter-spacing: -.01em; color: var(--pop-ink); }
+${A} .gb-cart-title { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; font-size: 21px; color: var(--pop-ink); }
 
 /* Where the order goes: a black strip from edge to edge, the count in the yellow. */
 ${A} .gb-cart-where { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--app-night); color: #fff; animation: gb-app-fade .45s ease backwards; }
@@ -207,12 +211,14 @@ ${A} .gb-cart-where-t small { display: block; font-size: 13px; font-weight: 400;
 ${A} .gb-cart-where-t > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 ${A} .gb-cart-where b { flex: none; color: var(--pop-accent); font-size: 14px; font-weight: 500; }
 
-/* The order in a white card with a hairline: each dish's photo with its veg mark, a light name, the menu's stepper and
+/* The order, in the page's one card with an ink line and a hard shadow: each dish's photo with its veg mark, a light name, the menu's stepper and
    the line's total. The price of one shows only where the total isn't that already. */
-${A} .gb-cart-items { margin: 14px 16px 0; padding: 2px 12px 0 !important; border: 1px solid var(--app-line); border-radius: 18px; background: #fff; animation: gb-app-rise .45s var(--app-ease) .05s backwards; }
+${A} .gb-cart-items { margin: 14px 16px 0; padding: 2px 12px 0 !important; border: 1.5px solid var(--pop-ink); border-radius: 18px; background: #fff; box-shadow: 3px 3px 0 var(--pop-ink); animation: gb-app-rise .45s var(--app-ease) .05s backwards; }
 ${A} .gb-cart-line { border-bottom-color: var(--app-line) !important; }
 ${A} .gb-cart-line:has(+ .gb-cart-more-row) { border-bottom: 0 !important; }
 ${A} .gb-cart-thumb { display: block; position: relative; flex: none; width: 56px; height: 56px; border-radius: 14px; overflow: hidden; background: var(--pop-tile); }
+/* Photos a shade closer than their frames: one of the menu's has a green line baked into its sides. */
+${A} :is(.gb-cart-thumb, .gb-rec-photo):not([data-logo]) > img { transform: scale(1.05); }
 ${A} .gb-cart-thumb > span { position: absolute; z-index: 1; left: 4px; top: 4px; background: #fff; }
 ${A} .gb-cart-line-name { font-size: 14.5px !important; font-weight: 500 !important; line-height: 1.3; letter-spacing: -.005em; }
 ${A} .gb-cart-line-price { font-size: 13px !important; color: var(--pop-grey) !important; }
@@ -226,7 +232,7 @@ ${A} .gb-cart-line > div:not([class]) > div:not([class]) button { font-size: 14p
 ${A} .gb-cart-line > div:not([class]) > div:not([class]) input { font-size: 16px !important; font-weight: 400 !important; }
 ${A} .gb-cart-line > div:not([class]) > div:not([class]) > div > div:last-child > button:last-child:not(:disabled) { background: var(--pop-accent) !important; color: var(--pop-ink) !important; font-weight: 700 !important; }
 ${A} :is(input, textarea)::placeholder { color: #7D786D; opacity: 1; }
-${A} .gb-cart-line-total { min-width: 40px !important; font-size: 14.5px !important; font-weight: 700 !important; letter-spacing: 0; }
+${A} .gb-cart-line-total { min-width: 40px !important; font-family: inherit; font-size: 14.5px !important; font-weight: 700 !important; letter-spacing: 0; }
 ${A} .gb-stepper { border-radius: 12px !important; }
 ${A} .gb-stepper button { width: 27px !important; }
 /* Add more items and the note: rows across the card's foot, each with a round button. */
@@ -242,7 +248,7 @@ ${A} [data-logo] > img { display: none; }
 ${A} [data-logo]::after { content: ''; position: absolute; inset: 0; background: var(--app-logo) center / 62% auto no-repeat; mix-blend-mode: multiply; pointer-events: none; }
 
 /* Coupons: a black bar that opens the offers. */
-${A} .gb-cart-coupons { display: flex; align-items: center; gap: 11px; width: calc(100% - 32px); margin: 14px 16px 0; padding: 14px 12px 14px 16px; border: 0; border-radius: 14px; background: var(--app-night); color: var(--pop-accent); font: inherit; font-size: 14.5px; font-weight: 500; letter-spacing: 0; text-align: left; cursor: pointer; transition: transform 200ms var(--app-ease); animation: gb-app-rise .45s var(--app-ease) .1s backwards; }
+${A} .gb-cart-coupons { display: flex; align-items: center; gap: 11px; width: calc(100% - 32px); margin: 17px 16px 0; padding: 14px 12px 14px 16px; border: 0; border-radius: 14px; background: var(--app-night); color: var(--pop-accent); font: inherit; font-size: 14.5px; font-weight: 500; letter-spacing: 0; text-align: left; cursor: pointer; transition: transform 200ms var(--app-ease); animation: gb-app-rise .45s var(--app-ease) .1s backwards; }
 ${A} .gb-cart-coupons-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ${A} .gb-cart-coupons b { flex: none; display: inline-flex; align-items: center; font-weight: 500; }
 ${A} .gb-cart-coupons:disabled { cursor: default; color: rgba(255,255,255,.74); }
@@ -257,7 +263,7 @@ ${A} .gb-cart-modes button[aria-pressed="true"] { color: var(--pop-accent) !impo
    attention glows in the yellow. */
 ${A} :is(.gb-cart-card, .gb-cart-pay, .gb-cart-dine) { margin-top: 14px !important; padding: 16px !important; border: 1px solid var(--app-line) !important; border-radius: 18px !important; background: #fff !important; }
 ${A} .gb-shake { border-color: var(--pop-accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--pop-accent) 45%, transparent) !important; }
-${A} :is(.gb-cart-card, .gb-cart-pay, .gb-cart-dine) .gb-serif { font-size: 17px !important; }
+${A} :is(.gb-cart-card, .gb-cart-pay, .gb-cart-dine) .gb-serif { font-size: 20px !important; }
 ${A} .gb-card-sub { margin: 3px 0 0 28px !important; font-size: 13px !important; font-weight: 400 !important; line-height: 1.4; color: var(--pop-grey) !important; }
 ${A} .gb-cart-pill { background: var(--pop-tile) !important; font-size: 13px !important; font-weight: 500 !important; }
 ${A} .gb-cart-pill[data-on] { background: var(--pop-accent) !important; box-shadow: none; }
@@ -269,12 +275,13 @@ ${A} .gb-slot[aria-pressed="true"] { background: var(--pop-accent) !important; b
 ${A} .gb-slot:disabled { background: transparent !important; }
 ${A} .gb-pay-opt { border: 1px solid var(--app-line) !important; border-radius: 14px !important; background: #fff !important; }
 ${A} .gb-pay-opt[aria-pressed="true"] { border: 1.5px solid var(--pop-accent) !important; box-shadow: none; }
+${A} .gb-pay-opt:not([aria-pressed="true"]) > div:last-child { border-color: var(--gb-muted-2) !important; }
 
 /* Complete your meal with: no box, but a heading over the menu app's own tiles. */
 ${A} .gb-rec { margin: 26px 0 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; }
 ${A} .gb-rec > div:first-child { margin-bottom: 11px !important; padding: 0 16px !important; }
 ${A} .gb-rec > div:first-child > div:first-child { display: none !important; }
-${A} .gb-rec .gb-rec-title { font-size: 20px !important; }
+${A} .gb-rec .gb-rec-title { font-size: 25px !important; }
 ${A} .gb-rec-tabs { gap: 8px !important; margin: 0 0 13px !important; padding: 0 16px !important; border-radius: 0 !important; }
 ${A} .gb-rec-tabs button { padding: 8px 15px !important; background: var(--pop-tile) !important; font-size: 13.5px !important; font-weight: 500 !important; }
 ${A} .gb-rec-tabs button[aria-pressed="true"] { background: var(--pop-accent) !important; color: var(--pop-ink) !important; }
@@ -285,7 +292,7 @@ ${A} .gb-rec-item > div:last-child { padding: 8px 2px 0 !important; }
 ${A} .gb-rec-add { z-index: 1; right: 6px !important; bottom: 6px !important; width: 42px !important; height: 32px !important; border: 1.5px solid var(--pop-accent) !important; border-radius: 12px !important; background: #fff !important; box-shadow: none !important; }
 ${A} .gb-rec-add:active { transform: scale(.92); background: var(--pop-accent) !important; }
 ${A} .gb-rec-name { font-size: 14px !important; font-weight: 500 !important; }
-${A} .gb-rec-price { margin-top: 3px !important; font-size: 14.5px !important; font-weight: 700 !important; letter-spacing: 0; }
+${A} .gb-rec-price { margin-top: 3px !important; font-family: inherit; font-size: 14.5px !important; font-weight: 700 !important; letter-spacing: 0; }
 
 /* The bill as rows with an icon: Total bill opens what it's made of; FAQs under it. The total is that row's, so To pay
    goes. */
@@ -325,18 +332,18 @@ ${A} :is(.gb-pay-cta, .gb-cart-go) { border: 0 !important; border-radius: 14px !
 ${A} .gb-pay-cta { min-height: 54px; }
 ${A} .gb-pay-cta:active:not(:disabled), ${A} .gb-cart-go:active { transform: scale(.98); box-shadow: none !important; }
 ${A} :is(.gb-pay-cta-total, .gb-pay-cta-label .gb-ms) { display: none !important; }
-${A} :is(.gb-pay-cta-label, .gb-cart-go) { font-size: 16.5px !important; font-weight: 700 !important; letter-spacing: -.005em !important; text-transform: none !important; }
+${A} :is(.gb-pay-cta-label, .gb-cart-go) { font-family: inherit; font-size: 16.5px !important; font-weight: 700 !important; letter-spacing: -.005em !important; text-transform: none !important; }
 ${A} :is(.gb-cart-coupons, .gb-bill-total, .gb-bill-faq, .gb-cart-more, .gb-cart-go):focus-visible { outline: 2.5px solid var(--pop-ink); outline-offset: 2px; }
 
 /* Nothing in it yet: the bunny waves (EmptyCartBunny). */
 ${A} .gb-cart-bun { display: block; width: 172px; height: 187px; margin-bottom: 2px; }
-${A}.gb-cart-empty .gb-serif { font-size: 21px !important; }
+${A}.gb-cart-empty .gb-serif { font-size: 27px !important; }
 ${A}.gb-cart-empty .gb-serif + div { font-size: 15px !important; font-weight: 400 !important; }
 ${A} .gb-cart-go { padding: 15px 28px !important; }
 
 /* Two columns from 1180px (globals.css): the cards there drop their side margins, so these line up with them. */
 @media (min-width: 1180px) {
-  ${A} :is(.gb-cart-where, .gb-cart-items, .gb-cart-coupons) { margin-left: 0 !important; margin-right: 0 !important; }
+  ${A} :is(.gb-cart-where, .gb-cart-items, .gb-cart-coupons, .gb-cart-pay, .gb-cart-dine) { margin-left: 0 !important; margin-right: 0 !important; }
   ${A} .gb-cart-where { border-radius: 16px; }
   ${A} .gb-cart-coupons { width: 100%; }
   ${A} .gb-cart-items { padding: 2px 20px 0 !important; }

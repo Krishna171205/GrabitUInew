@@ -5,18 +5,20 @@
  * renderMenu), ordering through Grabbit's cart (MenuClient's, as DistrictMenu does).
  *
  * A tab bar runs along the bottom: Home, Category, the day's offers (the raised circle), Rewards and the Cart.
- * - Home: a header over the cafe's own photo, its lit sign and whether it's open (or its name drawn lit up, without
- *   a photo), with the greeting and the outlet, search, Order again and a row of coins (its offers and a few
- *   sections), melting into the white page; then Top picks!, on a phone's first screen, its offer banners, one
- *   section as a banner with its dishes to add from, and a grid of dishes.
+ * - Home: a dark header with the greeting and the outlet, search and Order again, the cafe's hours over its own lit
+ *   sign in its photo (or its name drawn lit up, without a photo) and a row of coins (its offers and a few
+ *   sections); then Top picks!, on a phone's first screen, its offer banners, one section as a photo banner over its
+ *   dishes, and a grid of dishes.
  * - Category: every section as a photo tile; a tile opens the sections in a sidebar with its dishes beside it.
  * - Offers: the cafe's own offer banners, Grabbit's live offers and a way to bring a friend.
  * - Rewards: the cafe's stamp card and coins as cards (Explore), and where the guest is on them (Active).
  * - Cart: Grabbit's cart page.
  * The avatar opens a profile: the guest's account, orders, rewards, help and the legal pages.
  *
- * A dish's Add puts it straight in the cart, where it flies to the cart's tab, when it has nothing to choose, and
- * opens its sheet when it has; once in, Add turns into a stepper. Each screen and sheet adds a history entry on
+ * A dish is its photo, its name and its price, with Add in the photo's corner and nothing else on it: where every dish
+ * is veg, that's said once (AllVeg) rather than marked on each. Add puts it straight in the cart, where it flies to
+ * the cart's tab, when it has nothing to choose, and opens the add-on sheet when it has (the dish's sheet without its
+ * photo); once in, Add turns into a stepper. Each screen and sheet adds a history entry on
  * the menu's own (rmView: 'menu'), so the phone's back button retraces them; tabs replace one another rather than
  * piling up. Screens slide between one another, tiles rise in as they come into view, and it all holds still
  * under reduced motion.
@@ -34,6 +36,7 @@ import {
   type CSSProperties,
   type PointerEvent as RPointerEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import Link from 'next/link';
 import { getImageProps } from 'next/image';
@@ -48,16 +51,20 @@ import { useCafePath } from '@/lib/skinContext';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import type { DistrictCart } from './DistrictMenu';
 import GrabbitMascot from './GrabbitMascot';
+import { MascotKindContext } from './mascotKind';
+import { NewYearContext } from './NewYear';
+import { YAK_FACE } from './YakMascot';
 import type { MenuSlot } from './RamyunExperience';
 import type { Place } from './RamyunHome';
 import type { ShowcaseBanner } from './StudioShowcase';
 import { DishPhoto, paletteVars, reducedMotion, type CafePalette, type Dish } from './ramyunKit';
 import { APP_MENU_CSS } from './appMenuStyles';
-import { dishesOf, featureDishes, greetingFor, indiaHour, resolvePicks, searchDishes, sectionCover } from './appMenuData';
+import { allVeg, dishesOf, featureDishes, greetingFor, indiaHour, kindOf, resolvePicks, searchDishes, sectionCover, type Kind } from './appMenuData';
 
 type Item = GrabbitMenuItem;
 type View = 'home' | 'category' | 'browse' | 'offers' | 'rewards' | 'profile';
-type Sheet = { kind: 'dish'; dish: Dish } | { kind: 'search' } | { kind: 'again' } | { kind: 'info' };
+/** What's open over the menu: a dish (`shot`: its photo as shown where it was opened from), the search, what to order again, or the cafe's details. */
+type Sheet = { kind: 'dish'; dish: Dish; shot?: string | null } | { kind: 'search' } | { kind: 'again' } | { kind: 'info' };
 /** What this menu keeps in a history entry, on top of RamyunExperience's own. */
 type Entry = { rmView?: string; rmLayer?: 1; amView?: View; amGroup?: string; amDepth?: number; amSheet?: 1 };
 
@@ -117,20 +124,27 @@ const Ms = ({ name, size = 22 }: { name: string; size?: number }) => (
   </span>
 );
 
-type Kind = 'veg' | 'non' | 'egg';
-const kindOf = (i: Item): Kind | null =>
-  (i.dietary ?? []).includes('contains_egg') || (i.allergens ?? []).includes('eggs')
-    ? 'egg'
-    : i.is_veg === true
-      ? 'veg'
-      : i.is_veg === false
-        ? 'non'
-        : null;
 const KIND_LABEL: Record<Kind, string> = { veg: 'Vegetarian', non: 'Non-vegetarian', egg: 'Contains egg' };
-function Mark({ item, className = '' }: { item: Item; className?: string }) {
+/** Every dish on this menu is veg (allVeg). */
+const AllVegContext = createContext(false);
+/** The veg, non-veg or egg mark. Left off lists where every dish is veg, unless `always` (a dish's own sheet). */
+function Mark({ item, className = '', always }: { item: Item; className?: string; always?: boolean }) {
+  const same = useContext(AllVegContext);
   const k = kindOf(item);
-  return k ? <span className={`am-mark ${className}`} data-kind={k} role="img" aria-label={KIND_LABEL[k]} /> : null;
+  return k && (always || !same) ? <span className={`am-mark ${className}`} data-kind={k} role="img" aria-label={KIND_LABEL[k]} /> : null;
 }
+/** That every dish is veg, said once beside a heading. */
+function AllVeg() {
+  return useContext(AllVegContext) ? (
+    <span className="am-allveg">
+      <span className="am-mark" data-kind="veg" aria-hidden="true" />
+      All veg
+    </span>
+  ) : null;
+}
+
+/** Words with their rupee sign set apart (.am-rs): the display face has none, and the text face's stand-in runs heavy. */
+const withRupee = (text: string): ReactNode => text.split(/(₹)/).map((part, i) => (part === '₹' ? <span key={i} className="am-rs">₹</span> : part));
 
 const desc = (i: Item) => i.description?.trim() ?? '';
 /** "Knowledge Park", from an outlet named "The Hims Cafe - Knowledge Park", where it has no area of its own. */
@@ -155,6 +169,9 @@ function Photo(props: ComponentProps<typeof DishPhoto>) {
   if (props.dish.photo || !logo) return <DishPhoto {...props} />;
   return <span className={`rm-ph am-ph-logo ${props.className ?? ''}`} style={{ '--logo': `url("${logo}")` } as CSSProperties} />;
 }
+
+/** The photo already showing on the tile or row `el` is in: it stands behind the dish sheet's own while that loads. */
+const shotOf = (el: Element | null) => el?.closest('.am-tile, .am-row')?.querySelector('img')?.currentSrc || null;
 
 /** Tiles and rows rise in as they come into view, once. */
 function useReveal<T extends HTMLElement>() {
@@ -206,7 +223,7 @@ function useLoyalty(cafeId: number, on: boolean): Loyalty | null | 'loading' {
   return got;
 }
 
-/** A takeaway cup in the cafe's colours, standing in Order again with its lid over the edge and a wisp off it. */
+/** A takeaway cup in the cafe's colours, standing in Order again with its lid over the edge. */
 function Cup() {
   const stop = (offset: number, stopColor: string) => <stop offset={offset} style={{ stopColor }} />;
   const accent = (keep: number, other: string) => `color-mix(in srgb, var(--am-accent) ${keep}%, ${other})`;
@@ -232,8 +249,6 @@ function Cup() {
           {stop(1, '#080807')}
         </linearGradient>
       </defs>
-      <path className="am-cup-steam" d="M19 1c-3-3 3-5 0-9" />
-      <path className="am-cup-steam" d="M27 1c-3-3 3-5 0-9" />
       <path d="M7 17h32l-3.4 47.6a3.4 3.4 0 0 1-3.4 3.2H13.8a3.4 3.4 0 0 1-3.4-3.2z" fill="url(#am-cup-paper)" />
       <path d="M8.1 30.5h29.8l-1.7 23.6H9.8z" fill="url(#am-cup-sleeve)" />
       <path d="M10 9.5 11.4 5a2.8 2.8 0 0 1 2.7-2h17.8a2.8 2.8 0 0 1 2.7 2L36 9.5z" fill="url(#am-cup-lid)" />
@@ -243,11 +258,15 @@ function Cup() {
 }
 
 /**
- * The Grabbit bunny itself, in 3D as on the landing (GrabbitMascot), as the guest's picture: its face framed in
- * the circle it sits in, whose size is --s. In its sunglasses once it has put them on on the landing.
+ * The cafe's mascot as the guest's picture, its face framed in the circle it sits in, whose size is --s. The Grabbit bunny is
+ * the landing's own, in 3D, in its sunglasses once it has put them on there; the yak's is a portrait drawn by its 3D one, as
+ * its hair would be lost on a live one this small.
  */
-function BunnyFace() {
-  return (
+function MascotFace() {
+  return useContext(MascotKindContext) === 'yak' ? (
+    // eslint-disable-next-line @next/next/no-img-element -- a small picture of its own
+    <img className="am-yak" src={YAK_FACE} alt="" decoding="async" draggable={false} />
+  ) : (
     <span className="am-bun" aria-hidden="true">
       <GrabbitMascot pose="hello" still shades />
     </span>
@@ -257,7 +276,7 @@ function BunnyFace() {
 /** The cafe's photo at the width the header shows it (Next's optimiser), or as it is where that can't take it. */
 function coverSources(src: string): { src: string; srcSet?: string; sizes?: string } {
   try {
-    const { props } = getImageProps({ src, alt: '', fill: true, sizes: '(min-width: 480px) 480px, 100vw' });
+    const { props } = getImageProps({ src, alt: '', fill: true, sizes: '(min-width: 480px) 538px, 112vw' });
     return { src: props.src, srcSet: props.srcSet, sizes: props.sizes };
   } catch {
     return { src };
@@ -265,8 +284,8 @@ function coverSources(src: string): { src: string; srcSet?: string; sizes?: stri
 }
 
 /**
- * The cafe's photo behind Home's header: sharp from the search bar down, where the truck's own lit sign stands
- * for the cafe's name, and blurred into the dark above it, under the greeting. It drifts slowly closer and back.
+ * The cafe's photo in Home's dark header: from under the search bar, where the truck's own lit sign stands for the
+ * cafe's name, sinking back into the dark before the coins. It drifts slowly closer and back.
  */
 function HeroPhoto({ src }: { src: string }) {
   const s = useMemo(() => coverSources(src), [src]);
@@ -277,18 +296,52 @@ function HeroPhoto({ src }: { src: string }) {
   }, []);
   return (
     <span className="am-hero-photo" data-ready={ready ? '' : undefined} aria-hidden="true">
-      <span className="am-hero-haze">
-        {/* eslint-disable-next-line @next/next/no-img-element -- the same file as the sharp one below */}
-        <img {...s} alt="" decoding="async" draggable={false} />
-      </span>
-      <span className="am-hero-bg">
-        {/* eslint-disable-next-line @next/next/no-img-element -- sized by its srcset, drifting under CSS */}
-        <img ref={seen} {...s} alt="" decoding="async" fetchPriority="high" draggable={false} onLoad={() => setReady(true)} />
-        <span className="am-hero-lamp" />
-      </span>
-      <span className="am-hero-shade" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- sized by its srcset, drifting under CSS */}
+      <img ref={seen} {...s} alt="" decoding="async" fetchPriority="high" draggable={false} onLoad={() => setReady(true)} />
+      <span className="am-hero-lamp" />
     </span>
   );
+}
+
+/** Home's dark, as in the stylesheet (--am-night). */
+const NIGHT = '#161513';
+/**
+ * While Home's dark header is at the top of a phone's screen, the browser's own strip above the page is that dark too,
+ * and so is the gap a pull down opens: not a white band over it. iPhones read it off the page's background (iOS 26) or
+ * the theme colour (before it), Android off the theme colour. Put back as it was once the header has scrolled away.
+ */
+function useDarkTop(header: RefObject<HTMLElement | null>, on: boolean) {
+  useEffect(() => {
+    const el = header.current;
+    if (!on || !el || typeof IntersectionObserver === 'undefined' || !window.matchMedia('(max-width: 480px)').matches) return;
+    const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+    const pages = [document.documentElement, document.body];
+    let undo: (() => void) | null = null;
+    const set = (dark: boolean) => {
+      if (dark === !!undo) return;
+      if (!dark) {
+        undo?.();
+        undo = null;
+        return;
+      }
+      const colours = metas.map((m) => m.content);
+      const grounds = pages.map((p) => p.style.backgroundColor);
+      metas.forEach((m) => (m.content = NIGHT));
+      pages.forEach((p) => (p.style.backgroundColor = NIGHT));
+      undo = () => {
+        metas.forEach((m, i) => (m.content = colours[i]));
+        pages.forEach((p, i) => (p.style.backgroundColor = grounds[i]));
+      };
+    };
+    // Watches the line along the very top of the screen. Its first answer comes after RamyunExperience has set the
+    // view's own colours, which are then what this puts back.
+    const io = new IntersectionObserver(([e]) => set(e.isIntersecting), { rootMargin: '0px 0px -99% 0px' });
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      set(false);
+    };
+  }, [header, on]);
 }
 
 /* ---------- Add, and the stepper it becomes ---------- */
@@ -324,9 +377,8 @@ function AddControl({
     );
   }
   return (
-    <button type="button" className={`am-add am-add-${look}`} onClick={(e) => onAdd(dish, e.currentTarget)} aria-label={`Add ${dish.name}`}>
+    <button type="button" className={`am-add am-add-${look}`} onClick={(e) => onAdd(dish, e.currentTarget)} aria-label={`Add ${dish.name}${choices ? ', with choices' : ''}`}>
       {look === 'row' ? 'ADD' : 'Add'}
-      {choices && <i className="am-add-plus">+</i>}
     </button>
   );
 }
@@ -340,31 +392,25 @@ function Tile({
   choices,
   eager,
   i = 0,
-  className = '',
-  sub,
 }: {
   dish: Dish;
   cart: DistrictCart;
-  onOpen: (d: Dish) => void;
+  onOpen: (d: Dish, el: HTMLElement) => void;
   onAdd: (d: Dish, el: HTMLElement) => void;
   choices: boolean;
   eager?: boolean;
   i?: number;
-  className?: string;
-  /** A line under the name (the dish's own description). */
-  sub?: string;
 }) {
   return (
-    <article className={`am-tile ${className}`} style={{ '--i': i } as CSSProperties}>
+    <article className="am-tile" style={{ '--i': i } as CSSProperties}>
       <div className="am-tile-ph">
-        <button type="button" className="am-tile-open" onClick={() => onOpen(dish)} aria-label={`${dish.name}, details`}>
+        <button type="button" className="am-tile-open" onClick={(e) => onOpen(dish, e.currentTarget)} aria-label={`${dish.name}, details`}>
           <Photo dish={dish} variant="card" eager={eager} />
         </button>
         <Mark item={dish} className="am-tile-mark" />
         <AddControl dish={dish} cart={cart} onAdd={onAdd} look="tile" choices={choices} />
       </div>
       <h3 className="am-tile-name">{dish.name}</h3>
-      {sub && <p className="am-tile-sub">{sub}</p>}
       <p className="am-tile-price">{inr(dish.price)}</p>
     </article>
   );
@@ -381,14 +427,14 @@ function Row({
 }: {
   dish: Dish;
   cart: DistrictCart;
-  onOpen: (d: Dish) => void;
+  onOpen: (d: Dish, el: HTMLElement) => void;
   onAdd: (d: Dish, el: HTMLElement) => void;
   choices: boolean;
   i?: number;
 }) {
   return (
     <article className="am-row" style={{ '--i': i } as CSSProperties}>
-      <button type="button" className="am-row-open" onClick={() => onOpen(dish)} aria-label={`${dish.name}, details`}>
+      <button type="button" className="am-row-open" onClick={(e) => onOpen(dish, e.currentTarget)} aria-label={`${dish.name}, details`}>
         <Photo dish={dish} variant="thumb" className="am-row-ph" />
       </button>
       <div className="am-row-body">
@@ -470,23 +516,18 @@ function Banners({ banners, onOpen }: { banners: ShowcaseBanner[]; onOpen: (b: S
   );
 }
 
-/**
- * A round story as a coin: gold for an offer, silver for a section (the one-word script ones), its words struck
- * into the face in black. The coin is drawing only: the button is read out by its label.
- */
+/** A round story as a plain coin, its words as big as fit across its face. The coin is drawing only: the button is read
+    out by its label. */
 function Circle({ c, i, onOpen }: { c: MenuCircle; i: number; onOpen: (c: MenuCircle) => void }) {
-  const type = c.type ?? 'block';
+  // Spaces, I and 1 take half a letter's room.
+  const size = Math.min(92 / Math.max(...c.art.map((line) => line.length - (line.match(/[ I1]/g)?.length ?? 0) / 2)), 15.5);
   return (
-    <li style={{ '--i': i } as CSSProperties}>
-      <button type="button" className="am-circle" data-metal={type === 'script' ? 'silver' : 'gold'} onClick={() => onOpen(c)}>
+    <li style={{ '--i': i, '--t': size } as CSSProperties}>
+      <button type="button" className="am-circle" onClick={() => onOpen(c)}>
         <span className="am-coin" aria-hidden="true">
-          <span className="am-circle-ring">
-            <span className="am-circle-face" data-type={type}>
-              {c.art.map((line) => (
-                <span key={line}>{line}</span>
-              ))}
-            </span>
-          </span>
+          {c.art.map((line) => (
+            <span key={line}>{withRupee(line)}</span>
+          ))}
         </span>
         <span className="am-circle-label">{c.label}</span>
       </button>
@@ -496,10 +537,54 @@ function Circle({ c, i, onOpen }: { c: MenuCircle; i: number; onOpen: (c: MenuCi
 
 /* ---------- the dish's sheet ---------- */
 
-function DishSheet({ dish, cart, onClose, onAdded }: { dish: Dish; cart: DistrictCart; onClose: () => void; onAdded: (el: HTMLElement | null) => void }) {
+/** A takeaway cup on a drink's sizes, each a little taller than the one before (`k`: 0 the smallest, 1 the biggest). */
+const CupMark = ({ k }: { k: number }) => (
+  <svg className="am-size-cup" viewBox="0 0 18 26" fill="currentColor" fillRule="evenodd" style={{ height: 19.5 + 6 * k }} aria-hidden="true">
+    <path d="M4 0h10l2 5h2v3h-1.4L14.9 26H3.1L1.4 8H0V5h2zM5.2 1.8 4 5h10l-1.2-3.2zM3.4 8l.4 4.2h10.4l.4-4.2zM4.5 19.8l.4 4h8.2l.4-4z" />
+  </svg>
+);
+
+/** The close mark of the add-on sheet: a bold capital X. */
+const BoldX = () => (
+  <svg width="10" height="11" viewBox="0 0 10 11" fill="currentColor" aria-hidden="true">
+    <path d="M0 0h3.3L5 3.2 6.7 0H10L6.8 5.4 10 11H6.7L5 7.6 3.3 11H0l3.2-5.6z" />
+  </svg>
+);
+
+/** One thing to choose, on a card of its own: a tick box, its name and what it adds to the price. */
+function Choice({ name, adds, on, single, onPick }: { name: string; adds: number; on: boolean; /** One of its group has to be picked. */ single?: boolean; onPick: () => void }) {
+  return (
+    <button type="button" role={single ? 'radio' : 'checkbox'} aria-checked={on} className="am-opt" onClick={onPick}>
+      <span className="am-box">{on && I.check(13)}</span>
+      <span className="am-opt-t">{name}</span>
+      {adds > 0 && <b>+{withRupee(inr(adds))}</b>}
+    </button>
+  );
+}
+
+/**
+ * A dish. One with something to choose opens the add-on sheet, however it's opened (Add, or a tap on it), and it's the coffee
+ * chain's own to the measure: no photo, its name over a heavy rule, the sizes, each group of add-ons, and Add Item. One with
+ * nothing to choose shows its photo and what it is.
+ */
+function DishSheet({
+  dish,
+  shot,
+  cart,
+  onClose,
+  onAdded,
+}: {
+  dish: Dish;
+  /** Its photo as the tile or row it was opened from shows it (shotOf). */
+  shot?: string | null;
+  cart: DistrictCart;
+  onClose: () => void;
+  onAdded: (el: HTMLElement | null) => void;
+}) {
   const variations = cart.variationsFor(dish);
   const groups = cart.groupsFor(dish);
   const addons = cart.addonsFor(dish);
+  const pick = variations.length > 0 || groups.length > 0 || addons.length > 0;
   const [variationId, setVariationId] = useState<number | null>(variations[0]?.id ?? null);
   // A group whose every option is required is no choice at all: those come picked.
   const [optionIds, setOptionIds] = useState<Set<number>>(
@@ -549,68 +634,63 @@ function DishSheet({ dish, cart, onClose, onAdded }: { dish: Dish; cart: Distric
     if (ok) onAdded(cta.current);
   };
 
-  const rule = (g: GrabbitMenuOptionGroup) =>
-    g.min_select > 0
-      ? g.min_select === g.max_select
-        ? `Required · Choose ${g.min_select}`
-        : `Required · Choose ${g.min_select}–${Math.min(g.max_select, g.options.length)}`
-      : g.max_select === 1
-        ? 'Optional · Choose 1'
-        : g.max_select < g.options.length
-          ? `Optional · Up to ${g.max_select}`
-          : 'Optional';
+  /** How many of a group to choose: "Choose 1" where something has to be, "Max 1" where it's up to the guest. */
+  const rule = (g: GrabbitMenuOptionGroup) => {
+    const most = Math.min(g.max_select, g.options.length);
+    if (g.min_select > 0) return g.min_select === most ? `Choose ${most}` : `Choose ${g.min_select}–${most}`;
+    return `Max ${most}`;
+  };
 
   return (
-    <SheetFrame label={dish.name} onClose={onClose} className="am-dish">
+    <SheetFrame label={dish.name} onClose={onClose} className={pick ? 'am-dish am-pick' : 'am-dish'} cross={pick ? <BoldX /> : undefined}>
       <div ref={scroller} className="am-sheet-scroll">
-        <div className="am-dish-ph">
-          <Photo dish={dish} variant="hero" eager />
-        </div>
+        {!pick && (
+          <div className="am-dish-ph">
+            <Photo dish={dish} variant="hero" eager backdrop={shot} />
+          </div>
+        )}
         <div className="am-dish-body">
-          <h2 className="am-dish-name">
-            <Mark item={dish} />
-            <span>{dish.name}</span>
-          </h2>
-          {desc(dish) && <p className="am-dish-desc">{desc(dish)}</p>}
-          <p className="am-dish-price">{variations.length ? `From ${inr(Math.min(...variations.map((v) => v.price)))}` : inr(dish.price)}</p>
+          {pick ? (
+            <h2 className="am-pick-name">{dish.name}</h2>
+          ) : (
+            <div className="am-dish-h">
+              <h2 className="am-dish-name">
+                <Mark item={dish} always />
+                <span>{dish.name}</span>
+              </h2>
+              <p className="am-dish-price">{inr(dish.price)}</p>
+              {desc(dish) && <p className="am-dish-desc">{desc(dish)}</p>}
+            </div>
+          )}
 
           {variations.length > 0 && (
             <div className="am-grp" role="radiogroup" aria-label="Size">
-              <p className="am-grp-h">
-                Size<small>Required · Choose 1</small>
-              </p>
-              {variations.map((v) => (
-                <button key={v.id} type="button" role="radio" aria-checked={v.id === variationId} className="am-opt" onClick={() => setVariationId(v.id)}>
-                  <span>{v.name}</span>
-                  <em>{inr(v.price)}</em>
-                  <span className="am-box" data-round="">
-                    {v.id === variationId && <i />}
-                  </span>
-                </button>
-              ))}
+              <p className="am-grp-h">Size</p>
+              <div className="am-sizes">
+                {variations.map((v, i) => (
+                  <button key={v.id} type="button" role="radio" aria-checked={v.id === variationId} className="am-size" onClick={() => setVariationId(v.id)}>
+                    {dish.category === 'drinks' && <CupMark k={variations.length > 1 ? i / (variations.length - 1) : 1} />}
+                    <span>
+                      <b>{v.name}</b>
+                      <span>{withRupee(inr(v.price))}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
           {groups.map((g) => {
-            const single = g.max_select === 1;
+            const must = g.min_select > 0 && g.max_select === 1;
             return (
-              <div key={g.id} className="am-grp" data-grp={g.id} data-want={want === g.id ? '' : undefined} role={single ? 'radiogroup' : 'group'} aria-label={g.name}>
+              <div key={g.id} className="am-grp" data-grp={g.id} data-want={want === g.id ? '' : undefined} role={must ? 'radiogroup' : 'group'} aria-label={g.name}>
                 <p className="am-grp-h">
                   {g.name}
                   <small>{want === g.id ? 'Pick one to continue' : rule(g)}</small>
                 </p>
-                {g.options.map((o) => {
-                  const on = optionIds.has(o.id);
-                  return (
-                    <button key={o.id} type="button" role={single ? 'radio' : 'checkbox'} aria-checked={on} className="am-opt" onClick={() => toggle(g, o.id)}>
-                      <span>{o.name}</span>
-                      {o.price_delta > 0 && <em>+{inr(o.price_delta)}</em>}
-                      <span className="am-box" data-round={single ? '' : undefined}>
-                        {on && (single ? <i /> : I.check(13))}
-                      </span>
-                    </button>
-                  );
-                })}
+                {g.options.map((o) => (
+                  <Choice key={o.id} name={o.name} adds={o.price_delta} on={optionIds.has(o.id)} single={must} onPick={() => toggle(g, o.id)} />
+                ))}
               </div>
             );
           })}
@@ -620,48 +700,43 @@ function DishSheet({ dish, cart, onClose, onAdded }: { dish: Dish; cart: Distric
               <p className="am-grp-h">
                 Add-ons<small>Optional</small>
               </p>
-              {addons.map((a) => {
-                const on = addonIds.has(a.id);
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    role="checkbox"
-                    aria-checked={on}
-                    className="am-opt"
-                    onClick={() =>
-                      setAddonIds((p) => {
-                        const nx = new Set(p);
-                        if (nx.has(a.id)) nx.delete(a.id);
-                        else nx.add(a.id);
-                        return nx;
-                      })
-                    }
-                  >
-                    <span>{a.name}</span>
-                    <em>+{inr(a.price)}</em>
-                    <span className="am-box">{on && I.check(13)}</span>
-                  </button>
-                );
-              })}
+              {addons.map((a) => (
+                <Choice
+                  key={a.id}
+                  name={a.name}
+                  adds={a.price}
+                  on={addonIds.has(a.id)}
+                  onPick={() =>
+                    setAddonIds((p) => {
+                      const nx = new Set(p);
+                      if (nx.has(a.id)) nx.delete(a.id);
+                      else nx.add(a.id);
+                      return nx;
+                    })
+                  }
+                />
+              ))}
             </div>
           )}
         </div>
       </div>
       <div className="am-dish-foot">
-        <span className="am-step am-step-big" role="group" aria-label="Quantity">
-          <button type="button" onClick={() => setQuantity((x) => Math.max(1, x - 1))} aria-label="One fewer" disabled={quantity <= 1}>
-            {I.minus(18)}
-          </button>
-          <b key={quantity} aria-live="polite">
-            {quantity}
-          </b>
-          <button type="button" onClick={() => setQuantity((x) => Math.min(20, x + 1))} aria-label="One more">
-            {I.plus(18)}
-          </button>
-        </span>
+        {/* One at a time where there's something to choose: each can be made differently. */}
+        {!pick && (
+          <span className="am-step am-step-big" role="group" aria-label="Quantity">
+            <button type="button" onClick={() => setQuantity((x) => Math.max(1, x - 1))} aria-label="One fewer" disabled={quantity <= 1}>
+              {I.minus(18)}
+            </button>
+            <b key={quantity} aria-live="polite">
+              {quantity}
+            </b>
+            <button type="button" onClick={() => setQuantity((x) => Math.min(20, x + 1))} aria-label="One more">
+              {I.plus(18)}
+            </button>
+          </span>
+        )}
         <button ref={cta} type="button" className="am-cta" onClick={add}>
-          Add item <span aria-hidden="true">·</span> {inr(each * quantity)}
+          Add Item <i aria-hidden="true">|</i> {withRupee(inr(each * quantity))}
         </button>
       </div>
     </SheetFrame>
@@ -672,7 +747,22 @@ function DishSheet({ dish, cart, onClose, onAdded }: { dish: Dish; cart: Distric
  * A sheet up from the bottom over a scrim: tap the scrim, press Escape or drag the sheet down to close it.
  * The page behind holds still.
  */
-function SheetFrame({ label, onClose, className = '', full, children }: { label: string; onClose: () => void; className?: string; full?: boolean; children: ReactNode }) {
+function SheetFrame({
+  label,
+  onClose,
+  className = '',
+  full,
+  cross = I.close(),
+  children,
+}: {
+  label: string;
+  onClose: () => void;
+  className?: string;
+  full?: boolean;
+  /** What its close button shows. */
+  cross?: ReactNode;
+  children: ReactNode;
+}) {
   useBodyScrollLock(true);
   const sheet = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; dy: number; id: number } | null>(null);
@@ -731,7 +821,7 @@ function SheetFrame({ label, onClose, className = '', full, children }: { label:
       >
         {!full && <span className="am-grab" aria-hidden="true" />}
         <button type="button" className="am-x" onClick={onClose} aria-label="Close">
-          {I.close()}
+          {cross}
         </button>
         {children}
       </div>
@@ -787,6 +877,7 @@ export default function AppMenu({
 }) {
   const { dishes, groups, status, start, onBack, onPlace } = slot;
   const cafePath = useCafePath(slug);
+  const everyVeg = useMemo(() => allVeg(dishes), [dishes]);
 
   const [view, setView] = useState<View>(() => entry().amView ?? 'home');
   const [group, setGroup] = useState<string | null>(() => entry().amGroup ?? null);
@@ -929,23 +1020,22 @@ export default function AppMenu({
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const openDish = useCallback((d: Dish) => openSheet({ kind: 'dish', dish: d }), [openSheet]);
-  /** Add: straight in when there's nothing to choose, else the dish's sheet to choose on. */
+  const openDish = useCallback((d: Dish, el: HTMLElement) => openSheet({ kind: 'dish', dish: d, shot: shotOf(el) }), [openSheet]);
+  /** Add: straight in when there's nothing to choose, else the dish's sheet, to choose on. */
   const add = useCallback(
     (d: Dish, el: HTMLElement) => {
-      if (hasChoices(d)) return openDish(d);
-      const photo = el.closest('.am-tile, .am-row')?.querySelector('img')?.currentSrc || null;
-      flight.current = { from: el.getBoundingClientRect(), src: photo, at: Date.now() };
+      if (hasChoices(d)) return openDish(d, el);
+      flight.current = { from: el.getBoundingClientRect(), src: shotOf(el), at: Date.now() };
       cart.onAdd(d);
     },
     [cart, hasChoices, openDish],
   );
   const added = useCallback(
     (el: HTMLElement | null) => {
-      const d = live.current.sheet?.kind === 'dish' ? live.current.sheet.dish : null;
-      if (el) flight.current = { from: el.getBoundingClientRect(), src: document.querySelector<HTMLImageElement>('.am-dish-ph img')?.currentSrc || null, at: Date.now() };
+      const s = live.current.sheet?.kind === 'dish' ? live.current.sheet : null;
+      if (el) flight.current = { from: el.getBoundingClientRect(), src: document.querySelector<HTMLImageElement>('.am-dish-ph img')?.currentSrc || s?.shot || null, at: Date.now() };
       closeSheet();
-      if (d) say(`${d.name} added`);
+      if (s) say(`${s.dish.name} added`);
     },
     [closeSheet, say],
   );
@@ -959,8 +1049,7 @@ export default function AppMenu({
     if (!f || !groups.includes(f.group)) return null;
     const shown = featureDishes(dishes, f.group, 8);
     if (!shown.length) return null;
-    const all = dishesOf(dishes, [f.group]);
-    return { ...f, dishes: shown, count: all.length, from: Math.min(...all.map((d) => d.price)), cover: sectionCover(dishes, f.group) ?? null };
+    return { ...f, dishes: shown, count: dishesOf(dishes, [f.group]).length, cover: sectionCover(dishes, f.group) ?? null };
   }, [app.feature, dishes, groups]);
   const grid = useMemo(() => (app.grid ? dishesOf(dishes, app.grid.groups.filter((g) => groups.includes(g))) : []), [app.grid, dishes, groups]);
   const byId = useMemo(() => new Map(dishes.map((d) => [d.id, d])), [dishes]);
@@ -984,6 +1073,7 @@ export default function AppMenu({
 
   return (
     <LogoContext.Provider value={logo ?? null}>
+      <AllVegContext.Provider value={everyVeg}>
       <div className="am-root" data-palette={palette ? '' : undefined} style={paletteVars(palette)}>
         <main key={view} className="am-view" data-view={view} data-dir={dir}>
           {view === 'home' && (
@@ -1100,7 +1190,7 @@ export default function AppMenu({
           </div>
         )}
 
-        {sheet?.kind === 'dish' && <DishSheet key={sheet.dish.id} dish={sheet.dish} cart={cart} onClose={closeSheet} onAdded={added} />}
+        {sheet?.kind === 'dish' && <DishSheet key={sheet.dish.id} dish={sheet.dish} shot={sheet.shot} cart={cart} onClose={closeSheet} onAdded={added} />}
         {sheet?.kind === 'search' && (
           <SearchSheet
             {...common}
@@ -1108,7 +1198,7 @@ export default function AppMenu({
             covers={covers}
             words={app.searchWords}
             onClose={closeSheet}
-            onDish={(d) => setSheet({ kind: 'dish', dish: d })}
+            onDish={(d, el) => setSheet({ kind: 'dish', dish: d, shot: shotOf(el) })}
             onGroup={(g) => {
               setSheet(null);
               window.history.replaceState({ ...entry(), rmView: 'menu', amView: 'browse', amGroup: g, amSheet: undefined, amDepth: (entry().amDepth ?? 0) + 1 } satisfies Entry, '');
@@ -1135,7 +1225,7 @@ export default function AppMenu({
               ) : (
                 <div className="am-rows">
                   {again.map((d, i) => (
-                    <Row key={d.id} dish={d} i={i} cart={cart} onOpen={(x) => setSheet({ kind: 'dish', dish: x })} onAdd={add} choices={hasChoices(d)} />
+                    <Row key={d.id} dish={d} i={i} cart={cart} onOpen={(x, el) => setSheet({ kind: 'dish', dish: x, shot: shotOf(el) })} onAdd={add} choices={hasChoices(d)} />
                   ))}
                 </div>
               )}
@@ -1173,22 +1263,20 @@ export default function AppMenu({
 
         <style>{APP_MENU_CSS}</style>
       </div>
+      </AllVegContext.Provider>
     </LogoContext.Provider>
   );
 }
 
 type Common = {
   cart: DistrictCart;
-  onOpen: (d: Dish) => void;
+  onOpen: (d: Dish, el: HTMLElement) => void;
   onAdd: (d: Dish, el: HTMLElement) => void;
   hasChoices: (i: Item) => boolean;
 };
 
-/**
- * One section's banner on Home: its photographed dishes (up to eight), how many dishes it has in all and the
- * lowest price among them, and its cover photo.
- */
-type Feature = NonNullable<MenuApp['feature']> & { dishes: Dish[]; count: number; from: number; cover: Dish | null };
+/** One section's banner on Home: its cover photo, its photographed dishes (up to eight) and how many it has in all. */
+type Feature = NonNullable<MenuApp['feature']> & { dishes: Dish[]; count: number; cover: Dish | null };
 
 /** A screen's bar: back, the title in the middle, and what sits on its right. */
 function Bar({ title, onBack, right }: { title: string; onBack: () => void; right?: ReactNode }) {
@@ -1271,13 +1359,16 @@ function HomeView({
 
   const area = areaOf(cafe);
   const first = customerName?.trim().split(/\s+/)[0];
+  const newYear = useContext(NewYearContext);
+  const header = useRef<HTMLElement>(null);
+  useDarkTop(header, !!cover);
   const picksRef = useReveal<HTMLElement>();
   const featureRef = useReveal<HTMLElement>();
   const gridRef = useReveal<HTMLElement>();
 
   return (
     <>
-      <header className="am-hero" data-cover={cover ? '' : undefined}>
+      <header ref={header} className="am-hero" data-cover={cover ? '' : undefined}>
         {cover ? (
           <HeroPhoto src={cover} />
         ) : (
@@ -1299,11 +1390,11 @@ function HomeView({
             {I.back(22)}
           </button>
           <button type="button" className="am-avatar" onClick={onProfile} aria-label="Your profile">
-            <BunnyFace />
+            <MascotFace />
           </button>
           <div className="am-hello-t">
             <h1 id="rm-menu-title" tabIndex={-1}>
-              Welcome {first || 'Guest'}
+              {!newYear ? `Welcome ${first || 'Guest'}` : first ? `Happy ${newYear}, ${first}` : 'Happy New Year!'}
             </h1>
             <p>
               {I.pin(16)}
@@ -1337,9 +1428,9 @@ function HomeView({
         </div>
 
         {cover && signed ? (
-          // The photo's own lit sign is the cafe's name here: under it, whether it's open.
+          // The photo's own lit sign is the cafe's name here: over it, until when it's open.
           <div className="am-stage">
-            <p className="am-live" data-open={status ? (status.open ? 'yes' : 'no') : undefined}>
+            <p className="am-hours" data-open={status ? (status.open ? 'yes' : 'no') : undefined}>
               {status && <i aria-hidden="true" />}
               <span>{status?.text ?? greeting ?? displayName}</span>
             </p>
@@ -1372,7 +1463,8 @@ function HomeView({
         <section ref={picksRef} className="am-sec am-sec-picks am-reveal" aria-labelledby="am-picks">
           <div className="am-sec-head">
             <h2 id="am-picks">Top picks!</h2>
-            <p>{app.picksSub}</p>
+            <AllVeg />
+            <p>{newYear ? `Start ${newYear} with the cafe’s own favourites.` : app.picksSub}</p>
           </div>
           <div className="am-picks">
             {picks.map((d, i) => (
@@ -1386,23 +1478,20 @@ function HomeView({
 
       {feature && (
         <section ref={featureRef} className="am-feature am-reveal" aria-labelledby="am-feature">
-          <div className="am-feature-art" aria-hidden="true">
+          <div className="am-feature-art">
             {feature.cover && <DishPhoto dish={feature.cover} variant="hero" className="am-feature-bg" />}
-            <span className="am-feature-chip">
-              {feature.count > 1 ? `${feature.count} kinds · from ${inr(feature.from)}` : inr(feature.from)}
-            </span>
+            <div className="am-feature-head">
+              <h2 id="am-feature">{feature.title}</h2>
+              <p>{feature.sub}</p>
+              <button type="button" className="am-feature-all" onClick={() => onGroup(feature.group)} aria-label={`See all ${feature.count} in ${feature.title}`}>
+                See all {feature.count}
+                {I.right(15)}
+              </button>
+            </div>
           </div>
-          <div className="am-feature-head">
-            <h2 id="am-feature">{feature.title}</h2>
-            <p>{feature.sub}</p>
-            <button type="button" className="am-feature-all" onClick={() => onGroup(feature.group)} aria-label={`See all ${feature.count} in ${feature.title}`}>
-              See all {feature.count}
-              {I.right(15)}
-            </button>
-          </div>
-          <div className="am-feature-row">
+          <div className="am-picks">
             {feature.dishes.map((d, i) => (
-              <Tile key={d.id} dish={d} i={i} className="am-fcard" sub={desc(d) || undefined} cart={cart} onOpen={onOpen} onAdd={onAdd} choices={hasChoices(d)} />
+              <Tile key={d.id} dish={d} i={i} cart={cart} onOpen={onOpen} onAdd={onAdd} choices={hasChoices(d)} />
             ))}
           </div>
         </section>
@@ -1474,7 +1563,7 @@ function BrowseView({
   const [mark, setMark] = useState<{ top: number; height: number } | null>(null);
   const items = dishes.filter((d) => d.group === group);
 
-  // The yellow block slides to the section picked, and the sidebar keeps it in view.
+  // The mark slides to the section picked, and the sidebar keeps it in view.
   useIsoLayoutEffect(() => {
     const el = side.current?.querySelector<HTMLElement>(`[data-group="${CSS.escape(group)}"]`);
     if (!el) return;
@@ -1509,9 +1598,10 @@ function BrowseView({
           ))}
         </ul>
         <section className="am-list-col" aria-labelledby="am-group">
-          <h2 id="am-group" className="am-group-bar" key={group}>
-            {group}
-          </h2>
+          <header className="am-group-bar" key={group}>
+            <h2 id="am-group">{group}</h2>
+            <AllVeg />
+          </header>
           <div className="am-rows" key={`r-${group}`}>
             {items.map((d, i) => (
               <Row key={d.id} dish={d} i={i} cart={cart} onOpen={onOpen} onAdd={onAdd} choices={hasChoices(d)} />
@@ -1538,7 +1628,7 @@ function SearchSheet({
   covers: { group: string; dish: Dish }[];
   words: string[];
   onClose: () => void;
-  onDish: (d: Dish) => void;
+  onDish: (d: Dish, el: HTMLElement) => void;
   onGroup: (g: string) => void;
 }) {
   const { cart, onAdd, hasChoices } = common;
@@ -1683,9 +1773,8 @@ function OffersView({
 
 /* ---------- Rewards ---------- */
 
-function tierWords(t: StampTier) {
-  return t.reward_label.toUpperCase();
-}
+/** A tier's name for its card. */
+const tierWords = (t: StampTier): ReactNode => withRupee(t.reward_label.toUpperCase());
 
 function RewardsView({ cafeId, cafeName, isLoggedIn, onBack, onLogin }: { cafeId: number; cafeName: string; isLoggedIn: boolean; onBack: () => void; onLogin: () => void }) {
   const [tab, setTab] = useState<'explore' | 'active'>('explore');
@@ -1887,6 +1976,7 @@ function ProfileView({
       live = false;
     };
   }, [isLoggedIn]);
+  const newYear = useContext(NewYearContext);
   const got = useLoyalty(cafeId, isLoggedIn);
   const stamps = got && got !== 'loading' ? got.stamps : null;
   const ring = stamps ? Math.min(1, stamps.stamps / Math.max(1, stamps.card_size)) : 0;
@@ -1919,7 +2009,7 @@ function ProfileView({
         <div className="am-me">
           <span className="am-me-ring" style={{ '--p': ring } as CSSProperties}>
             <span className="am-me-face">
-              <BunnyFace />
+              <MascotFace />
             </span>
             {stamps && <b className="am-me-pct">{stamps.stamps}/{stamps.card_size}</b>}
           </span>
@@ -1943,7 +2033,7 @@ function ProfileView({
         </div>
 
         <button type="button" className="am-promo" onClick={onRewards}>
-          <span>Never miss a reward. Start collecting</span>
+          <span>{newYear ? 'New year, new stamps. Start collecting' : 'Never miss a reward. Start collecting'}</span>
           <span aria-hidden="true">→</span>
         </button>
 

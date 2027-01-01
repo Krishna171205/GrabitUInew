@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Dish } from './ramyunKit';
-import { dishesOf, featureDishes, greetingFor, indiaHour, resolvePicks, searchDishes, sectionCover } from './appMenuData';
+import { allVeg, dishesOf, featureDishes, greetingFor, indiaHour, kindOf, resolvePicks, searchDishes, sectionCover } from './appMenuData';
 
 let nextId = 1;
 const dish = (name: string, group: string, extra: Partial<Dish> = {}): Dish =>
@@ -28,6 +28,29 @@ const jhol = dish('Jhol Momos', 'Himalayan Dumplings', { description: 'Darjeelin
 const boba = dish('Taro Boba', 'Boba Specialities', noPhoto);
 const menu = [frappe, cheesecake, kitkat, belgian, mojito, momos, steam, jhol, boba];
 const groups = ['Peak Brew Frappe', 'Shakes', 'Mocktails', 'Himalayan Dumplings', 'Boba Specialities'];
+
+describe('kindOf', () => {
+  it('readsTheCafesFlagsWithEggBeforeVegAndNothingWhereItHasntSaid', () => {
+    expect(kindOf(dish('Steam Momos', 'Momos', { is_veg: true }))).toBe('veg');
+    expect(kindOf(dish('Chicken Momos', 'Momos', { is_veg: false }))).toBe('non');
+    expect(kindOf(dish('Brownie', 'Dessert', { is_veg: true, allergens: ['eggs'] } as Partial<Dish>))).toBe('egg');
+    expect(kindOf(dish('Waffle', 'Dessert', { dietary: ['contains_egg'] } as Partial<Dish>))).toBe('egg');
+    expect(kindOf(dish('Soup', 'Soups'))).toBeNull();
+  });
+});
+
+describe('allVeg', () => {
+  const veg = dish('Steam Momos', 'Momos', { is_veg: true });
+  it('isTrueOnlyWhenEveryDishIsFlaggedVeg', () => {
+    expect(allVeg([veg, dish('Falafel Wrap', 'Wraps', { is_veg: true })])).toBe(true);
+    expect(allVeg([veg, dish('Chicken Wrap', 'Wraps', { is_veg: false })])).toBe(false);
+    expect(allVeg([veg, dish('Brownie', 'Dessert', { is_veg: true, allergens: ['eggs'] } as Partial<Dish>)])).toBe(false);
+  });
+  it('claimsNothingForADishTheCafeHasntFlaggedOrAnEmptyMenu', () => {
+    expect(allVeg([veg, dish('Soup', 'Soups')])).toBe(false);
+    expect(allVeg([])).toBe(false);
+  });
+});
 
 describe('resolvePicks', () => {
   it('takesTheCafesOwnPicksInItsOrderSkippingThoseWithoutAPhotoOrNotOnTheMenu', () => {

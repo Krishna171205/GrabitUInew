@@ -8,6 +8,20 @@ import type { Dish } from './ramyunKit';
 
 const norm = (s: string) => s.trim().toLowerCase();
 
+export type Kind = 'veg' | 'non' | 'egg';
+/** Veg, non-veg or with egg, from the cafe's own flags; null where it hasn't said. */
+export const kindOf = (i: Pick<Dish, 'is_veg' | 'dietary' | 'allergens'>): Kind | null =>
+  (i.dietary ?? []).includes('contains_egg') || (i.allergens ?? []).includes('eggs')
+    ? 'egg'
+    : i.is_veg === true
+      ? 'veg'
+      : i.is_veg === false
+        ? 'non'
+        : null;
+
+/** Every dish is veg: then that's said once, rather than marked on each of them. */
+export const allVeg = (dishes: Dish[]): boolean => dishes.length > 0 && dishes.every((d) => kindOf(d) === 'veg');
+
 /**
  * The cafe's own picks, by name, in its order: those on this menu with a photo. Where fewer than three are,
  * its best sellers with photos; failing those, a photographed dish from each section. At most `max`.

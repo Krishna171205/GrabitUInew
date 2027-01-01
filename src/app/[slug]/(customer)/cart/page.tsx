@@ -33,6 +33,7 @@ import { rememberDineInTable, dineInTableCode, setDineInTable as storeDineInTabl
 import { launchPayment, resumePayment, PENDING_ORDER_KEY, type PaymentSessions } from '@/lib/cashfree';
 import { walletCovers, type CafeWalletConfig, type WalletBalances } from '@/lib/wallet';
 import { CART_APP_CSS, CART_POP_CSS, cartDress } from '@/components/dinein/cartPop';
+import { Snowfall, useNewYear } from '@/components/dinein/NewYear';
 
 /** The mascot on the menu app's empty cart: fetched only there (it brings three.js with it). */
 const EmptyCartBunny = dynamic(() => import('@/components/dinein/EmptyCartBunny'), {
@@ -567,6 +568,7 @@ export default function CartPage() {
   const { slug } = useParams<{ slug: string }>();
   // The cafe's own dress, where its landing has one (cartPop.ts: The Hims Cafe's Gen-Z pop look, in its logo's colours).
   const dress = useMemo(() => cartDress(slug), [slug]);
+  const newYear = useNewYear(dress.newYear);
   // A cafe with a menu app (AppMenu) gets that app's cart layout (cartPop.ts CART_APP_CSS): among other things its
   // bill folds to one Total bill row until it's opened.
   const appLayout = dress.layout === 'app';
@@ -1467,6 +1469,7 @@ export default function CartPage() {
     return (
       <div className="gb-cart-empty" data-flair={dress.flair} data-layout={dress.layout} style={{ ...dress.style, minHeight: '100dvh', background: 'var(--gb-surface)' }}>
         {dress.flair && <style>{appLayout ? CART_POP_CSS + CART_APP_CSS : CART_POP_CSS}</style>}
+        {newYear && <Snowfall />}
         {appLayout ? (
           <div className="gb-cart-bar" style={{ background: '#fff', padding: 'calc(11px + env(safe-area-inset-top)) 16px 12px' }}>
             <div className="gb-cart-head">
@@ -1483,7 +1486,7 @@ export default function CartPage() {
         <div style={{ padding: '48px 32px 70px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
           {/* The cup carries the empty state instead of a bag glyph. Falls back to
               the old icon wherever WebGL isn't available. */}
-          {appLayout ? <EmptyCartBunny /> : (
+          {appLayout ? <EmptyCartBunny mascot={dress.mascot} /> : (
           <div style={{ width: 180, height: 180, marginBottom: -8 }}>
             <GrabbitCup3D
               variant="spot"
@@ -1497,7 +1500,7 @@ export default function CartPage() {
           </div>
           )}
           <div className="gb-serif" style={{ fontSize: 22, fontWeight: 500 }}>Your cart is empty</div>
-          <div style={{ fontSize: 13.5, color: 'var(--gb-muted)', fontWeight: 500, maxWidth: 240 }}>Add a few things from the menu and pick a pickup slot.</div>
+          <div style={{ fontSize: 13.5, color: 'var(--gb-muted)', fontWeight: 500, maxWidth: 240 }}>{newYear ? 'New year, empty cart? ' : ''}Add a few things from the menu and pick a pickup slot.</div>
           <Link href={menuPath()} className="gb-cart-go" style={{ background: 'var(--gb-primary)', color: 'var(--gb-on-primary)', borderRadius: 14, padding: '13px 22px', fontSize: 15, fontWeight: 800 }}>Browse the menu</Link>
         </div>
       </div>
@@ -1509,6 +1512,7 @@ export default function CartPage() {
   return (
     <div className="gb-cart-root gb-wide-lg" data-flair={dress.flair} data-layout={dress.layout} style={{ ...dress.style, minHeight: '100dvh', background: 'var(--gb-surface)', paddingBottom: showOutletRow ? 214 : 170 }}>
       {dress.flair && <style>{appLayout ? CART_POP_CSS + CART_APP_CSS : CART_POP_CSS}</style>}
+      {newYear && <Snowfall />}
       {showOfferPicker && (
         <OfferPicker
           rows={offerRows}

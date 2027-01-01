@@ -18,12 +18,14 @@
  * While the guest looks around, the bunny now and then points out a place (HINTS): it says so and looks
  * over, and that card lifts, its action lit up.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { getImageProps } from 'next/image';
 import { MS } from '@/components/gb/kit';
 import { GoogleG, InstagramIcon } from './DineInParts';
 import GrabbitMascot, { Prop3D, landBunny, wornShades, type MascotHandle } from './GrabbitMascot';
 import type { PropIcon } from './mascot3d';
+import { MascotKindContext, SAY_HI } from './mascotKind';
+import { NewYearContext } from './NewYear';
 import { StudioShowcase, type ShowcaseConfig } from './StudioShowcase';
 import { StudioDishRows } from './StudioDishRows';
 import type { CafeFlair } from './popFlair';
@@ -307,6 +309,8 @@ export default function RamyunHome({
   const cards = given.filter((c) => !isOut(c) || !!links[c]);
   const root = useRef<HTMLDivElement>(null);
   const host = useRef<MascotHandle>(null);
+  const mascot = useContext(MascotKindContext);
+  const newYear = useContext(NewYearContext);
   const [phase, setPhase] = useState<'greet' | 'bento'>(intro ? 'greet' : 'bento');
   // Over the bento the bunny asks what the guest would like to do, once it has landed there.
   const [asked, setAsked] = useState(!intro);
@@ -491,7 +495,7 @@ export default function RamyunHome({
     // In its sunglasses, a peace sign.
     if (flair === 'pop' && wornShades()) host.current?.shades();
     setHint(null);
-    const lines = giggles(talk);
+    const lines = newYear ? ['Happy New Year to you too!', ...giggles(talk)] : giggles(talk);
     say(lines[giggle.current++ % lines.length], 2600);
     // Still saying hello: time to read the giggle before moving on.
     if (t.move !== undefined) {
@@ -878,7 +882,7 @@ export default function RamyunHome({
   /** The bunny, peeking over the menu, and what it says beside it. */
   const hostAndSay = (
     <div className="rm-hs">
-      <button type="button" className="rm-hs-host" onClick={tickle} aria-label="Say hi to Grabbit">
+      <button type="button" className="rm-hs-host" onClick={tickle} aria-label={SAY_HI[mascot]}>
         <GrabbitMascot ref={host} pose="hello" still={still} uid="rmm-host" onGrab={grabbed} shades={flair === 'pop'} />
       </button>
       <div className="rm-hs-say" aria-live="polite">
@@ -895,7 +899,7 @@ export default function RamyunHome({
               {!aside && (
                 <span className="rm-hs-hi">
                   <span lang={talk.hiLang}>{talk.hi}</span>
-                  {when && <span className="rm-hs-when">{GREETING[when]}</span>}
+                  {when && <span className="rm-hs-when">{newYear ? 'Happy New Year' : GREETING[when]}</span>}
                 </span>
               )}
               <Said text={line} />
@@ -951,6 +955,7 @@ export default function RamyunHome({
           <div className="rm-c-mascot" aria-hidden="true">
             <GrabbitMascot ref={host} pose="hello" only3d />
           </div>
+          {newYear && <p className="ny-wish">Happy New Year!</p>}
         </main>
       ) : (
         <main className={`rm-b${studio ? ' rm-s' : ''}${enter ? ' rm-b-enter' : ''}`}>
